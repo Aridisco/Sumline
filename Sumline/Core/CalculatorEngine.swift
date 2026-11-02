@@ -1,0 +1,285 @@
+import Foundation
+
+nonisolated struct CalculatorEngine: Sendable {
+    private let converter: UnitConverter
+
+    init(rates: CurrencyRates = .builtIn) {
+        converter = UnitConverter(rates: rates)
+    }
+
+    func evaluate(document: String, now: Date = .now) -> [CalculationLine] {
+        let sourceLines = document.components(separatedBy: .newlines)
+        var variables: [String: CalculationValue] = [:]
+        var previous: CalculationValue?
+        var blockValues: [CalculationValue] = []
+
+        return sourceLines.enumerated().map { index, rawLine in
+            // Only a truly blank line ends a sum/average block; comment-only lines do not.
+            guard rawLine.trimmingCharacters(in: .whitespaces).isEmpty == false else {
+                blockValues.removeAll()
+                return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
+            }
+            let line = Self.calculableText(of: rawLine)
+            guard line.isEmpty == false, line.hasPrefix("#") == false else {
+                return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
+            }
+
+            do {
+                let expression = removingLabel(from: line)
+                let evaluated: CalculationValue
+                if let assignment = assignment(in: expression) {
+                    guard isReserved(assignment.name) == false else { throw CalculatorError.reservedName(assignment.name) }
+                    let value = try evaluateExpression(assignment.expression, variables: variables, previous: previous, blockValues: blockValues, now: now)
+                    variables[assignment.name.lowercased()] = value
+                    evaluated = value
+                } else {
+                    evaluated = try evaluateExpression(expression, variables: variables, previous: previous, blockValues: blockValues, now: now)
+                }
+                previous = evaluated
+                blockValues.append(evaluated)
+                return CalculationLine(id: index, source: rawLine, result: evaluated, message: nil)
+            } catch let error as CalculatorError {
+                // A line of plain words ("Groceries", "MOTO") is text, not a broken calculation (F-002).
+                if case .unknownVariable = error, Self.isPlainText(line) {
+                    return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
+                }
+                return CalculationLine(id: index, source: rawLine, result: nil, message: error.localizedDescription)
+            } catch {
+                return CalculationLine(id: index, source: rawLine, result: nil, message: CalculatorError.invalidExpression.localizedDescription)
+            }
+        }
+    }
+
+    func explanationSteps(for line: CalculationLine, in document: [CalculationLine]) -> [String] {
+        var assignments: [String: (name: String, result: String)] = [:]
+        for candidate in document where candidate.id < line.id {
+            let expression = removingLabel(from: Self.calculableText(of: candidate.source))
+            guard let assignment = assignment(in: expression),
+                  let result = candidate.displayResult else { continue }
+            assignments[assignment.name.lowercased()] = (assignment.name, result)
+        }
+
+        let expression = removingLabel(from: Self.calculableText(of: line.source))
+        let source = assignment(in: expression)?.expression ?? expression
+        var seen = Set<String>()
+        var steps: [String] = []
+        for token in Tokenizer.tokenize(source) {
+            guard case let .identifier(identifier) = token else { continue }
+            let key = identifier.lowercased()
+            guard seen.insert(key).inserted, let dependency = assignments[key] else { continue }
+            steps.append("Dependency \(dependency.name): \(dependency.result)")
+        }
+        if let result = line.displayResult {
+            steps.append("Verified result: \(result)")
+        } else if let message = line.message {
+            steps.append("Verified diagnostic: \(message)")
+        } else {
+            steps.append("This line does not produce a numeric result.")
+        }
+        return steps
+    }
+
+    private func evaluateExpression(_ original: String, variables: [String: CalculationValue], previous: CalculationValue?, blockValues: [CalculationValue], now: Date) throws -> CalculationValue {
+        // Keywords match case-insensitively, but the parser gets the original case: `2M` is a million, `2m` metres.
+        let source = original.replacingOccurrences(of: " per person", with: "", options: .caseInsensitive)
+        let expression = source.lowercased()
+        if expression == "prev" {
+            guard let previous else { throw CalculatorError.invalidExpression }
+            return previous
+        }
+        if expression == "sum" || expression == "total" {
+            return try aggregate(blockValues, averaging: false)
+        }
+        if expression == "avg" || expression == "average" {
+            return try aggregate(blockValues, averaging: true)
+        }
+        if expression.hasPrefix("sum in ") {
+            return try convertedSum(expression, values: blockValues)
+        }
+        if let base = Self.dateBases.first(where: { expression == $0 || expression.hasPrefix($0 + " ") }) {
+            return try relativeDate(from: base, offset: String(expression.dropFirst(base.count)), now: now)
+        }
+        if let time = try clockTime(expression, now: now) {
+            return time
+        }
+        if let percent = try percentExpression(source, variables: variables) {
+            return percent
+        }
+        if let conversion = splitConversion(source) {
+            var parser = ExpressionParser(expression: conversion.left, variables: variables, converter: converter)
+            return try converter.converted(parser.parse(), to: conversion.destination)
+        }
+        var parser = ExpressionParser(expression: source, variables: variables, converter: converter)
+        return try parser.parse()
+    }
+
+    private func aggregate(_ values: [CalculationValue], averaging: Bool) throws -> CalculationValue {
+        guard let first = values.first else { return .zero }
+        guard values.allSatisfy({ $0.date == nil }) else { throw CalculatorError.incompatibleUnits }
+        let total = try values.dropFirst().reduce(first) { partial, value in
+            let normalized = try converter.normalized(value, to: partial.unit)
+            let amount = partial.amount + normalized.amount
+            guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
+            return CalculationValue(amount: amount, unit: partial.unit ?? value.unit, usedRates: partial.usedRates || normalized.usedRates)
+        }
+        let result = averaging ? CalculationValue(amount: total.amount / Double(values.count), unit: total.unit, usedRates: total.usedRates) : total
+        guard result.amount.isFinite else { throw CalculatorError.nonFiniteResult }
+        return result
+    }
+
+    private func percentExpression(_ expression: String, variables: [String: CalculationValue]) throws -> CalculationValue? {
+        let tokens = expression.split(separator: " ").map(String.init)
+        guard tokens.count >= 3,
+              let percentage = Double(tokens[0].replacingOccurrences(of: "%", with: "")),
+              percentage.isFinite else { return nil }
+        let words = tokens.map { $0.lowercased() }
+        if tokens.count >= 5, words[1] == "of", words[2] == "what", words[3] == "is" {
+            guard percentage != 0 else { throw CalculatorError.divisionByZero }
+            var parser = ExpressionParser(expression: tokens.dropFirst(4).joined(separator: " "), variables: variables, converter: converter)
+            var value = try parser.parse()
+            value.amount /= percentage / 100
+            guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
+            return value
+        }
+        if words[1] == "off" || words[1] == "on" {
+            var parser = ExpressionParser(expression: tokens.dropFirst(2).joined(separator: " "), variables: variables, converter: converter)
+            var value = try parser.parse()
+            value.amount *= words[1] == "off" ? 1 - percentage / 100 : 1 + percentage / 100
+            guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
+            return value
+        }
+        if words[1] == "of", tokens.count >= 3 {
+            var parser = ExpressionParser(expression: tokens.dropFirst(2).joined(separator: " "), variables: variables, converter: converter)
+            var value = try parser.parse()
+            value.amount *= percentage / 100
+            guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
+            return value
+        }
+        return nil
+    }
+
+    private static let dateBases = ["next friday", "today", "tomorrow", "yesterday"]
+
+    // sum/total/avg/prev stay usable as names ("Total = ..."): they are keywords only as a whole line.
+    private static let reservedWords = Set(["pi", "e", "next", "in", "of", "on", "off", "per", "by", "now", "time"] + dateBases)
+
+    /// Constants, keywords, operator words and unit names cannot be variables: `e = 5` or `m = 3` would be shadowed or ambiguous.
+    private func isReserved(_ name: String) -> Bool {
+        Self.reservedWords.contains(name.lowercased())
+            || UnitIdentifier.parse(name) != nil
+            || MathFunction(name: name) != nil
+            || Tokenizer.tokenize(name).first != .identifier(name)
+    }
+
+    private func relativeDate(from base: String, offset: String, now: Date) throws -> CalculationValue {
+        let calendar = Calendar.current
+        let start: Date?
+        switch base {
+        case "next friday": start = calendar.nextDate(after: now, matching: DateComponents(weekday: 6), matchingPolicy: .nextTime)
+        case "tomorrow": start = calendar.date(byAdding: .day, value: 1, to: now)
+        case "yesterday": start = calendar.date(byAdding: .day, value: -1, to: now)
+        default: start = now
+        }
+        guard let start else { throw CalculatorError.invalidExpression }
+
+        let parts = offset.split(separator: " ")
+        guard parts.isEmpty == false else { return CalculationValue(amount: start.timeIntervalSince1970, unit: nil, date: start) }
+        // Whole, unsigned amounts only: "today + 2.5 weeks" is rejected rather than rounded.
+        guard parts.count == 3, parts[0] == "+" || parts[0] == "-",
+              parts[1].allSatisfy(\.isNumber), let magnitude = Int(parts[1]) else {
+            throw CalculatorError.invalidExpression
+        }
+        let amount = parts[0] == "-" ? -magnitude : magnitude
+        let component: Calendar.Component
+        var value = amount
+        switch parts[2] {
+        case "day", "days": component = .day
+        case "week", "weeks":
+            let (days, overflow) = amount.multipliedReportingOverflow(by: 7)
+            guard overflow == false else { throw CalculatorError.invalidExpression }
+            component = .day
+            value = days
+        case "month", "months": component = .month
+        case "year", "years": component = .year
+        default: throw CalculatorError.invalidExpression
+        }
+        guard let date = calendar.date(byAdding: component, value: value, to: start) else { throw CalculatorError.invalidExpression }
+        return CalculationValue(amount: date.timeIntervalSince1970, unit: nil, date: date)
+    }
+
+    /// Drops "quoted text" and a trailing // comment (F-004), so `Rent = 850 EUR // March` still calculates.
+    static func calculableText(of line: String) -> String {
+        var text = line.replacingOccurrences(of: #""[^"]*""#, with: " ", options: .regularExpression)
+        if text.trimmingCharacters(in: .whitespaces).hasPrefix("#") == false, let comment = text.range(of: "//") {
+            text = String(text[..<comment.lowerBound])
+        }
+        return text.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// `2:30 pm HKT in Berlin`, `9:00 in New York`, `now in Tokyo`. Returns nil when the line is not a clock time.
+    private func clockTime(_ expression: String, now: Date) throws -> CalculationValue? {
+        guard let match = expression.wholeMatch(of: /(now|time|(\d{1,2})(?::(\d{2}))?\s*(am|pm)?)(?:\s+(.+?))?\s+in\s+(.+)/) else { return nil }
+        // A bare number ("5 in cm") is a unit conversion, not a time.
+        guard match.1 == "now" || match.1 == "time" || match.3 != nil || match.4 != nil,
+              let destination = TimeZoneResolver.zone(named: String(match.6)) else { return nil }
+        let sourceZone = try match.5.map { name in
+            guard let zone = TimeZoneResolver.zone(named: String(name)) else { throw CalculatorError.unknownTimeZone(String(name)) }
+            return zone
+        } ?? .current
+        var date = now
+        if let hourText = match.2, var hour = Int(hourText) {
+            let minute = match.3.flatMap { Int($0) } ?? 0
+            guard minute < 60, match.4 == nil ? hour < 24 : (1...12).contains(hour) else { throw CalculatorError.invalidExpression }
+            if match.4 == "pm", hour < 12 { hour += 12 }
+            if match.4 == "am", hour == 12 { hour = 0 }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = sourceZone
+            guard let resolved = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now) else { throw CalculatorError.invalidExpression }
+            date = resolved
+        }
+        return CalculationValue(amount: date.timeIntervalSince1970, unit: nil, date: date, timeZone: destination)
+    }
+
+    static func isPlainText(_ line: String) -> Bool {
+        line.contains { $0.isNumber || "+-*/^%=()$€£".contains($0) } == false
+    }
+
+    private func removingLabel(from line: String) -> String {
+        // "Label: value" needs a space after the colon, so clock times like 2:30 are not split.
+        guard let colon = line.range(of: ": ")?.lowerBound ?? (line.hasSuffix(":") ? line.index(before: line.endIndex) : nil) else { return line }
+        return String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+    }
+
+    private func assignment(in expression: String) -> (name: String, expression: String)? {
+        guard let equal = expression.firstIndex(of: "=") else { return nil }
+        let name = String(expression[..<equal]).trimmingCharacters(in: .whitespaces)
+        let value = String(expression[expression.index(after: equal)...]).trimmingCharacters(in: .whitespaces)
+        guard name.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return nil }
+        return (name, value)
+    }
+
+    private func splitConversion(_ expression: String) -> (left: String, destination: UnitIdentifier)? {
+        guard let separator = expression.range(of: " in ", options: .caseInsensitive),
+              expression[separator.upperBound...].range(of: " in ", options: .caseInsensitive) == nil,
+              let destination = UnitIdentifier.parse(String(expression[separator.upperBound...])) else { return nil }
+        return (String(expression[..<separator.lowerBound]), destination)
+    }
+
+    private func convertedSum(_ expression: String, values: [CalculationValue]) throws -> CalculationValue {
+        let parts = expression.components(separatedBy: " - ")
+        guard parts.count <= 2 else { throw CalculatorError.invalidExpression }
+        let conversion = parts[0].components(separatedBy: " in ")
+        guard conversion.count == 2, let destination = UnitIdentifier.parse(conversion[1]) else {
+            throw CalculatorError.invalidExpression
+        }
+        var total = try converter.converted(aggregate(values, averaging: false), to: destination)
+        if parts.count == 2 {
+            guard let percent = Double(parts[1].replacingOccurrences(of: "%", with: "")), percent.isFinite else {
+                throw CalculatorError.invalidExpression
+            }
+            total.amount *= 1 - percent / 100
+            guard total.amount.isFinite else { throw CalculatorError.nonFiniteResult }
+        }
+        return total
+    }
+}

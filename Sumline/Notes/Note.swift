@@ -1,0 +1,48 @@
+import Foundation
+
+nonisolated struct Note: Codable, Identifiable, Equatable, Sendable {
+    var id: UUID
+    var title: String
+    var text: String
+    var createdAt: Date
+    var modifiedAt: Date
+    var summary: String
+    var tags: [String]
+    /// Set by rename or applied metadata; otherwise the title follows the first line of the text.
+    var hasCustomTitle: Bool
+
+    init(id: UUID, title: String, text: String, createdAt: Date, modifiedAt: Date, summary: String = "", tags: [String] = [], hasCustomTitle: Bool = false) {
+        self.id = id
+        self.title = title
+        self.text = text
+        self.createdAt = createdAt
+        self.modifiedAt = modifiedAt
+        self.summary = summary
+        self.tags = tags
+        self.hasCustomTitle = hasCustomTitle
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, title, text, createdAt, modifiedAt, summary, tags, hasCustomTitle }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        text = try container.decode(String.self, forKey: .text)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        modifiedAt = try container.decode(Date.self, forKey: .modifiedAt)
+        summary = try container.decodeIfPresent(String.self, forKey: .summary) ?? ""
+        tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        hasCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .hasCustomTitle) ?? false
+    }
+
+    static let starter = Note(
+        id: UUID(),
+        title: "My Calculations",
+        text: "# My Calculations\n\nPrice: $10\nFee: 4 GBP in EUR\nsum in USD - 4%\n\ntoday + 2 weeks\n20 ml in tea spoons\n20% of 30 cm",
+        createdAt: .now,
+        modifiedAt: .now,
+        summary: "",
+        tags: []
+    )
+}

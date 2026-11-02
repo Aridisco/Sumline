@@ -1,0 +1,78 @@
+# Sumline
+
+A notepad calculator for macOS. Write calculations as plain text, one per line, and see each result next to it. Variables, units, currencies, dates and time zones update as you type.
+
+```
+# Weekend trip
+People = 2
+Hotel = 140 EUR
+Meals = 35 EUR per person
+Subtotal = Hotel + Meals * People        210 EUR
+Discount = 10%                           10%
+Total = Subtotal - Discount              189 EUR
+
+1.5 kg in pounds                         3.3069 lb
+2:30 pm HKT in Berlin                    Tue 7:30 AM Berlin
+```
+
+## Features
+
+- **Line-by-line evaluation** with variables, percentages, `sum`/`avg` blocks, comments and labels.
+- **Units and conversions:** length, mass, volume, time, data, area, angles, temperature and 22 currencies with daily European Central Bank rates (cached; stale rates are marked `≈`).
+- **Math functions**, scales (`5k`, `2M`), dates (`today + 2 weeks`) and time zones (`now in Tokyo`).
+- **Notes** saved locally, with search, rename, duplicate, delete with undo, and `.sumline` files you can open from Finder. `.numi` and plain-text files can be imported.
+- **Native macOS:** light and dark appearance, results that stay aligned with wrapped lines, keyboard shortcuts, a menu bar extra and a global ⌃⌥N hotkey.
+- **Optional on-device AI** (Apple Intelligence): suggested fixes, explanations, scenarios and receipt import. Every suggestion is reviewed before it changes a note, and numbers always come from the deterministic engine.
+
+The full syntax is in [docs/Syntax.md](docs/Syntax.md).
+
+## Requirements
+
+- macOS 27 or later (Apple silicon).
+- Xcode 27 or later to build.
+- AI features need a Mac with Apple Intelligence turned on; everything else works without it.
+
+## Build and run
+
+```bash
+git clone <repository-url>
+cd sumline
+open Sumline.xcodeproj
+```
+
+Select the **Sumline** scheme and run (⌘R). To build and test from the command line:
+
+```bash
+xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS' test
+```
+
+Code signing uses Xcode's automatic signing; pick your own team in the target's Signing & Capabilities if Xcode asks.
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `Sumline/Core` | Tokenizer, parser, evaluator, units, functions, time zones; pure Swift, no UI |
+| `Sumline/Models` | Values, lines, units, currency rates |
+| `Sumline/Notes` | Note model and file-backed store |
+| `Sumline/Rates` | ECB rate fetching and cache |
+| `Sumline/UI` | SwiftUI views, the AppKit text editor bridge, commands, settings |
+| `Sumline/AI` | Optional on-device AI features |
+| `SumlineTests`, `SumlineUITests` | Swift Testing unit tests and XCTest UI tests |
+| `scripts` | Icon generator and release script |
+
+## Releases
+
+`scripts/release.sh` builds a Release copy and packages it as a zip. With a Developer ID certificate and a notarytool profile it also signs, notarizes and staples it; see the comments at the top of the script.
+
+## Privacy
+
+No accounts, analytics or tracking. Notes stay on your Mac; the only network request fetches exchange rates. Details in [PRIVACY.md](PRIVACY.md).
+
+## Acknowledgements
+
+Sumline follows the "notepad calculator" idea popularized by apps such as Numi and Soulver. It is an independent implementation: no code, names or assets from those apps are used.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,272 @@
+import AppKit
+import SwiftUI
+
+struct GhostTextEditor: NSViewRepresentable {
+    @Binding var text: String
+    var ghostText: String?
+    var fontSize: CGFloat = NSFont.systemFontSize
+    let onTextChanged: (String) -> Void
+    let onEligiblePause: (String) -> Void
+    let onGhostDismissed: () -> Void
+    /// Frame of each logical line, in the scroll view's visible coordinates (y = 0 is the top edge).
+    var onLineFramesChange: ([CGRect]) -> Void = { _ in }
+    /// Index of the logical line holding the insertion point.
+    var onCaretLineChange: (Int) -> Void = { _ in }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+
+        let textView = PredictiveTextView()
+        textView.delegate = context.coordinator
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.drawsBackground = false
+        textView.textContainerInset = NSSize(width: 28, height: 26)
+        textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        textView.textColor = .textColor
+        textView.setAccessibilityLabel("Calculation editor")
+        textView.setAccessibilityIdentifier("Calculation editor")
+        context.coordinator.isApplyingExternalText = true
+        textView.setContent(text)
+        context.coordinator.isApplyingExternalText = false
+        context.coordinator.textView = textView
+        textView.onAcceptGhost = { [weak coordinator = context.coordinator] in coordinator?.acceptGhost() }
+        textView.onDismissGhost = { [weak coordinator = context.coordinator] in coordinator?.dismissGhost() }
+        scrollView.documentView = textView
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        context.coordinator.observeLayout(of: scrollView)
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.parent = self
+        guard let textView = scrollView.documentView as? PredictiveTextView else { return }
+        if textView.font?.pointSize != fontSize {
+            textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+            let selection = textView.selectedRange()
+            context.coordinator.isApplyingExternalText = true
+            textView.setContent(textView.string)
+            textView.setSelectedRange(selection)
+            context.coordinator.isApplyingExternalText = false
+        }
+        if textView.string != text {
+            let selection = textView.selectedRange()
+            context.coordinator.isApplyingExternalText = true
+            textView.setContent(text)
+            let length = (text as NSString).length
+            let location = min(selection.location, length)
+            let selectedLength = min(selection.length, length - location)
+            textView.setSelectedRange(NSRange(location: location, length: selectedLength))
+            context.coordinator.isApplyingExternalText = false
+        }
+        textView.ghostText = ghostText
+        context.coordinator.reportLineFrames()
+    }
+
+    /// One rect per logical line, matching `CalculatorEngine.evaluate`'s split; a wrapped line reports its first visual row.
+    static func lineFrames(of textView: NSTextView) -> [CGRect] {
+        guard let layoutManager = textView.layoutManager, let container = textView.textContainer else { return [] }
+        layoutManager.ensureLayout(for: container)
+        let text = textView.string as NSString
+        let origin = textView.textContainerOrigin
+        var frames: [CGRect] = []
+        var location = 0
+        while location < text.length {
+            let lineRange = text.lineRange(for: NSRange(location: location, length: 0))
+            let glyph = layoutManager.glyphIndexForCharacter(at: lineRange.location)
+            frames.append(layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).offsetBy(dx: origin.x, dy: origin.y))
+            location = NSMaxRange(lineRange)
+        }
+        // The engine also counts the empty line after a trailing newline (and an empty document as one line).
+        if text.length == 0 || CharacterSet.newlines.contains(UnicodeScalar(text.character(at: text.length - 1)) ?? " ") {
+            let extra = layoutManager.extraLineFragmentRect
+            let fallback = frames.last.map { $0.offsetBy(dx: 0, dy: $0.height) } ?? CGRect(origin: origin, size: CGSize(width: 0, height: 22))
+            frames.append(extra.isEmpty ? fallback : extra.offsetBy(dx: origin.x, dy: origin.y))
+        }
+        return frames
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.cancelPendingPrediction()
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: GhostTextEditor
+        fileprivate weak var textView: PredictiveTextView?
+        fileprivate var isApplyingExternalText = false
+        private var pauseTask: Task<Void, Never>?
+        private weak var scrollView: NSScrollView?
+        private var reportedFrames: [CGRect] = []
+        private var layoutObservers: [NSObjectProtocol] = []
+
+        deinit { layoutObservers.forEach(NotificationCenter.default.removeObserver) }
+
+        fileprivate func observeLayout(of scrollView: NSScrollView) {
+            self.scrollView = scrollView
+            let center = NotificationCenter.default
+            for (name, object) in [(NSView.boundsDidChangeNotification, scrollView.contentView as NSView),
+                                   (NSView.frameDidChangeNotification, scrollView.documentView ?? scrollView)] {
+                layoutObservers.append(center.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.reportLineFrames() }
+                })
+            }
+        }
+
+        /// Deferred so SwiftUI state is never mutated during `updateNSView`.
+        func reportLineFrames() {
+            Task { @MainActor [weak self] in
+                guard let self, let scrollView = self.scrollView,
+                      let textView = scrollView.documentView as? NSTextView else { return }
+                let scrollY = scrollView.contentView.bounds.origin.y
+                let frames = GhostTextEditor.lineFrames(of: textView).map { $0.offsetBy(dx: 0, dy: -scrollY) }
+                guard frames != self.reportedFrames else { return }
+                self.reportedFrames = frames
+                self.parent.onLineFramesChange(frames)
+            }
+        }
+
+        init(_ parent: GhostTextEditor) { self.parent = parent }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? PredictiveTextView else { return }
+            guard isApplyingExternalText == false else { return }
+            parent.onTextChanged(textView.string)
+            reportLineFrames()
+            textView.ghostText = nil
+            schedulePrediction(for: textView)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let textView = notification.object as? PredictiveTextView else { return }
+            let caret = min(textView.selectedRange().location, (textView.string as NSString).length)
+            let line = (textView.string as NSString).substring(to: caret).components(separatedBy: .newlines).count - 1
+            Task { @MainActor [weak self] in self?.parent.onCaretLineChange(line) }
+            guard isApplyingExternalText == false else { return }
+            textView.ghostText = nil
+            parent.onGhostDismissed()
+            cancelPendingPrediction()
+            guard textView.isEligibleForPrediction else { return }
+            schedulePrediction(for: textView)
+        }
+
+        func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange, replacementString: String?) -> Bool {
+            guard let predictive = textView as? PredictiveTextView else { return true }
+            predictive.ghostText = nil
+            parent.onGhostDismissed()
+            cancelPendingPrediction()
+            return true
+        }
+
+        func acceptGhost() {
+            guard let view = textView, let ghost = view.ghostText, view.isEligibleForPrediction else { return }
+            view.ghostText = nil
+            view.insertText(ghost, replacementRange: view.selectedRange())
+        }
+
+        func dismissGhost() {
+            cancelPendingPrediction()
+            parent.onGhostDismissed()
+        }
+
+        func cancelPendingPrediction() {
+            pauseTask?.cancel()
+            pauseTask = nil
+        }
+
+        private func schedulePrediction(for textView: PredictiveTextView) {
+            cancelPendingPrediction()
+            guard textView.isEligibleForPrediction else { return }
+            let document = textView.string
+            pauseTask = Task { @MainActor [weak self, weak textView] in
+                do {
+                    try await Task.sleep(for: .milliseconds(340))
+                    guard Task.isCancelled == false,
+                          let self,
+                          let textView,
+                          textView.string == document,
+                          textView.isEligibleForPrediction else { return }
+                    self.parent.onEligiblePause(document)
+                } catch is CancellationError {
+                } catch { }
+            }
+        }
+    }
+}
+
+fileprivate final class PredictiveTextView: NSTextView {
+    var onAcceptGhost: (() -> Void)?
+    var onDismissGhost: (() -> Void)?
+    var ghostText: String? { didSet { needsDisplay = true } }
+
+    var isEligibleForPrediction: Bool {
+        selectedRange().length == 0 && selectedRange().location == (string as NSString).length &&
+            hasMarkedText() == false && (undoManager?.isUndoing != true) && (undoManager?.isRedoing != true)
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if ghostText != nil, isEligibleForPrediction {
+            switch event.keyCode {
+            case 48, 124: // Tab, right arrow
+                onAcceptGhost?()
+                return
+            case 53: // Escape
+                ghostText = nil
+                onDismissGhost?()
+                return
+            default:
+                if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "z" {
+                    ghostText = nil
+                    onDismissGhost?()
+                }
+            }
+        }
+        super.keyDown(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        ghostText = nil
+        onDismissGhost?()
+        super.mouseDown(with: event)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        ghostText = nil
+        onDismissGhost?()
+        return super.resignFirstResponder()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard let ghostText, isEligibleForPrediction, ghostText.isEmpty == false else { return }
+        let textLength = (string as NSString).length
+        guard textLength > 0 else { return }
+        let glyph = layoutManager?.glyphIndexForCharacter(at: textLength - 1) ?? 0
+        guard let layoutManager, let textContainer else { return }
+        let precedingRect = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer)
+        let origin = textContainerOrigin
+        let point = NSPoint(x: origin.x + precedingRect.maxX, y: origin.y + precedingRect.minY)
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font ?? .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
+            .foregroundColor: NSColor.secondaryLabelColor.withAlphaComponent(0.36)
+        ]
+        NSAttributedString(string: ghostText, attributes: attributes).draw(at: point)
+    }
+
+    func setContent(_ value: String) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 6
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font ?? .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
+            .foregroundColor: textColor ?? .labelColor,
+            .paragraphStyle: paragraph
+        ]
+        textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
+        typingAttributes = attributes
+    }
+}

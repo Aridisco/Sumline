@@ -1,0 +1,88 @@
+# Sumline syntax
+
+Every line is evaluated on its own, top to bottom. Results appear in the right column; lines that aren't calculations stay plain text.
+
+## Text, labels and comments
+
+| Write | Meaning |
+|---|---|
+| `# Trip budget` | Heading, never calculated |
+| `// note` or `2 + 2 // note` | Comment; text after `//` is ignored |
+| `"quoted words"` | Ignored inside a calculation |
+| `Price: $10` | Label: everything before `: ` is ignored (a space after the colon is required, so `2:30` stays a time) |
+| `Groceries` | A line of plain words is text, not an error |
+
+## Arithmetic
+
+`+ - * / ^ mod ( )`, also as words: `plus`, `and`, `with`, `minus`, `without`, `subtract`, `times`, `mul`, `multiplied by`, `divide`, `divide by`, `divided by`.
+
+- `^` binds tighter than unary minus and is right-associative: `-2^2 = -4`, `2^3^2 = 512`.
+- Numbers: `.` is the decimal point; `,` is a thousands separator in 3-digit groups (`1,000`), otherwise a decimal comma (`3,5`).
+- Scales: `5k`, `2M` (capital M is a million; `2m` is metres), `3 thousand`, `million`, `billion`/`bn`, `trillion`.
+- Constants: `pi`, `e`.
+
+## Variables
+
+```
+People = 2
+Hotel = 140 EUR
+Hotel * People
+```
+
+Names start with a letter or `_`. Names are case-insensitive. Constants, units, functions and keywords (`pi`, `e`, `m`, `kg`, `sqrt`, `today`, `in`, …) can't be variable names.
+
+## Percentages
+
+| Write | Result |
+|---|---|
+| `Discount = 10%` then `200 EUR - Discount` | 180 EUR |
+| `200 + 10%` | 220 |
+| `20% of 30 cm` | 6 cm |
+| `10% off $99.99` / `10% on 50` | 89.99 USD / 55 |
+| `20% of what is 30 cm` | 150 cm |
+
+## Blocks
+
+A blank line starts a new block. `sum` / `total`, `avg` / `average` work on the block above; `prev` is the previous result; `sum in USD - 4%` converts and discounts the total.
+
+## Units and conversion
+
+Convert with `in`: `4 cm in inches`, `100 °C in °F`, `2 GB in MB`.
+
+| Family | Units |
+|---|---|
+| Length | mm, cm, m, km, in, ft, yd, mi |
+| Mass | g, kg, tonne, oz, lb |
+| Volume | ml, l, tsp, tbsp, cup, gal |
+| Time | s, min, h, day, week, month (1/12 year), year (365 days) |
+| Data | B, KB, MB, GB, TB (decimal) |
+| Screen | px, pt |
+| Area | cm², m², km², ft², ha, acre (`m2`, `sqm`, `sqft` also work) |
+| Angle | °, deg, rad |
+| Temperature | °C, °F, kelvin (`celsius`, `fahrenheit`) |
+| Currency | USD, EUR, GBP, JPY, CHF, CAD, AUD, CNY, SEK, NOK, DKK, PLN, CZK, HUF, INR, BRL, MXN, HKD, SGD, KRW, NZD, ZAR, and `$`, `€`, `£` |
+
+Currency conversions use the European Central Bank's daily reference rates. When the rates are offline or older than four days, the result shows `≈` and the tooltip says where the rates came from.
+
+## Functions
+
+`sqrt`, `cbrt`, `abs`, `round`, `ceil`, `floor`, `log` (base 10), `ln`, `sin`, `cos`, `tan` (radians, or degrees with `°`/`deg`), `asin`, `acos`, `atan` (result in rad), `sinh`, `cosh`, `tanh`, `fact`. Parentheses are optional: `sqrt 16`, `sin 30°`.
+
+## Dates and times
+
+| Write | Result |
+|---|---|
+| `today`, `tomorrow`, `yesterday` | A date |
+| `today + 2 weeks`, `today - 3 days`, `tomorrow + 1 month`, `next friday + 1 week` | Whole numbers of days, weeks, months or years |
+| `2:30 pm HKT in Berlin`, `9:00 in New York`, `now in Tokyo` | The time in another zone (abbreviations, IANA names like `Europe/Rome`, or city names) |
+
+## Keyboard
+
+| Shortcut | Action |
+|---|---|
+| ⌘N | New note |
+| ⌘O / ⌘S | Open (`.sumline`, `.numi`, text) / Export `.sumline` |
+| ⇧⌘C | Copy the current line's result |
+| ⌥⌘C | Copy the whole note with results (tab-separated) |
+| ⌃⌥N | Bring Sumline forward from any app (can be turned off in Settings) |
+| Tab / → | Accept an inline suggestion; Esc dismisses it |

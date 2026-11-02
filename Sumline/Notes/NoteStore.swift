@@ -1,0 +1,227 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class NoteStore {
+    @ObservationIgnored private let fileURL: URL
+    var notes: [Note]
+    var selectedID: UUID?
+    var saveError: String?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    nonisolated static var defaultFileURL: URL {
+        URL.applicationSupportDirectory.appending(path: "Sumline/notes.json")
+    }
+
+    init(fileURL: URL = NoteStore.defaultFileURL) {
+        self.fileURL = fileURL
+        var loadError: String?
+        notes = Self.load(from: fileURL, loadError: &loadError)
+        saveError = loadError
+        if notes.isEmpty {
+            notes = [.starter]
+        }
+        selectedID = notes.first?.id
+    }
+
+    var selectedNote: Note? {
+        guard let selectedID else { return nil }
+        return notes.first { $0.id == selectedID }
+    }
+
+    func createNote() {
+        let note = Note(id: UUID(), title: "Untitled Calculation", text: "", createdAt: .now, modifiedAt: .now)
+        notes.insert(note, at: 0)
+        selectedID = note.id
+        save()
+    }
+
+    func updateSelected(text: String) {
+        guard let index = selectedIndex else { return }
+        guard notes[index].text != text else { return }
+        notes[index].text = text
+        if notes[index].hasCustomTitle == false {
+            notes[index].title = title(for: text)
+        }
+        notes[index].summary = String(text.prefix(120))
+        notes[index].modifiedAt = .now
+        scheduleSave()
+    }
+
+    func rename(_ id: UUID, to newTitle: String) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        let clean = newTitle.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        notes[index].hasCustomTitle = clean.isEmpty == false
+        notes[index].title = clean.isEmpty ? title(for: notes[index].text) : clean
+        notes[index].modifiedAt = .now
+        save()
+    }
+
+    func duplicate(_ id: UUID) {
+        guard let source = notes.first(where: { $0.id == id }) else { return }
+        var copy = source
+        copy.id = UUID()
+        copy.title = source.title + " copy"
+        copy.hasCustomTitle = true
+        copy.createdAt = .now
+        copy.modifiedAt = .now
+        notes.insert(copy, at: 0)
+        selectedID = copy.id
+        save()
+    }
+
+    /// Returns what was removed so the caller can register an undo with `restore(_:at:)`.
+    @discardableResult
+    func delete(_ id: UUID) -> (note: Note, index: Int)? {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return nil }
+        let removed = notes.remove(at: index)
+        if notes.isEmpty {
+            notes = [.starter]
+        }
+        if selectedID == id {
+            selectedID = notes[min(index, notes.count - 1)].id
+        }
+        save()
+        return (removed, index)
+    }
+
+    func restore(_ note: Note, at index: Int) {
+        guard notes.contains(where: { $0.id == note.id }) == false else { return }
+        notes.insert(note, at: min(index, notes.count))
+        selectedID = note.id
+        save()
+    }
+
+    func select(_ note: Note) {
+        flush()
+        selectedID = note.id
+    }
+
+    func importText(_ text: String, named name: String) {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = Note(
+            id: UUID(),
+            title: cleanName.isEmpty ? title(for: text) : cleanName,
+            text: text,
+            createdAt: .now,
+            modifiedAt: .now,
+            summary: String(text.prefix(120)),
+            hasCustomTitle: cleanName.isEmpty == false
+        )
+        notes.insert(note, at: 0)
+        selectedID = note.id
+        save()
+    }
+
+    func applyMetadata(_ metadata: SumlineNoteMetadata, to id: UUID? = nil) {
+        guard let target = id ?? selectedID, let index = notes.firstIndex(where: { $0.id == target }) else { return }
+        let title = metadata.title.components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard title.isEmpty == false else { return }
+        var seen = Set<String>()
+        let tags = metadata.tags.compactMap { raw -> String? in
+            let tag = raw.components(separatedBy: .newlines).joined(separator: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard tag.isEmpty == false, seen.insert(tag.lowercased()).inserted else { return nil }
+            return tag
+        }
+        notes[index].title = title
+        notes[index].hasCustomTitle = true
+        notes[index].summary = metadata.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        notes[index].tags = Array(tags.prefix(5))
+        notes[index].modifiedAt = .now
+        save()
+    }
+
+    func appendToSelected(_ addition: String) {
+        guard let index = selectedIndex else { return }
+        notes[index].text += notes[index].text.isEmpty ? addition : "\n\(addition)"
+        if notes[index].hasCustomTitle == false {
+            notes[index].title = title(for: notes[index].text)
+        }
+        notes[index].summary = String(notes[index].text.prefix(120))
+        notes[index].modifiedAt = .now
+        save()
+    }
+
+    func createScenario(lines: [String]) {
+        guard let source = selectedNote else { return }
+        let addition = lines.joined(separator: "\n")
+        let text = source.text.isEmpty ? addition : source.text + "\n\n" + addition
+        let note = Note(
+            id: UUID(),
+            title: source.title + " — Scenario",
+            text: text,
+            createdAt: .now,
+            modifiedAt: .now,
+            summary: String(text.prefix(120)),
+            tags: Array((source.tags + ["scenario"]).reduce(into: [String]()) { result, tag in
+                if result.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) == false {
+                    result.append(tag)
+                }
+            }.prefix(5)),
+            hasCustomTitle: true
+        )
+        notes.insert(note, at: 0)
+        selectedID = note.id
+        save()
+    }
+
+    /// Writes any debounced edit now; call before quitting or switching notes.
+    func flush() {
+        guard pendingSave != nil else { return }
+        save()
+    }
+
+    private var selectedIndex: Int? {
+        notes.firstIndex { $0.id == selectedID }
+    }
+
+    private func title(for text: String) -> String {
+        let firstMeaningfulLine = text
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { $0.isEmpty == false }
+        guard let firstMeaningfulLine else { return "Untitled Calculation" }
+        let candidate = firstMeaningfulLine.hasPrefix("#")
+            ? String(firstMeaningfulLine.dropFirst()).trimmingCharacters(in: .whitespaces)
+            : String(firstMeaningfulLine.prefix(32))
+        return candidate.isEmpty ? "Untitled Calculation" : candidate
+    }
+
+    // Typing rewrites the whole notes file; debounce so it happens once per pause, not per keystroke.
+    private func scheduleSave() {
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard Task.isCancelled == false else { return }
+            self?.save()
+        }
+    }
+
+    private func save() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(notes).write(to: fileURL, options: .atomic)
+            saveError = nil
+        } catch {
+            saveError = "Notes could not be saved: \(error.localizedDescription)"
+        }
+    }
+
+    private static func load(from fileURL: URL, loadError: inout String?) -> [Note] {
+        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        do {
+            return try JSONDecoder().decode([Note].self, from: data).sorted { $0.modifiedAt > $1.modifiedAt }
+        } catch {
+            // Never overwrite an unreadable file with the starter note: move it aside so it can be recovered.
+            let backup = fileURL.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
+            try? FileManager.default.moveItem(at: fileURL, to: backup)
+            loadError = "The notes file could not be read and was moved to \(backup.lastPathComponent)."
+            return []
+        }
+    }
+}

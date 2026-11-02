@@ -1,0 +1,12 @@
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+*.moved-aside
+
+# Release artifacts
+dist/
+
+# macOS
+.DS_Store

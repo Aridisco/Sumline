@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # The project targets macOS 27 and needs Xcode 27; move to a newer runner image if this one lacks it.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+      - name: Unit tests
+        run: >
+          xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS'
+          -only-testing:SumlineTests test
+          CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=

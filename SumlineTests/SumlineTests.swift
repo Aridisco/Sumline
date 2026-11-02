@@ -1,0 +1,665 @@
+import AppKit
+import Foundation
+import Testing
+@testable import Sumline
+
+struct SumlineTests {
+    private let engine = CalculatorEngine()
+
+    @Test("Evaluates arithmetic and variable dependencies")
+    func evaluatesVariables() {
+        let lines = engine.evaluate(document: "Price = 8\nAmount = 3\nPrice * Amount")
+        #expect(lines[0].result == CalculationValue(amount: 8, unit: nil))
+        #expect(lines[1].result == CalculationValue(amount: 3, unit: nil))
+        #expect(lines[2].result == CalculationValue(amount: 24, unit: nil))
+    }
+
+    @Test("Converts compatible length units")
+    func convertsLength() {
+        let line = engine.evaluate(document: "4 cm in inches")[0]
+        let result = line.result
+        #expect(result?.unit == .inch)
+        #expect(abs((result?.amount ?? 0) - 1.5748) < 0.001)
+    }
+
+    @Test("Applies percentage-off expressions")
+    func calculatesPercentageOff() {
+        let line = engine.evaluate(document: "10% off $99.99")[0]
+        #expect(line.result?.unit == .usd)
+        #expect(abs((line.result?.amount ?? 0) - 89.991) < 0.001)
+    }
+
+    @Test("Sums calculations until an empty line")
+    func sumsBlock() {
+        let lines = engine.evaluate(document: "10 EUR\n15 EUR\nsum")
+        #expect(lines[2].result == CalculationValue(amount: 25, unit: .eur))
+    }
+
+    @Test("Converts a sum then applies a percentage")
+    func convertsAndDiscountsSum() {
+        let lines = engine.evaluate(document: "$10\n4 GBP in EUR\nsum in USD - 4%")
+        #expect(lines[2].result?.unit == .usd)
+        #expect(abs((lines[2].result?.amount ?? 0) - 14.4768) < 0.001)
+    }
+
+    @Test("Formats relative dates as dates rather than timestamps")
+    func calculatesRelativeDate() {
+        let now = Date(timeIntervalSince1970: 0)
+        let line = engine.evaluate(document: "today + 2 weeks", now: now)[0]
+        #expect(line.result?.date != nil)
+        #expect(line.displayResult?.contains("1970") == true)
+    }
+
+    @Test("Solves a value from its percentage")
+    func calculatesValueFromPercentage() {
+        let line = engine.evaluate(document: "20% of what is 30 cm")[0]
+        #expect(line.result == CalculationValue(amount: 150, unit: .centimeter))
+    }
+
+    @Test("Understands next Friday plus whole weeks")
+    func calculatesNextFriday() {
+        let monday = Date(timeIntervalSince1970: 345_600)
+        let line = engine.evaluate(document: "next friday + 2 weeks", now: monday)[0]
+        #expect(line.result?.date != nil)
+    }
+
+    @Test("Rejects overflowing next-Friday offsets without trapping")
+    func rejectsOverflowingNextFridayOffset() {
+        let line = engine.evaluate(document: "next friday + \(Int.max) weeks")[0]
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.invalidExpression.localizedDescription)
+    }
+
+    @Test("Reports an unknown variable instead of crashing")
+    func reportsUnknownVariable() {
+        let line = engine.evaluate(document: "missingValue + 1")[0]
+        #expect(line.result == nil)
+        #expect(line.message?.contains("Unknown variable") == true)
+    }
+
+    @Test("Explanations expose only dependencies and values verified by the engine")
+    func explanationFactsComeFromEngine() throws {
+        let lines = engine.evaluate(document: "Price = 8 EUR\nAmount = 3\nTotal = Price * Amount")
+        let target = try #require(lines.last)
+
+        let steps = engine.explanationSteps(for: target, in: lines)
+
+        #expect(steps == [
+            "Dependency Price: 8 EUR",
+            "Dependency Amount: 3",
+            "Verified result: 24 EUR"
+        ])
+    }
+
+    @Test("Error explanations expose the deterministic diagnostic")
+    func errorExplanationUsesEngineDiagnostic() throws {
+        let line = try #require(engine.evaluate(document: "Missing + 1").first)
+        #expect(engine.explanationSteps(for: line, in: [line]) == [
+            "Verified diagnostic: Unknown variable: Missing"
+        ])
+    }
+
+    @Test("Rejects unsupported symbols instead of truncating the expression", arguments: [
+        "2 @ 3", "8 = 8", "4 ! 2", "1 & 1"
+    ])
+    func rejectsUnsupportedSymbols(_ source: String) {
+        let line = engine.evaluate(document: source)[0]
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.invalidExpression.localizedDescription)
+    }
+
+    @Test("Rejects malformed numbers instead of returning NaN", arguments: [
+        "1.2.3 + 4", "1,2,3", ". + 1", "2.,3"
+    ])
+    func rejectsMalformedNumbers(_ source: String) {
+        let line = engine.evaluate(document: source)[0]
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.invalidExpression.localizedDescription)
+    }
+
+    @Test("Reports division by zero without producing infinity", arguments: [
+        "1 / 0", "10 / (3 - 3)", "0% of what is 30", "10 mod 0"
+    ])
+    func reportsDivisionByZero(_ source: String) {
+        let line = engine.evaluate(document: source)[0]
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.divisionByZero.localizedDescription)
+    }
+
+    @Test("Rejects non-finite arithmetic results")
+    func rejectsNonFiniteResults() {
+        let line = engine.evaluate(document: "10 ^ 10000")[0]
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.nonFiniteResult.localizedDescription)
+    }
+
+    @Test("Rejects malformed or overflowing aggregate percentages", arguments: [
+        "10 USD\n20 USD\nsum in EUR - nope",
+        "10 USD\n20 USD\nsum in EUR - 5% - 2%"
+    ])
+    func rejectsUnsafePercentages(_ source: String) throws {
+        let line = try #require(engine.evaluate(document: source).last)
+        #expect(line.result == nil)
+        #expect(line.message != nil)
+    }
+
+    @Test("Rejects percentage arithmetic that overflows")
+    func rejectsOverflowingPercentage() throws {
+        let huge = String(repeating: "9", count: 308)
+        let line = try #require(engine.evaluate(document: "\(huge)% on \(huge)").last)
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.nonFiniteResult.localizedDescription)
+    }
+
+    @Test("Rejects fractional relative dates rather than silently rounding")
+    func rejectsFractionalRelativeDate() {
+        let line = engine.evaluate(document: "today + 2.5 weeks")[0]
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.invalidExpression.localizedDescription)
+    }
+
+    @Test("PRD acceptance prototype: variables, cascade, currency, explicit percentage, weight and date")
+    func prdAcceptancePrototype() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let document = """
+        # Weekend trip
+
+        People = 2
+        Hotel = 140 EUR
+        Meals = 35 EUR per person
+        Transport = 48 EUR
+        Subtotal = Hotel + Meals * People + Transport
+        Discount = 10%
+        Total = Subtotal - Discount
+
+        1.5 kg in pounds
+        today + 2 weeks
+        """
+        let lines = engine.evaluate(document: document, now: now)
+        #expect(lines[6].result == CalculationValue(amount: 258, unit: .eur))
+        #expect(lines[7].displayResult == "10%")
+        let total = try #require(lines[8].result)
+        #expect(total.unit == .eur)
+        #expect(abs(total.amount - 232.2) < 0.0001)
+        let weight = try #require(lines[10].result)
+        #expect(weight.unit == .pound)
+        #expect(abs(weight.amount - 3.30693) < 0.0001)
+        #expect(lines[11].result?.date == Calendar.current.date(byAdding: .day, value: 14, to: now))
+    }
+
+    @Test("Arithmetic follows precedence, separators, percentages and verbal operators", arguments: [
+        ("-2^2", -4.0), ("2^3^2", 512), ("2^-1", 0.5), ("-(2)^2", -4),
+        ("1,000 + 1", 1001), ("1,000,000.5", 1_000_000.5), ("3,5 * 2", 7),
+        ("10 mod 3", 1), ("-7 mod 3", -1), ("7 multiplied by 3", 21), ("20 divide by 4", 5), ("10 subtract 4", 6),
+        ("200 + 10%", 220), ("200 - 10%", 180), ("10% + 5%", 0.15)
+    ])
+    func arithmeticRules(_ source: String, _ expected: Double) throws {
+        let result = try #require(engine.evaluate(document: source)[0].result)
+        #expect(abs(result.amount - expected) < 0.0000001)
+    }
+
+    @Test("Constants, keywords and units cannot be reassigned", arguments: ["e = 5", "pi = 3", "m = 2", "today = 1", "mod = 1"])
+    func rejectsReservedNames(_ source: String) {
+        let line = engine.evaluate(document: source)[0]
+        #expect(line.result == nil)
+        #expect(line.message?.contains("reserved") == true)
+    }
+
+    @Test("Relative dates support today, tomorrow, yesterday and signed offsets", arguments: [
+        ("today", Calendar.Component.day, 0), ("tomorrow", .day, 1), ("yesterday", .day, -1),
+        ("today - 3 days", .day, -3), ("tomorrow + 1 week", .day, 8), ("today + 1 year", .year, 1)
+    ])
+    func relativeDates(_ source: String, _ component: Calendar.Component, _ value: Int) {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let line = engine.evaluate(document: source, now: now)[0]
+        #expect(line.result?.date == Calendar.current.date(byAdding: component, value: value, to: now))
+    }
+
+    @Test("Dates are never summed or combined as raw timestamps", arguments: ["today\n5\nsum", "d = today\nd + 5"])
+    func rejectsDateArithmetic(_ source: String) throws {
+        let line = try #require(engine.evaluate(document: source).last)
+        #expect(line.result == nil)
+        #expect(line.message == CalculatorError.incompatibleUnits.localizedDescription)
+    }
+
+    @Test("Comments, functions, units and scales", arguments: [
+        ("Rent = 850 EUR // March", 850.0, UnitIdentifier?.some(.eur)), ("\"Rent\" 850 EUR", 850, .eur),
+        ("10\n// note\n20\nsum", 30, nil),
+        ("sqrt(16)", 4, nil), ("sqrt 16 + 1", 5, nil), ("round(2.6 kg)", 3, .kilogram), ("sin(30 deg)", 0.5, nil),
+        ("sin 30°", 0.5, nil), ("cos(pi)", -1, nil), ("fact(5)", 120, nil), ("log(1000)", 3, nil), ("ln(e)", 1, nil),
+        ("asin(1) in deg", 90, .degree),
+        ("100 °C in °F", 212, .fahrenheit), ("32 fahrenheit in celsius", 0, .celsius), ("0 celsius in kelvin", 273.15, .kelvin),
+        ("1 ha in m2", 10_000, .squareMeter), ("2 GB in MB", 2_000, .megabyte), ("1 mile in km", 1.609344, .kilometer),
+        ("2 weeks in days", 14, .day), ("1 year in days", 365, .day), ("90 s in min", 1.5, .minute),
+        ("5k", 5_000, nil), ("2M", 2_000_000, nil), ("3 billion", 3e9, nil), ("1.5k EUR", 1_500, .eur), ("5 m in cm", 500, .centimeter)
+    ])
+    func unitsFunctionsAndScales(_ source: String, _ expected: Double, _ unit: UnitIdentifier?) throws {
+        let result = try #require(engine.evaluate(document: source).last?.result)
+        #expect(abs(result.amount - expected) < 0.000001)
+        #expect(result.unit == unit)
+    }
+
+    @Test("Function domain and unit errors are reported, not computed", arguments: [
+        ("sqrt(-1)", CalculatorError.nonFiniteResult), ("fact(2.5)", .nonFiniteResult), ("sqrt(4 kg)", .incompatibleUnits),
+        ("5 kg in °C", .incompatibleUnits), ("log = 3", .reservedName("log"))
+    ])
+    func functionErrors(_ source: String, _ error: CalculatorError) {
+        #expect(engine.evaluate(document: source)[0].message == error.localizedDescription)
+    }
+
+    @Test("ECB feed is parsed and drives currency conversion")
+    func parsesECBFeed() throws {
+        let xml = """
+        <gesmes:Envelope><Cube><Cube time='2026-10-30'>
+        <Cube currency='USD' rate='1.1000'/><Cube currency='JPY' rate='170.00'/><Cube currency='BAD' rate='x'/>
+        </Cube></Cube></gesmes:Envelope>
+        """
+        let rates = try #require(CurrencyRates.parseECB(xml))
+        #expect(rates.perEuro == ["usd": 1.1, "jpy": 170])
+        #expect(rates.isStale == false)
+        #expect(CurrencyRates.parseECB("<html>maintenance</html>") == nil)
+
+        let date = try #require(rates.date)
+        #expect(rates.marked(asOf: date.addingTimeInterval(86_400)).isStale == false)
+        #expect(rates.marked(asOf: date.addingTimeInterval(5 * 86_400)).isStale)
+
+        let engine = CalculatorEngine(rates: rates)
+        let converted = try #require(engine.evaluate(document: "11 USD in JPY")[0].result)
+        #expect(abs(converted.amount - 1_700) < 0.0001)
+        #expect(converted.usedRates)
+        #expect(engine.evaluate(document: "10 EUR + 5 EUR")[0].result?.usedRates == false)
+        #expect(engine.evaluate(document: "x = 10 USD in EUR\nx * 2")[1].result?.usedRates == true)
+        #expect(engine.evaluate(document: "1 GBP in EUR")[0].message == CalculatorError.missingRate("GBP").localizedDescription)
+    }
+
+    @Test("Copy all puts each result after its line, tab-separated")
+    func clipboardTextIncludesResults() {
+        let lines = engine.evaluate(document: "# Trip\nPeople = 2\nnote text\n\nPeople * 3")
+        #expect(CalculationLine.clipboardText(for: lines) == "# Trip\nPeople = 2\t2\nnote text\n\nPeople * 3\t6")
+    }
+
+    @Test("Clock times convert between zones without breaking labels or unit conversions")
+    func clockTimesAcrossZones() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000) // 2027-01-15 08:00 UTC
+        let lines = engine.evaluate(document: "2:30 pm HKT in Berlin\nnow in Tokyo\n5 in cm\nFee: 4 GBP in EUR\n9:00 Atlantis in Rome", now: now)
+        // 14:30 in Hong Kong (UTC+8) is 06:30 UTC.
+        #expect(lines[0].result?.date == Date(timeIntervalSince1970: 1_799_994_600))
+        #expect(lines[0].result?.timeZone?.identifier == "Europe/Berlin")
+        #expect(lines[0].displayResult?.hasSuffix("Berlin") == true)
+        #expect(lines[1].result?.date == now)
+        #expect(lines[1].result?.timeZone?.identifier == "Asia/Tokyo")
+        #expect(lines[2].result?.unit == .centimeter)
+        #expect(lines[3].result?.unit == .eur)
+        #expect(lines[4].message == CalculatorError.unknownTimeZone("atlantis").localizedDescription)
+    }
+
+    @Test("Lines of plain words are text, not errors")
+    func plainTextLinesHaveNoDiagnostic() {
+        let lines = engine.evaluate(document: "MOTO\nGroceries for the week\nmissing + 1\nprice times tax")
+        #expect(lines[0].message == nil && lines[0].result == nil)
+        #expect(lines[1].message == nil)
+        #expect(lines[2].message != nil)
+        // Operator words still mean a calculation was intended.
+        #expect(lines[3].message == nil, "no symbols or digits: treated as text")
+    }
+
+    @Test("Local AI fallback keeps a request reviewable and non-destructive")
+    func aiFallbackProducesReviewableDraft() {
+        let proposal = SumlineAIService.fallbackProposal(request: "something ambiguous", workflow: .budget)
+        #expect(proposal.source == .localFallback)
+        #expect(proposal.lines.contains { $0.hasPrefix("//") })
+    }
+
+    @Test("AI proposal validation rejects source the deterministic engine cannot evaluate")
+    func proposalValidationUsesCalculatorEngine() {
+        let proposal = SumlineAIService.validate(.init(lines: ["3 + 4", "missingVariable + 1", "Buy milk"], rationale: "test", source: .onDevice))
+        #expect(proposal.lines == ["3 + 4"])
+    }
+
+    @Test("AI proposal validation preserves valid variable dependencies")
+    func proposalValidationUsesPriorGeneratedLines() {
+        let proposal = SumlineAIService.validate(.init(
+            lines: ["Price = 8", "Amount = 3", "Total = Price * Amount"],
+            rationale: "test",
+            source: .onDevice
+        ))
+        #expect(proposal.lines == ["Price = 8", "Amount = 3", "Total = Price * Amount"])
+    }
+
+    @Test("AI proposal validation can use existing document variables")
+    func proposalValidationUsesDocumentContext() {
+        let proposal = SumlineAIService.validate(
+            .init(lines: ["Scenario = 12% on Price"], rationale: "test", source: .onDevice),
+            against: "Price = 100 EUR"
+        )
+        #expect(proposal.lines == ["Scenario = 12% on Price"])
+    }
+
+    @Test("AI proposal validation rejects embedded newlines in structured items")
+    func proposalValidationRejectsEmbeddedNewlines() {
+        let proposal = SumlineAIService.validate(.init(
+            lines: ["1 + 1\nmissing + 2", "3 + 4"],
+            rationale: "test",
+            source: .onDevice
+        ))
+        #expect(proposal.lines == ["3 + 4"])
+    }
+
+    @Test("Read-only calculation tool delegates to the deterministic engine")
+    func calculationToolUsesEngine() async throws {
+        let output = try await SumlineCalculationTool().call(arguments: .init(source: "5 * 6"))
+        #expect(output == "30")
+    }
+
+    @Test("Document tool exposes only the requested local snapshot")
+    func documentToolIsReadOnly() async throws {
+        let source = "Price = 5\nPrice * 2"
+        let snapshot = SumlineDocumentSnapshot(text: source, lines: engine.evaluate(document: source), noteTitle: "Test")
+        let tool = SumlineDocumentTool(snapshot: snapshot)
+        #expect(try await tool.call(arguments: .init(includeResults: false)) == source)
+        let withResults = try await tool.call(arguments: .init(includeResults: true))
+        #expect(withResults.contains("Price * 2 => 10"))
+    }
+
+    @Test("Every specialized workflow has distinct non-empty guidance")
+    func workflowGuidanceIsComplete() {
+        #expect(SumlineWorkflow.allCases.count == 6)
+        #expect(Set(SumlineWorkflow.allCases.map(\.guidance)).count == 6)
+        #expect(SumlineWorkflow.allCases.allSatisfy { $0.guidance.isEmpty == false })
+    }
+
+    @Test("Inline prediction rejects multiline and repeated completions")
+    func inlinePredictionValidation() {
+        #expect(SumlinePredictionRules.isSafe(" EUR", after: "20 USD in"))
+        #expect(SumlinePredictionRules.isSafe("\nEUR", after: "20 USD in") == false)
+        #expect(SumlinePredictionRules.isSafe(" EUR", after: "20 USD in EUR") == false)
+        #expect(SumlinePredictionRules.isDeterministicallyValid(" EUR", for: "20 USD in"))
+        #expect(SumlinePredictionRules.isDeterministicallyValid(" + Missing", for: "20 USD") == false)
+    }
+
+    @Test("Note store persists edits, imports, and normalized metadata")
+    @MainActor
+    func noteStorePersistence() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+
+        let store = NoteStore(fileURL: file)
+        store.updateSelected(text: "# Budget\nRent = 850 EUR")
+        store.appendToSelected("Utilities = 120 EUR")
+        store.applyMetadata(.init(
+            title: "  Monthly budget  ",
+            summary: "  Recurring costs  ",
+            tags: ["Budget", " budget ", "", "Home", "EUR", "Monthly", "Extra"]
+        ))
+
+        let savedID = try #require(store.selectedID)
+        let reloaded = NoteStore(fileURL: file)
+        let note = try #require(reloaded.notes.first(where: { $0.id == savedID }))
+        #expect(note.text == "# Budget\nRent = 850 EUR\nUtilities = 120 EUR")
+        #expect(note.title == "Monthly budget")
+        #expect(note.summary == "Recurring costs")
+        #expect(note.tags == ["Budget", "Home", "EUR", "Monthly", "Extra"])
+
+        reloaded.importText("# Imported\n5 * 6", named: "  ")
+        #expect(reloaded.selectedNote?.title == "Imported")
+        #expect(reloaded.selectedNote?.summary == "# Imported\n5 * 6")
+    }
+
+    @Test("Creating a scenario copies the note without modifying the original")
+    @MainActor
+    func scenarioIsNonDestructive() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.updateSelected(text: "Price = 100 EUR")
+        let originalID = try #require(store.selectedID)
+
+        store.createScenario(lines: ["Scenario = 12% on Price"])
+
+        let original = try #require(store.notes.first(where: { $0.id == originalID }))
+        #expect(original.text == "Price = 100 EUR")
+        #expect(store.selectedID != originalID)
+        #expect(store.selectedNote?.text == "Price = 100 EUR\n\nScenario = 12% on Price")
+        #expect(store.selectedNote?.tags.contains("scenario") == true)
+    }
+
+    @Test("Empty Markdown headings keep a usable note title")
+    @MainActor
+    func emptyHeadingKeepsFallbackTitle() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+
+        store.updateSelected(text: "#")
+
+        #expect(store.selectedNote?.title == "Untitled Calculation")
+    }
+
+    @Test("Debounced typing is written on flush and survives a reload")
+    @MainActor
+    func noteStoreFlushesDebouncedEdits() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.updateSelected(text: "Typed = 3")
+        store.flush()
+        let reloaded = NoteStore(fileURL: file)
+        #expect(reloaded.notes.contains { $0.text == "Typed = 3" })
+    }
+
+    @Test("Rename survives edits, duplicate copies, delete can be restored")
+    @MainActor
+    func noteStoreRenameDuplicateDelete() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        let id = try #require(store.selectedID)
+
+        store.rename(id, to: "  Trip  ")
+        store.updateSelected(text: "# Something else\n1 + 1")
+        #expect(store.selectedNote?.title == "Trip")
+        store.rename(id, to: "")
+        #expect(store.selectedNote?.title == "Something else")
+
+        store.duplicate(id)
+        let copyID = try #require(store.selectedID)
+        #expect(copyID != id)
+        #expect(store.selectedNote?.text == "# Something else\n1 + 1")
+
+        let removed = try #require(store.delete(copyID))
+        #expect(store.notes.contains { $0.id == copyID } == false)
+        store.restore(removed.note, at: removed.index)
+        #expect(store.selectedID == copyID)
+        #expect(store.notes.count == 2)
+    }
+
+    @Test("An unreadable notes file is moved aside, never overwritten")
+    @MainActor
+    func noteStoreKeepsUnreadableFile() throws {
+        let directory = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "notes.json")
+        try Data("not json".utf8).write(to: file)
+
+        let store = NoteStore(fileURL: file)
+        #expect(store.saveError != nil)
+        let backups = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0.contains("unreadable") }
+        #expect(backups.count == 1)
+        let backup = try Data(contentsOf: directory.appending(path: backups[0]))
+        #expect(String(decoding: backup, as: UTF8.self) == "not json")
+    }
+
+    @Test("Editor line frames match the engine's lines, including wrapped and trailing empty lines", arguments: [
+        "", "1 + 1", "1 + 1\n", "a = 1\n\nb = 2\n" + String(repeating: "1 + ", count: 60) + "1\nsum"
+    ])
+    @MainActor
+    func editorLineFramesMatchEngine(_ source: String) {
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 240, height: 400))
+        textView.string = source
+        let frames = GhostTextEditor.lineFrames(of: textView)
+        #expect(frames.count == engine.evaluate(document: source).count)
+        #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.minY < $1.minY })
+        if let wrapped = frames.dropFirst(3).first, frames.count == 5 {
+            #expect(frames[4].minY - wrapped.minY > wrapped.height * 2)
+        }
+    }
+
+    @Test("Menu-bar clipboard requests remain ordered until consumed")
+    @MainActor
+    func commandCenterRetainsPendingClipboardAction() throws {
+        let center = SumlineCommandCenter()
+        center.request(.scenario)
+        center.request(.note)
+        let first = try #require(center.pendingClipboardRequest)
+        #expect(first.action == .scenario)
+
+        center.consume(.init(action: .note))
+        #expect(center.pendingClipboardRequest == first)
+
+        center.consume(first)
+        #expect(center.pendingClipboardRequest?.action == .note)
+        let second = try #require(center.pendingClipboardRequest)
+        center.consume(second)
+        #expect(center.pendingClipboardRequest == nil)
+    }
+
+    @Test("Legacy notes decode without generated metadata")
+    func legacyNoteDecoding() throws {
+        let id = UUID()
+        let date = Date(timeIntervalSince1970: 1_000)
+        let legacy: [String: Any] = [
+            "id": id.uuidString,
+            "title": "Legacy",
+            "text": "2 + 2",
+            "createdAt": date.timeIntervalSinceReferenceDate,
+            "modifiedAt": date.timeIntervalSinceReferenceDate
+        ]
+        let data = try JSONSerialization.data(withJSONObject: legacy)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .deferredToDate
+        let note = try decoder.decode(Note.self, from: data)
+        #expect(note.summary.isEmpty)
+        #expect(note.tags.isEmpty)
+    }
+
+    @Test("Deterministic parser fuzz corpus never emits non-finite values")
+    func parserFuzzCorpus() {
+        let alphabet = Array("0123456789+-*/^().,%@ abcdef_$€£")
+        var state: UInt64 = 0x4E554D41
+        for _ in 0..<2_000 {
+            state = state &* 6_364_136_223_846_793_005 &+ 1
+            let length = Int((state >> 32) % 48)
+            var source = ""
+            for _ in 0..<length {
+                state = state &* 6_364_136_223_846_793_005 &+ 1
+                source.append(alphabet[Int((state >> 32) % UInt64(alphabet.count))])
+            }
+            for line in engine.evaluate(document: source) {
+                #expect(line.result?.amount.isFinite != false)
+            }
+        }
+    }
+
+    @Test("A cancelled AI operation cannot overwrite a newer result")
+    @MainActor
+    func aiControllerSuppressesStaleCompletion() async throws {
+        let controller = SumlineAIController(provider: ControllerTestProvider())
+        let box = ControllerResultBox()
+        let snapshot = SumlineDocumentSnapshot(text: "", lines: [], noteTitle: "")
+
+        controller.propose(request: "slow", workflow: .budget, document: snapshot) { proposal in
+            box.values.append(proposal.rationale)
+        }
+        controller.propose(request: "fast", workflow: .budget, document: snapshot) { proposal in
+            box.values.append(proposal.rationale)
+        }
+
+        try await Task.sleep(for: .milliseconds(180))
+        #expect(box.values == ["fast"])
+        #expect(controller.isWorking == false)
+        #expect(controller.errorMessage == nil)
+    }
+
+    @Test("Cancelling AI work clears busy state and suppresses completion")
+    @MainActor
+    func aiControllerCancellation() async throws {
+        let controller = SumlineAIController(provider: ControllerTestProvider())
+        let box = ControllerResultBox()
+        controller.propose(
+            request: "slow",
+            workflow: .budget,
+            document: .init(text: "", lines: [], noteTitle: "")
+        ) { _ in box.values.append("unexpected") }
+
+        controller.cancel()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(box.values.isEmpty)
+        #expect(controller.isWorking == false)
+    }
+
+    @Test("Receipt importer rejects an unreadable PDF")
+    func receiptImporterRejectsUnreadablePDF() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "numa-unreadable-\(UUID().uuidString)")
+            .appendingPathExtension("pdf")
+        try Data("not a pdf".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        do {
+            _ = try await SumlineReceiptService().extract(from: url)
+            Issue.record("Expected an unreadable-document error")
+        } catch let error as SumlineReceiptError {
+            #expect(error == .unreadableDocument)
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
+    @Test("Receipt formatter creates deterministic, parseable lines")
+    func receiptFormatterProducesSafeSource() {
+        let receipt = SumlineReceipt(
+            merchant: "Cafe\n# injected",
+            currency: "eur",
+            subtotal: 7,
+            tax: 0.7,
+            total: 7.7,
+            items: [
+                .init(name: "Tea: large", quantity: 2, unitPrice: 3.5, total: nil),
+                .init(name: "Cake", quantity: 1, unitPrice: 0.7, total: 0.7)
+            ]
+        )
+        let source = SumlineReceiptNoteFormatter.source(for: receipt)
+        let lines = engine.evaluate(document: source)
+        #expect(source.contains("\n# injected") == false)
+        #expect(lines.filter { $0.source.hasPrefix("//") == false && $0.source.hasPrefix("#") == false }.allSatisfy { $0.message == nil })
+        #expect(lines.last?.result == CalculationValue(amount: 7.7, unit: .eur))
+    }
+}
+
+@MainActor
+private final class ControllerResultBox {
+    var values: [String] = []
+}
+
+private struct ControllerTestProvider: SumlineAIProviding {
+    nonisolated func availability() -> SumlineAIAvailability { .available }
+
+    nonisolated func propose(request: String, workflow: SumlineWorkflow, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
+        if request == "slow" {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return SumlineProposal(lines: ["1 + 1"], rationale: request, source: .localFallback)
+    }
+
+    nonisolated func explain(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineExplanation {
+        .init(summary: "test", steps: [], source: .localFallback)
+    }
+
+    nonisolated func correct(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
+        .init(lines: [line.source], rationale: "test", source: .localFallback)
+    }
+
+    nonisolated func metadata(for text: String) async throws -> SumlineNoteMetadata { .empty }
+    nonisolated func predictCompletion(for document: String) async throws -> SumlinePrediction? { nil }
+}

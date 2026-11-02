@@ -1,0 +1,547 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 110;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		E958E4683058482800F1224F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E958E4523058482700F1224F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E958E4593058482700F1224F;
+			remoteInfo = Sumline;
+		};
+		E958E4723058482800F1224F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E958E4523058482700F1224F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E958E4593058482700F1224F;
+			remoteInfo = Sumline;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		E958E45A3058482800F1224F /* Sumline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sumline.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E958E4673058482800F1224F /* SumlineTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SumlineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E958E4713058482800F1224F /* SumlineUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SumlineUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		E958E45C3058482800F1224F /* Sumline */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sumline;
+			sourceTree = "<group>";
+		};
+		E958E46A3058482800F1224F /* SumlineTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SumlineTests;
+			sourceTree = "<group>";
+		};
+		E958E4743058482800F1224F /* SumlineUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SumlineUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E958E4573058482700F1224F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		E958E4643058482800F1224F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		E958E46E3058482800F1224F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E958E4513058482700F1224F = {
+			isa = PBXGroup;
+			children = (
+				E958E45C3058482800F1224F /* Sumline */,
+				E958E46A3058482800F1224F /* SumlineTests */,
+				E958E4743058482800F1224F /* SumlineUITests */,
+				E958E45B3058482800F1224F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E958E45B3058482800F1224F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E958E45A3058482800F1224F /* Sumline.app */,
+				E958E4673058482800F1224F /* SumlineTests.xctest */,
+				E958E4713058482800F1224F /* SumlineUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E958E4593058482700F1224F /* Sumline */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E958E4793058482800F1224F /* Build configuration list for PBXNativeTarget "Sumline" */;
+			buildPhases = (
+				E958E4563058482700F1224F /* Sources */,
+				E958E4573058482700F1224F /* Frameworks */,
+				E958E4583058482700F1224F /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				E958E45C3058482800F1224F /* Sumline */,
+			);
+			name = Sumline;
+			productName = Sumline;
+			productReference = E958E45A3058482800F1224F /* Sumline.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E958E4663058482800F1224F /* SumlineTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E958E47C3058482800F1224F /* Build configuration list for PBXNativeTarget "SumlineTests" */;
+			buildPhases = (
+				E958E4633058482800F1224F /* Sources */,
+				E958E4643058482800F1224F /* Frameworks */,
+				E958E4653058482800F1224F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E958E4693058482800F1224F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E958E46A3058482800F1224F /* SumlineTests */,
+			);
+			name = SumlineTests;
+			productName = SumlineTests;
+			productReference = E958E4673058482800F1224F /* SumlineTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E958E4703058482800F1224F /* SumlineUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E958E47F3058482800F1224F /* Build configuration list for PBXNativeTarget "SumlineUITests" */;
+			buildPhases = (
+				E958E46D3058482800F1224F /* Sources */,
+				E958E46E3058482800F1224F /* Frameworks */,
+				E958E46F3058482800F1224F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E958E4733058482800F1224F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E958E4743058482800F1224F /* SumlineUITests */,
+			);
+			name = SumlineUITests;
+			productName = SumlineUITests;
+			productReference = E958E4713058482800F1224F /* SumlineUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E958E4523058482700F1224F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					E958E4593058482700F1224F = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					E958E4663058482800F1224F = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = E958E4593058482700F1224F;
+					};
+					E958E4703058482800F1224F = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = E958E4593058482700F1224F;
+					};
+				};
+			};
+			buildConfigurationList = E958E4553058482700F1224F /* Build configuration list for PBXProject "Sumline" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = E958E4513058482700F1224F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E958E45B3058482800F1224F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E958E4593058482700F1224F /* Sumline */,
+				E958E4663058482800F1224F /* SumlineTests */,
+				E958E4703058482800F1224F /* SumlineUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E958E4583058482700F1224F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		E958E4653058482800F1224F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		E958E46F3058482800F1224F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E958E4563058482700F1224F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		E958E4633058482800F1224F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		E958E46D3058482800F1224F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E958E4693058482800F1224F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E958E4593058482700F1224F /* Sumline */;
+			targetProxy = E958E4683058482800F1224F /* PBXContainerItemProxy */;
+		};
+		E958E4733058482800F1224F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E958E4593058482700F1224F /* Sumline */;
+			targetProxy = E958E4723058482800F1224F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		E958E4773058482800F1224F /* Debug configuration for PBXProject "Sumline" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E958E4783058482800F1224F /* Release configuration for PBXProject "Sumline" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		E958E47A3058482800F1224F /* Debug configuration for PBXNativeTarget "Sumline" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = "Sumline-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Sumline;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E958E47B3058482800F1224F /* Release configuration for PBXNativeTarget "Sumline" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = "Sumline-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Sumline;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E958E47D3058482800F1224F /* Debug configuration for PBXNativeTarget "SumlineTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sumline.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sumline";
+			};
+			name = Debug;
+		};
+		E958E47E3058482800F1224F /* Release configuration for PBXNativeTarget "SumlineTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Sumline.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sumline";
+			};
+			name = Release;
+		};
+		E958E4803058482800F1224F /* Debug configuration for PBXNativeTarget "SumlineUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Sumline;
+			};
+			name = Debug;
+		};
+		E958E4813058482800F1224F /* Release configuration for PBXNativeTarget "SumlineUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = Sumline;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E958E4553058482700F1224F /* Build configuration list for PBXProject "Sumline" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E958E4773058482800F1224F /* Debug configuration for PBXProject "Sumline" */,
+				E958E4783058482800F1224F /* Release configuration for PBXProject "Sumline" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		E958E4793058482800F1224F /* Build configuration list for PBXNativeTarget "Sumline" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E958E47A3058482800F1224F /* Debug configuration for PBXNativeTarget "Sumline" */,
+				E958E47B3058482800F1224F /* Release configuration for PBXNativeTarget "Sumline" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		E958E47C3058482800F1224F /* Build configuration list for PBXNativeTarget "SumlineTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E958E47D3058482800F1224F /* Debug configuration for PBXNativeTarget "SumlineTests" */,
+				E958E47E3058482800F1224F /* Release configuration for PBXNativeTarget "SumlineTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		E958E47F3058482800F1224F /* Build configuration list for PBXNativeTarget "SumlineUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E958E4803058482800F1224F /* Debug configuration for PBXNativeTarget "SumlineUITests" */,
+				E958E4813058482800F1224F /* Release configuration for PBXNativeTarget "SumlineUITests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E958E4523058482700F1224F /* Project object */;
+	validationLevel = 1;
+}
