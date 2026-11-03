@@ -39,7 +39,9 @@ struct SumlineSettingsView: View {
             LabeledContent("Exchange rates", value: rates.current.summary)
         }
         .formStyle(.grouped)
+        .scrollDisabled(true)
         .frame(width: 420)
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: appearance) { SumlineSettings.apply(appearance: appearance) }
     }
 }

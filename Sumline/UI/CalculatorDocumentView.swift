@@ -52,6 +52,21 @@ struct CalculatorDocumentView: View {
             }
             }
 
+            // The results column truncates long diagnostics; the caret's line shows its full text here.
+            if lines.indices.contains(caretLine), let message = lines[caretLine].message {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(SumlineAppearance.error)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 8)
+                    .background(SumlineAppearance.sidebar)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(SumlineAppearance.hairline).frame(height: 1)
+                    }
+                    .accessibilityLabel("Error on line \(caretLine + 1): \(message)")
+                    .accessibilityIdentifier("caretLineError")
+            }
         }
         .background(SumlineAppearance.canvas)
         .animation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.28), value: note?.id)

@@ -11,9 +11,6 @@ struct SidebarFooterView: View {
             Text("\(count) saved")
                 .font(.caption)
             Spacer()
-            Text("⌘N")
-                .font(.caption2.monospaced())
-                .foregroundStyle(.tertiary)
         }
         .foregroundStyle(.secondary)
         .padding(.top, 2)

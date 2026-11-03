@@ -7,6 +7,10 @@ struct CalculatorWorkspaceView: View {
     @Environment(SumlineCommandCenter.self) private var commandCenter
     @Environment(CurrencyRateStore.self) private var rates
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.undoManager) private var undoManager
+    @State private var renaming: Note?
+    @State private var renameText = ""
+    @State private var deleting: Note?
     @State private var showingSidebar = false
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -24,7 +28,9 @@ struct CalculatorWorkspaceView: View {
             if showingSidebar {
                 NotesSidebarView(
                     store: store,
-                    onToggleSidebar: toggleSidebar
+                    onToggleSidebar: toggleSidebar,
+                    onRename: startRename,
+                    onDelete: { deleting = $0 }
                 )
                     .transition(sidebarTransition)
             }
@@ -60,8 +66,30 @@ struct CalculatorWorkspaceView: View {
         .focusedSceneValue(\.noteCommands, NoteCommands(
             newNote: store.createNote,
             importNote: { showingImporter = true },
-            exportNote: { showingExporter = true }
+            exportNote: { showingExporter = true },
+            renameNote: store.selectedNote.map { note in { startRename(note) } },
+            duplicateNote: store.selectedNote.map { note in { store.duplicate(note.id) } },
+            deleteNote: store.selectedNote.map { note in { deleting = note } }
         ))
+        .alert("Rename Note", isPresented: Binding(get: { renaming != nil }, set: { if $0 == false { renaming = nil } })) {
+            TextField("Title", text: $renameText)
+            Button("Rename") {
+                if let renaming { store.rename(renaming.id, to: renameText) }
+            }
+            .keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Leave empty to use the note’s first line.")
+        }
+        .confirmationDialog(
+            "Delete “\(deleting?.title ?? "")”?",
+            isPresented: Binding(get: { deleting != nil }, set: { if $0 == false { deleting = nil } }),
+            presenting: deleting
+        ) { note in
+            Button("Delete", role: .destructive) { delete(note) }
+        } message: { _ in
+            Text("You can undo this with ⌘Z.")
+        }
         .onAppear {
             consumePendingClipboardRequest()
         }
@@ -188,6 +216,19 @@ struct CalculatorWorkspaceView: View {
 
     private func explain(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine]) {
         ai.explain(line: line, document: snapshot(text: text, lines: lines)) { explanation in sheet = WorkspaceSheet(.explanation(explanation)) }
+    }
+
+    private func startRename(_ note: Note) {
+        renameText = note.title
+        renaming = note
+    }
+
+    private func delete(_ note: Note) {
+        guard let removed = store.delete(note.id) else { return }
+        undoManager?.registerUndo(withTarget: store) { store in
+            store.restore(removed.note, at: removed.index)
+        }
+        undoManager?.setActionName("Delete Note")
     }
 
     private func correct(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine]) {

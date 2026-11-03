@@ -3,12 +3,10 @@ import SwiftUI
 struct NotesSidebarView: View {
     let store: NoteStore
     let onToggleSidebar: () -> Void
+    let onRename: (Note) -> Void
+    let onDelete: (Note) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.undoManager) private var undoManager
     @State private var query = ""
-    @State private var renaming: Note?
-    @State private var renameText = ""
-    @State private var deleting: Note?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,22 +38,14 @@ struct NotesSidebarView: View {
                                 action: { store.select(note) }
                             )
                             .contextMenu {
-                                Button("Rename…", systemImage: "pencil") {
-                                    renameText = note.title
-                                    renaming = note
-                                }
+                                Button("Rename…", systemImage: "pencil") { onRename(note) }
                                 Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(note.id) }
                                 Divider()
-                                Button("Delete…", systemImage: "trash", role: .destructive) { deleting = note }
+                                Button("Delete…", systemImage: "trash", role: .destructive) { onDelete(note) }
                             }
-                            .confirmationDialog(
-                                "Delete “\(note.title)”?",
-                                isPresented: Binding(get: { deleting?.id == note.id }, set: { if $0 == false { deleting = nil } })
-                            ) {
-                                Button("Delete", role: .destructive) { delete(note) }
-                            } message: {
-                                Text("You can undo this with ⌘Z.")
-                            }
+                            .accessibilityAction(named: "Rename") { onRename(note) }
+                            .accessibilityAction(named: "Duplicate") { store.duplicate(note.id) }
+                            .accessibilityAction(named: "Delete") { onDelete(note) }
                         }
                     }
                 }
@@ -76,24 +66,6 @@ struct NotesSidebarView: View {
         .accessibilityLabel("Calculation notes")
         .accessibilityIdentifier("notesSidebar")
         .animation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.26), value: store.selectedID)
-        .alert("Rename Note", isPresented: Binding(get: { renaming != nil }, set: { if $0 == false { renaming = nil } })) {
-            TextField("Title", text: $renameText)
-            Button("Rename") {
-                if let renaming { store.rename(renaming.id, to: renameText) }
-            }
-            .keyboardShortcut(.defaultAction)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Leave empty to use the note’s first line.")
-        }
-    }
-
-    private func delete(_ note: Note) {
-        guard let removed = store.delete(note.id) else { return }
-        undoManager?.registerUndo(withTarget: store) { store in
-            store.restore(removed.note, at: removed.index)
-        }
-        undoManager?.setActionName("Delete Note")
     }
 
     private var filteredNotes: [Note] {

@@ -5,6 +5,10 @@ struct NoteCommands {
     let newNote: () -> Void
     let importNote: () -> Void
     let exportNote: () -> Void
+    /// nil when no note is selected, which disables the menu item.
+    let renameNote: (() -> Void)?
+    let duplicateNote: (() -> Void)?
+    let deleteNote: (() -> Void)?
 }
 
 /// Actions of the focused editor.
@@ -38,6 +42,17 @@ struct NoteMenuCommands: Commands {
         CommandGroup(replacing: .saveItem) {
             Button("Export…") { noteCommands?.exportNote() }
                 .keyboardShortcut("s", modifiers: .command)
+            Divider()
+            // Context-menu actions, reachable from the keyboard too.
+            Button("Rename Note…") { noteCommands?.renameNote?() }
+                .disabled(noteCommands?.renameNote == nil)
+            Button("Duplicate Note") { noteCommands?.duplicateNote?() }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(noteCommands?.duplicateNote == nil)
+            // ⌘⌫ alone would steal "delete to line start" from the editor.
+            Button("Delete Note…") { noteCommands?.deleteNote?() }
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                .disabled(noteCommands?.deleteNote == nil)
         }
     }
 }
