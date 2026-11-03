@@ -14,7 +14,10 @@ struct ContentView: View {
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
 
     init() {
-        if ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] == "1" {
+        // Unit tests run inside the app too: never let a test run read or overwrite the real notes file,
+        // which a Sumline window open at the same time would also be saving.
+        let environment = ProcessInfo.processInfo.environment
+        if environment["SUMLINE_UI_TESTING"] == "1" || environment["XCTestConfigurationFilePath"] != nil {
             let file = URL.temporaryDirectory.appending(path: "SumlineUITests-notes.json")
             try? FileManager.default.removeItem(at: file)
             _store = State(initialValue: NoteStore(fileURL: file))
