@@ -769,7 +769,12 @@ struct SumlineTests {
         #expect(lines[0].displayResult == "443")
         #expect(lines[1].displayResult == "0x63AE3")
         #expect(lines[2].result?.amount == 5300)
-        #expect(lines[2].displayResult == 5300.0.formatted(.number.notation(.scientific)))
+        #expect(lines[2].displayResult == 5.3.formatted() + " × 10³")
+        let small = engine.evaluate(document: "-0.000125 in sci\n99999.99999 in sci\n0 in sci")
+        #expect(small[0].displayResult == (-1.25).formatted() + " × 10⁻⁴")
+        // The mantissa rounds up to 10, so it carries into the exponent.
+        #expect(small[1].displayResult == "1 × 10⁵")
+        #expect(small[2].displayResult == "0")
         #expect(lines[3].displayResult == "0b11111111")
         #expect(lines[4].displayResult == "-0o377")
         #expect(lines[5].message == CalculatorError.notWholeNumber.localizedDescription)

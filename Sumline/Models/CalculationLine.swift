@@ -37,11 +37,29 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
         // `prev / 3` after a hex line keeps the format but may not be whole: it falls back to decimal.
         let value = if radix.0 != 10, let whole = Int64(exactly: result.amount) {
             (whole < 0 ? "-" : "") + radix.1 + String(whole.magnitude, radix: radix.0, uppercase: true)
+        } else if result.format == .scientific {
+            Self.scientific(result.amount, precision: precision)
         } else {
-            result.amount.formatted(result.format == .scientific ? fraction.notation(.scientific) : fraction)
+            result.amount.formatted(fraction)
         }
         guard result.units.isEmpty == false else { return value }
         return "\(value) \(result.units.displayName)"
+    }
+
+    /// `5.3 × 10³`, `-1.25 × 10⁻⁴`; the mantissa keeps `precision` decimals like any other result.
+    private static func scientific(_ amount: Double, precision: Int) -> String {
+        guard amount != 0 else { return "0" }
+        let scale = Foundation.pow(10, Double(max(0, precision)))
+        var exponent = Int(Foundation.floor(Foundation.log10(Swift.abs(amount))))
+        var mantissa = (amount / Foundation.pow(10, Double(exponent)) * scale).rounded() / scale
+        // 9.99996 rounds up to 10: carry it into the exponent.
+        if Swift.abs(mantissa) >= 10 {
+            mantissa /= 10
+            exponent += 1
+        }
+        let superscripts = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
+        let power = (exponent < 0 ? "⁻" : "") + String(exponent.magnitude).map { superscripts[$0.wholeNumberValue!] }
+        return mantissa.formatted(.number.precision(.fractionLength(0...max(0, precision)))) + " × 10" + String(power)
     }
 }
 
