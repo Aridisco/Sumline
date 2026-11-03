@@ -61,7 +61,7 @@ Code signing uses Xcode's automatic signing; pick your own team in the target's 
 | `Sumline/UI` | SwiftUI views, the AppKit text editor bridge, commands, settings |
 | `Sumline/AI` | Optional on-device AI features |
 | `SumlineTests`, `SumlineUITests` | Swift Testing unit tests and XCTest UI tests |
-| `scripts` | Icon generator and release script |
+| `scripts` | Release script |
 
 ## Releases
 
