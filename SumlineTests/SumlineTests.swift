@@ -635,6 +635,37 @@ struct SumlineTests {
         #expect(lines.filter { $0.source.hasPrefix("//") == false && $0.source.hasPrefix("#") == false }.allSatisfy { $0.message == nil })
         #expect(lines.last?.result == CalculationValue(amount: 7.7, unit: .eur))
     }
+
+    @Test("Explains errors precisely instead of a generic message", arguments: [
+        ("per person = 12 / 3", "Variable names can’t contain spaces. Try per_person."),
+        ("broken = 5 +", "Missing a number after +."),
+        ("2 *", "Missing a number after *."),
+        ("(2 + 3", "Missing a closing parenthesis."),
+        ("sqrt(16", "Missing a closing parenthesis.")
+    ])
+    func explainsErrorsPrecisely(_ source: String, _ message: String) {
+        let line = engine.evaluate(document: source)[0]
+        #expect(line.result == nil)
+        #expect(line.message == message)
+    }
+
+    @Test("Lines that use a failed variable point at the line that broke it")
+    func pointsAtFailedDependency() {
+        let lines = engine.evaluate(document: "hotel = 3 * 120 EUR\nfuel = 450 km * 0.08 EUR\ntotal = hotel + fuel\ntotal in USD\ntotal - 10%")
+        #expect(lines[0].result == CalculationValue(amount: 360, unit: .eur))
+        #expect(lines[1].message == CalculatorError.incompatibleUnits.localizedDescription)
+        #expect(lines[2].message == "Depends on fuel, which has an error on line 2.")
+        // Used to show nothing: the line looked like plain text.
+        #expect(lines[3].message == "Depends on total, which has an error on line 3.")
+        #expect(lines[4].message == "Depends on total, which has an error on line 3.")
+    }
+
+    @Test("A failed reassignment does not keep the old value")
+    func failedReassignmentDropsOldValue() {
+        let lines = engine.evaluate(document: "x = 5\nx = 5 +\nx * 2\nx = 3\nx * 2")
+        #expect(lines[2].message == "Depends on x, which has an error on line 2.")
+        #expect(lines[4].result == CalculationValue(amount: 6, unit: nil))
+    }
 }
 
 @MainActor

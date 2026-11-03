@@ -12,6 +12,8 @@ nonisolated struct CalculatorEngine: Sendable {
         var variables: [String: CalculationValue] = [:]
         var previous: CalculationValue?
         var blockValues: [CalculationValue] = []
+        // Variables whose assignment failed, with their 1-based line, so later lines can point at the cause.
+        var failed: [String: Int] = [:]
 
         return sourceLines.enumerated().map { index, rawLine in
             // Only a truly blank line ends a sum/average block; comment-only lines do not.
@@ -24,27 +26,40 @@ nonisolated struct CalculatorEngine: Sendable {
                 return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
             }
 
+            let expression = removingLabel(from: line)
+            let assigned = assignment(in: expression)
+            // A failed assignment must not leave an older value behind for later lines to use silently.
+            func markFailed(_ name: String) {
+                variables[name.lowercased()] = nil
+                failed[name.lowercased()] = index + 1
+            }
             do {
-                let expression = removingLabel(from: line)
                 let evaluated: CalculationValue
-                if let assignment = assignment(in: expression) {
+                if let assignment = assigned {
                     guard isReserved(assignment.name) == false else { throw CalculatorError.reservedName(assignment.name) }
                     let value = try evaluateExpression(assignment.expression, variables: variables, previous: previous, blockValues: blockValues, now: now)
                     variables[assignment.name.lowercased()] = value
+                    failed[assignment.name.lowercased()] = nil
                     evaluated = value
                 } else {
+                    if let name = Self.multiWordAssignmentName(in: expression) { throw CalculatorError.invalidVariableName(name) }
                     evaluated = try evaluateExpression(expression, variables: variables, previous: previous, blockValues: blockValues, now: now)
                 }
                 previous = evaluated
                 blockValues.append(evaluated)
                 return CalculationLine(id: index, source: rawLine, result: evaluated, message: nil)
             } catch let error as CalculatorError {
-                // A line of plain words ("Groceries", "MOTO") is text, not a broken calculation (F-002).
-                if case .unknownVariable = error, Self.isPlainText(line) {
+                var error = error
+                if case let .unknownVariable(name) = error, let failedLine = failed[name.lowercased()] {
+                    error = .dependsOnError(name: name, line: failedLine)
+                } else if case .unknownVariable = error, Self.isPlainText(line) {
+                    // A line of plain words ("Groceries", "MOTO") is text, not a broken calculation (F-002).
                     return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
                 }
+                if let assigned { markFailed(assigned.name) }
                 return CalculationLine(id: index, source: rawLine, result: nil, message: error.localizedDescription)
             } catch {
+                if let assigned { markFailed(assigned.name) }
                 return CalculationLine(id: index, source: rawLine, result: nil, message: CalculatorError.invalidExpression.localizedDescription)
             }
         }
@@ -256,6 +271,14 @@ nonisolated struct CalculatorEngine: Sendable {
         let value = String(expression[expression.index(after: equal)...]).trimmingCharacters(in: .whitespaces)
         guard name.range(of: "^[A-Za-z_][A-Za-z0-9_]*$", options: .regularExpression) != nil else { return nil }
         return (name, value)
+    }
+
+    /// `per person = …`: looks like an assignment, but the name has spaces.
+    private static func multiWordAssignmentName(in expression: String) -> String? {
+        guard let equal = expression.firstIndex(of: "=") else { return nil }
+        let name = expression[..<equal].trimmingCharacters(in: .whitespaces)
+        guard name.contains(" "), name.range(of: "^[A-Za-z_][A-Za-z0-9_ ]*$", options: .regularExpression) != nil else { return nil }
+        return name.split(separator: " ").joined(separator: " ")
     }
 
     private func splitConversion(_ expression: String) -> (left: String, destination: UnitIdentifier)? {

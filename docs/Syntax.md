@@ -29,7 +29,7 @@ Hotel = 140 EUR
 Hotel * People
 ```
 
-Names start with a letter or `_`. Names are case-insensitive. Constants, units, functions and keywords (`pi`, `e`, `m`, `kg`, `sqrt`, `today`, `in`, …) can't be variable names.
+Names start with a letter or `_` and can't contain spaces (use `per_person`, not `per person`). Names are case-insensitive. If an assignment fails, lines that use that variable say which line to fix. Constants, units, functions and keywords (`pi`, `e`, `m`, `kg`, `sqrt`, `today`, `in`, …) can't be variable names.
 
 ## Percentages
 

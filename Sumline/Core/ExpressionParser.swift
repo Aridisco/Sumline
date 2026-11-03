@@ -109,7 +109,7 @@ nonisolated struct ExpressionParser {
                 guard current == .leftParenthesis else { return try function.apply(parsePower()) }
                 advance()
                 let argument = try parseAddition()
-                guard current == .rightParenthesis else { throw CalculatorError.invalidExpression }
+                guard current == .rightParenthesis else { throw unclosedParenthesisError }
                 advance()
                 return try function.apply(argument)
             }
@@ -120,11 +120,31 @@ nonisolated struct ExpressionParser {
         case .leftParenthesis:
             advance()
             let value = try parseAddition()
-            guard current == .rightParenthesis else { throw CalculatorError.invalidExpression }
+            guard current == .rightParenthesis else { throw unclosedParenthesisError }
             advance()
             return value
         default:
+            // `5 +`: the line ends right after an operator.
+            if current == .end, index > 0, let symbol = Self.symbol(of: tokens[index - 1]) {
+                throw CalculatorError.missingOperand(symbol)
+            }
             throw CalculatorError.invalidExpression
+        }
+    }
+
+    private var unclosedParenthesisError: CalculatorError {
+        current == .end ? .missingParenthesis : .invalidExpression
+    }
+
+    private static func symbol(of token: Token) -> String? {
+        switch token {
+        case .plus: "+"
+        case .minus: "-"
+        case .multiply: "*"
+        case .divide: "/"
+        case .modulo: "mod"
+        case .power: "^"
+        default: nil
         }
     }
 

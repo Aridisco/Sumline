@@ -9,6 +9,10 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
     case unknownTimeZone(String)
     case divisionByZero
     case nonFiniteResult
+    case invalidVariableName(String)
+    case dependsOnError(name: String, line: Int)
+    case missingOperand(String)
+    case missingParenthesis
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +24,11 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
         case let .reservedName(name): "\(name) is a reserved word or unit and cannot be a variable name."
         case .divisionByZero: "Division by zero is not defined."
         case .nonFiniteResult: "This calculation does not produce a finite result."
+        case let .invalidVariableName(name):
+            "Variable names can’t contain spaces. Try \(name.split(separator: " ").joined(separator: "_"))."
+        case let .dependsOnError(name, line): "Depends on \(name), which has an error on line \(line)."
+        case let .missingOperand(symbol): "Missing a number after \(symbol)."
+        case .missingParenthesis: "Missing a closing parenthesis."
         }
     }
 }
