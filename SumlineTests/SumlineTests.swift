@@ -777,9 +777,14 @@ struct SumlineTests {
         #expect(small[2].displayResult == "0")
         #expect(lines[3].displayResult == "0b11111111")
         #expect(lines[4].displayResult == "-0o377")
-        #expect(lines[5].message == CalculatorError.notWholeNumber.localizedDescription)
-        // Halving -255 in octal is not whole any more, so it shows as a decimal.
+        #expect(lines[5].displayResult == "0x1.8")
+        // x keeps its value, not its format, so halving -255 shows as decimal.
         #expect(lines[6].displayResult == (-127.5).formatted(.number.precision(.fractionLength(0...4))))
+        let fractions = engine.evaluate(document: "-2.25 in bin\n0.5 in oct\n0.1 in hex\n10^30 in hex")
+        #expect(fractions[0].displayResult == "-0b10.01")
+        #expect(fractions[1].displayResult == "0o0.4")
+        #expect(fractions[2].displayResult == "0x0.1999")
+        #expect(fractions[3].result?.amount == 1e30)
         #expect(lines[7].result == CalculationValue(amount: 0, unit: .byte))
     }
 

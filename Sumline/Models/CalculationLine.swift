@@ -34,9 +34,8 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
         case .hexadecimal: (16, "0x")
         case .decimal, .scientific: (10, "")
         }
-        // `prev / 3` after a hex line keeps the format but may not be whole: it falls back to decimal.
-        let value = if radix.0 != 10, let whole = Int64(exactly: result.amount) {
-            (whole < 0 ? "-" : "") + radix.1 + String(whole.magnitude, radix: radix.0, uppercase: true)
+        let value = if radix.0 != 10, let text = Self.radixText(result.amount, radix: radix.0, prefix: radix.1, precision: precision) {
+            text
         } else if result.format == .scientific {
             Self.scientific(result.amount, precision: precision)
         } else {
@@ -44,6 +43,26 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
         }
         guard result.units.isEmpty == false else { return value }
         return "\(value) \(result.units.displayName)"
+    }
+
+    /// `0x1.8`, `-0b101.01`: the fraction gets about as many digits as `precision` decimals carry (trailing zeros dropped).
+    /// nil when the integer part doesn't fit, so the caller shows plain decimal.
+    private static func radixText(_ amount: Double, radix: Int, prefix: String, precision: Int) -> String? {
+        let magnitude = Swift.abs(amount)
+        guard magnitude < 9e18 else { return nil }
+        let whole = UInt64(magnitude)
+        var fraction = magnitude - Double(whole)
+        var digits = ""
+        let count = Int((Double(max(0, precision)) * Foundation.log(10.0) / Foundation.log(Double(radix))).rounded(.up))
+        for _ in 0..<count where fraction > 0 {
+            fraction *= Double(radix)
+            let digit = Int(fraction)
+            digits += String(digit, radix: radix, uppercase: true)
+            fraction -= Double(digit)
+        }
+        while digits.hasSuffix("0") { digits.removeLast() }
+        let sign = amount < 0 && (whole > 0 || digits.isEmpty == false) ? "-" : ""
+        return sign + prefix + String(whole, radix: radix, uppercase: true) + (digits.isEmpty ? "" : "." + digits)
     }
 
     /// `5.3 × 10³`, `-1.25 × 10⁻⁴`; the mantissa keeps `precision` decimals like any other result.

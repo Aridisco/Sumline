@@ -18,7 +18,7 @@ Every line is evaluated on its own, top to bottom. Results appear in the right c
 
 - `^` binds tighter than unary minus and is right-associative: `-2^2 = -4`, `2^3^2 = 512`.
 - Numbers: `.` is the decimal point; `,` is a thousands separator in 3-digit groups (`1,000`), otherwise a decimal comma (`3,5`). A space also groups thousands: `5 300`, `1 000 000`.
-- Bases: write `0b110111011`, `0o1435343` or `0x1F` for binary, octal and hex. Show a result in another base with `in bin`/`binary`, `in oct`/`octal`, `in hex`/`hexadecimal` (whole numbers only), or in scientific notation with `in sci`/`scientific` (`5 300 in sci` = `5.3 × 10³`): `0o1435343 in hex`.
+- Bases: write `0b110111011`, `0o1435343` or `0x1F` for binary, octal and hex. Show a result in another base with `in bin`/`binary`, `in oct`/`octal`, `in hex`/`hexadecimal` (fractions work too: `1.5 in hex` = `0x1.8`), or in scientific notation with `in sci`/`scientific` (`5 300 in sci` = `5.3 × 10³`): `0o1435343 in hex`.
 - Scales: `5k`, `2M` (capital M is a million; `2m` is metres), `3 thousand`, `million`, `billion`/`bn`, `trillion`.
 - Constants: `pi`, `e`.
 
