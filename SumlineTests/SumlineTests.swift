@@ -643,7 +643,7 @@ struct SumlineTests {
 
     @Test("Lines that use a failed variable point at the line that broke it")
     func pointsAtFailedDependency() {
-        let lines = engine.evaluate(document: "hotel = 3 * 120 EUR\nfuel = 450 km * 0.08 EUR\ntotal = hotel + fuel\ntotal in USD\ntotal - 10%")
+        let lines = engine.evaluate(document: "hotel = 3 * 120 EUR\nfuel = 450 km + 3 h\ntotal = hotel + fuel\ntotal in USD\ntotal - 10%")
         #expect(lines[0].result == CalculationValue(amount: 360, unit: .eur))
         #expect(lines[1].message == CalculatorError.incompatibleUnits.localizedDescription)
         #expect(lines[2].message == "Depends on fuel, which has an error on line 2.")
@@ -669,6 +669,42 @@ struct SumlineTests {
     ])
     func skipsUnfixableLines(_ source: String, _ preceding: String) {
         #expect(SumlineAIService.localFix(for: source, after: preceding) == nil)
+    }
+
+    @Test("Compound units multiply, divide, cancel and convert", arguments: [
+        ("450 km * 0.08 EUR/km", "36 EUR"),
+        ("450 km * 0.08 EUR", "36 km·EUR"),
+        ("3 m * 4 m", "12 m²"),
+        ("100 km / 2 h", "50 km/h"),
+        ("80 km/h in mph", "49.7097 mi/h"),
+        ("0.08 EUR/km * 3 mi", "0.3862 EUR"),
+        ("1.9 EUR/L * 40 L", "76 EUR"),
+        ("2 ha * 2", "4 ha"),
+        ("(3 m)^2", "9 m²"),
+        ("600 km / 20 L", "30 km/L"),
+        ("12 m2 / 3 m", "4 m")
+    ])
+    func compoundUnits(_ source: String, _ expected: String) {
+        let line = engine.evaluate(document: source)[0]
+        #expect(line.message == nil)
+        #expect(line.displayResult == expected)
+    }
+
+    @Test("Incompatible compound units still fail", arguments: ["30 °C * 2 m", "5 km + 3 h", "10 EUR/km + 2 h"])
+    func incompatibleCompoundUnits(_ source: String) {
+        #expect(engine.evaluate(document: source)[0].message == CalculatorError.incompatibleUnits.localizedDescription)
+    }
+
+    @Test("A currency times another quantity is flagged as suspicious")
+    func flagsSuspiciousUnits() {
+        let lines = engine.evaluate(document: "450 km * 0.08 EUR\n450 km * 0.08 EUR/km\n3 m * 4 m")
+        #expect(lines.map { $0.result?.units.isSuspicious } == [true, false, false])
+    }
+
+    @Test("A unit word alone is not a value outside * and /")
+    func bareUnitsStayText() {
+        #expect(engine.evaluate(document: "pounds of flour")[0].message == nil)
+        #expect(engine.evaluate(document: "pounds of flour")[0].result == nil)
     }
 
     @Test("A failed reassignment does not keep the old value")

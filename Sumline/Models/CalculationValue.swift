@@ -2,7 +2,8 @@ import Foundation
 
 nonisolated struct CalculationValue: Equatable, Sendable {
     var amount: Double
-    var unit: UnitIdentifier?
+    /// Any product of units with powers (`EUR/km`, `m²`); empty for a plain number.
+    var units: UnitExpression
     var date: Date? = nil
     /// `amount` is a fraction (0.1 for 10%); `x - 10%` applies it relative to `x`.
     var isPercent = false
@@ -10,6 +11,25 @@ nonisolated struct CalculationValue: Equatable, Sendable {
     var usedRates = false
     /// Set for clock times: the date is shown as a time in this zone.
     var timeZone: TimeZone? = nil
+
+    init(amount: Double, unit: UnitIdentifier?, date: Date? = nil, isPercent: Bool = false, usedRates: Bool = false, timeZone: TimeZone? = nil) {
+        self.init(amount: amount, units: UnitExpression(unit), date: date, isPercent: isPercent, usedRates: usedRates, timeZone: timeZone)
+    }
+
+    init(amount: Double, units: UnitExpression, date: Date? = nil, isPercent: Bool = false, usedRates: Bool = false, timeZone: TimeZone? = nil) {
+        self.amount = amount
+        self.units = units
+        self.date = date
+        self.isPercent = isPercent
+        self.usedRates = usedRates
+        self.timeZone = timeZone
+    }
+
+    /// The unit when the value has exactly one, to the first power; nil for plain numbers and compound units.
+    var unit: UnitIdentifier? {
+        get { units.single }
+        set { units = UnitExpression(newValue) }
+    }
 
     static let zero = CalculationValue(amount: 0, unit: nil)
 }

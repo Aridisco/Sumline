@@ -24,8 +24,8 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
             return (result.amount * 100).formatted(fraction) + "%"
         }
         let value = result.amount.formatted(fraction)
-        guard let unit = result.unit else { return value }
-        return "\(value) \(unit.displayName)"
+        guard result.units.isEmpty == false else { return value }
+        return "\(value) \(result.units.displayName)"
     }
 }
 

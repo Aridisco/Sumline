@@ -5,6 +5,9 @@ nonisolated struct ExpressionParser {
     private let variables: [String: CalculationValue]
     private let converter: UnitConverter
     private var index = 0
+    /// A unit written alone (`km` in `0.08 EUR/km`) counts as 1 of that unit, but only right after `*` or `/`,
+    /// so prose like "pounds of flour" stays text.
+    private var bareUnitAllowed = false
 
     init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter()) {
         tokens = Tokenizer.tokenize(expression)
@@ -41,7 +44,9 @@ nonisolated struct ExpressionParser {
         while current == .multiply || current == .divide || current == .modulo {
             let operation = current
             advance()
+            bareUnitAllowed = true
             let next = try parseUnary()
+            bareUnitAllowed = false
             value = try combine(value, next, operation: operation)
         }
         return value
@@ -62,14 +67,26 @@ nonisolated struct ExpressionParser {
         advance()
         // Right-associative: 2^3^2 = 2^(3^2); also allows 2^-1.
         let exponent = try parseUnary()
-        guard exponent.unit == nil, value.date == nil, exponent.date == nil else { throw CalculatorError.incompatibleUnits }
-        value.amount = Foundation.pow(value.amount, exponent.amount)
+        guard exponent.units.isEmpty, value.date == nil, exponent.date == nil else { throw CalculatorError.incompatibleUnits }
+        if value.units.isEmpty {
+            value.amount = Foundation.pow(value.amount, exponent.amount)
+        } else {
+            // (3 m)^2 = 9 m²: whole powers only, and never of a temperature.
+            guard exponent.amount == exponent.amount.rounded(), Swift.abs(exponent.amount) <= 6,
+                  value.units.hasTemperature == false else { throw CalculatorError.incompatibleUnits }
+            let expanded = value.units.expandingAreasWithFactor()
+            let collapsed = expanded.expression.raised(to: Int(exponent.amount)).collapsingAreas()
+            value.amount = Foundation.pow(value.amount * expanded.factor, exponent.amount) * collapsed.factor
+            value.units = collapsed.expression
+        }
         value.isPercent = false
         guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
         return value
     }
 
     private mutating func parsePrimary() throws -> CalculationValue {
+        let allowsBareUnit = bareUnitAllowed
+        bareUnitAllowed = false
         switch current {
         case let .number(amount):
             advance()
@@ -115,8 +132,9 @@ nonisolated struct ExpressionParser {
             }
             if name.lowercased() == "pi" { return CalculationValue(amount: .pi, unit: nil) }
             if name.lowercased() == "e" { return CalculationValue(amount: Foundation.exp(1), unit: nil) }
-            guard let value = variables[name.lowercased()] else { throw CalculatorError.unknownVariable(name) }
-            return value
+            if let value = variables[name.lowercased()] { return value }
+            if allowsBareUnit, let unit = UnitIdentifier.parse(name) { return CalculationValue(amount: 1, unit: unit) }
+            throw CalculatorError.unknownVariable(name)
         case .leftParenthesis:
             advance()
             let value = try parseAddition()
@@ -171,29 +189,36 @@ nonisolated struct ExpressionParser {
             let factor = operation == .plus ? 1 + rhs.amount : 1 - rhs.amount
             let amount = lhs.amount * factor
             guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
-            return CalculationValue(amount: amount, unit: lhs.unit, usedRates: lhs.usedRates)
+            return CalculationValue(amount: amount, units: lhs.units, usedRates: lhs.usedRates)
         }
         switch operation {
         case .plus, .minus:
-            let normalizedRight = try converter.normalized(rhs, to: lhs.unit)
+            let normalizedRight = try converter.normalized(rhs, to: lhs.units)
             let amount = operation == .plus ? lhs.amount + normalizedRight.amount : lhs.amount - normalizedRight.amount
-            return CalculationValue(amount: amount, unit: lhs.unit ?? rhs.unit, isPercent: lhs.isPercent && rhs.isPercent,
+            return CalculationValue(amount: amount, units: lhs.units.isEmpty ? rhs.units : lhs.units, isPercent: lhs.isPercent && rhs.isPercent,
                                     usedRates: lhs.usedRates || normalizedRight.usedRates)
-        case .multiply:
-            guard lhs.unit == nil || rhs.unit == nil else { throw CalculatorError.incompatibleUnits }
-            let amount = lhs.amount * rhs.amount
+        case .multiply, .divide:
+            // Units multiply like numbers: km × EUR/km = EUR, m × m = m². A temperature only scales by a plain number.
+            guard (lhs.units.hasTemperature && rhs.units.isEmpty == false) == false,
+                  (rhs.units.hasTemperature && lhs.units.isEmpty == false) == false else { throw CalculatorError.incompatibleUnits }
+            if operation == .divide, rhs.amount == 0 { throw CalculatorError.divisionByZero }
+            if rhs.units.isEmpty || lhs.units.isEmpty && operation == .multiply {
+                // A plain number scales the other side and leaves its units as written (2 ha × 2 = 4 ha).
+                let amount = operation == .multiply ? lhs.amount * rhs.amount : lhs.amount / rhs.amount
+                guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
+                return CalculationValue(amount: amount, units: lhs.units.isEmpty ? rhs.units : lhs.units, usedRates: lhs.usedRates || rhs.usedRates)
+            }
+            let left = lhs.units.expandingAreasWithFactor()
+            let right = try converter.aligned(rhs, to: lhs.units)
+            var amount = operation == .multiply ? lhs.amount * left.factor * right.amount : lhs.amount * left.factor / right.amount
+            let combined = left.expression.multiplied(by: operation == .multiply ? right.units : right.units.inverted()).collapsingAreas()
+            amount *= combined.factor
             guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
-            return CalculationValue(amount: amount, unit: lhs.unit ?? rhs.unit, usedRates: lhs.usedRates || rhs.usedRates)
-        case .divide:
-            guard lhs.unit == nil || rhs.unit == nil else { throw CalculatorError.incompatibleUnits }
-            guard rhs.amount != 0 else { throw CalculatorError.divisionByZero }
-            let amount = lhs.amount / rhs.amount
-            guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
-            return CalculationValue(amount: amount, unit: lhs.unit, usedRates: lhs.usedRates || rhs.usedRates)
+            return CalculationValue(amount: amount, units: combined.expression, usedRates: lhs.usedRates || right.usedRates)
         case .modulo:
-            guard rhs.unit == nil else { throw CalculatorError.incompatibleUnits }
+            guard rhs.units.isEmpty else { throw CalculatorError.incompatibleUnits }
             guard rhs.amount != 0 else { throw CalculatorError.divisionByZero }
-            return CalculationValue(amount: lhs.amount.truncatingRemainder(dividingBy: rhs.amount), unit: lhs.unit, usedRates: lhs.usedRates)
+            return CalculationValue(amount: lhs.amount.truncatingRemainder(dividingBy: rhs.amount), units: lhs.units, usedRates: lhs.usedRates)
         default:
             throw CalculatorError.invalidExpression
         }

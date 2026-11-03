@@ -132,12 +132,12 @@ nonisolated struct CalculatorEngine: Sendable {
         guard let first = values.first else { return .zero }
         guard values.allSatisfy({ $0.date == nil }) else { throw CalculatorError.incompatibleUnits }
         let total = try values.dropFirst().reduce(first) { partial, value in
-            let normalized = try converter.normalized(value, to: partial.unit)
+            let normalized = try converter.normalized(value, to: partial.units)
             let amount = partial.amount + normalized.amount
             guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
-            return CalculationValue(amount: amount, unit: partial.unit ?? value.unit, usedRates: partial.usedRates || normalized.usedRates)
+            return CalculationValue(amount: amount, units: partial.units.isEmpty ? value.units : partial.units, usedRates: partial.usedRates || normalized.usedRates)
         }
-        let result = averaging ? CalculationValue(amount: total.amount / Double(values.count), unit: total.unit, usedRates: total.usedRates) : total
+        let result = averaging ? CalculationValue(amount: total.amount / Double(values.count), units: total.units, usedRates: total.usedRates) : total
         guard result.amount.isFinite else { throw CalculatorError.nonFiniteResult }
         return result
     }
@@ -281,10 +281,10 @@ nonisolated struct CalculatorEngine: Sendable {
         return name.split(separator: " ").joined(separator: " ")
     }
 
-    private func splitConversion(_ expression: String) -> (left: String, destination: UnitIdentifier)? {
+    private func splitConversion(_ expression: String) -> (left: String, destination: UnitExpression)? {
         guard let separator = expression.range(of: " in ", options: .caseInsensitive),
               expression[separator.upperBound...].range(of: " in ", options: .caseInsensitive) == nil,
-              let destination = UnitIdentifier.parse(String(expression[separator.upperBound...])) else { return nil }
+              let destination = UnitExpression.parse(String(expression[separator.upperBound...])) else { return nil }
         return (String(expression[..<separator.lowerBound]), destination)
     }
 

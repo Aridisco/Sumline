@@ -39,12 +39,12 @@ nonisolated enum MathFunction: Sendable {
         case .floor: result.amount = value.amount.rounded(.down)
         case .sin, .cos, .tan:
             // Plain numbers are radians; `sin 30°` / `sin(30 deg)` convert first.
-            guard value.unit == nil || value.unit?.family == .angle else { throw CalculatorError.incompatibleUnits }
+            guard value.units.isEmpty || value.unit?.family == .angle else { throw CalculatorError.incompatibleUnits }
             let radians = value.amount * (value.unit?.baseFactor ?? 1)
             result.unit = nil
             result.amount = self == .sin ? Foundation.sin(radians) : self == .cos ? Foundation.cos(radians) : Foundation.tan(radians)
         default:
-            guard value.unit == nil else { throw CalculatorError.incompatibleUnits }
+            guard value.units.isEmpty else { throw CalculatorError.incompatibleUnits }
             result.amount = try unitless(value.amount)
             if self == .asin || self == .acos || self == .atan { result.unit = .radian }
         }
