@@ -1,17 +1,43 @@
 import AppKit
 import SwiftUI
 
+/// Warm ivory/clay palette; text colours keep WCAG AA (≥4.5:1) on `canvas` and `sidebar` in both modes.
 enum SumlineAppearance {
-    static let canvasColor = dynamic(light: NSColor(red: 0.975, green: 0.975, blue: 0.97, alpha: 1),
-                                     dark: NSColor(red: 0.105, green: 0.115, blue: 0.14, alpha: 1))
-    static let resultColor = dynamic(light: NSColor(red: 0.16, green: 0.48, blue: 0.04, alpha: 1),
-                                     dark: NSColor(red: 0.55, green: 0.87, blue: 0.18, alpha: 1))
-    static let canvas = Color(nsColor: canvasColor)
-    static let result = Color(nsColor: resultColor)
+    static let canvasColor = dynamic(light: 0xFAF9F5, dark: 0x1F1E1D)
+    static let sidebarColor = dynamic(light: 0xF0EEE6, dark: 0x262624)
+    static let inkColor = dynamic(light: 0x141413, dark: 0xFAF9F5)
+    static let inkSecondaryColor = dynamic(light: 0x6B6A64, dark: 0xB0AEA5)
+    static let hairlineColor = dynamic(light: 0xE8E6DC, dark: 0x3A3936)
+    static let accentColor = dynamic(light: 0xC15F3C, dark: 0xD97757)
+    // The brand clay #D97757 is only 2.96:1 on ivory, so light-mode results use a darker clay.
+    static let resultColor = dynamic(light: 0xA9502F, dark: 0xE08A6D)
+    static let errorColor = dynamic(light: 0xB53B2E, dark: 0xE5786B)
 
-    private static func dynamic(light: NSColor, dark: NSColor) -> NSColor {
+    static let canvas = Color(nsColor: canvasColor)
+    static let sidebar = Color(nsColor: sidebarColor)
+    static let ink = Color(nsColor: inkColor)
+    static let inkSecondary = Color(nsColor: inkSecondaryColor)
+    static let hairline = Color(nsColor: hairlineColor)
+    static let accent = Color(nsColor: accentColor)
+    static let result = Color(nsColor: resultColor)
+    static let error = Color(nsColor: errorColor)
+
+    /// Editor text: SF Pro with fixed-width digits, so numbers line up without a terminal look.
+    static func editorFont(size: CGFloat) -> NSFont {
+        .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    }
+
+    /// `#` heading lines in the editor, in the system serif (New York).
+    static func headingFont(size: CGFloat) -> NSFont {
+        let base = NSFont.systemFont(ofSize: size * 1.3, weight: .semibold)
+        return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
+    }
+
+    private static func dynamic(light: Int, dark: Int) -> NSColor {
         NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
+                           blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
         }
     }
 }

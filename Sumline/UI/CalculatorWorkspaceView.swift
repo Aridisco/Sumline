@@ -24,7 +24,6 @@ struct CalculatorWorkspaceView: View {
             if showingSidebar {
                 NotesSidebarView(
                     store: store,
-                    onNewNote: store.createNote,
                     onToggleSidebar: toggleSidebar
                 )
                     .transition(sidebarTransition)
@@ -54,6 +53,7 @@ struct CalculatorWorkspaceView: View {
         // Sidebar (248) + a usable editor and results column; the window grows to fit when the sidebar opens.
         .frame(minWidth: showingSidebar ? 720 : 460)
         .background(SumlineAppearance.canvas)
+        .foregroundStyle(SumlineAppearance.ink)
         .ignoresSafeArea()
         // Double-clicked .sumline files arrive here; they become a new note and the file itself is never modified.
         .onOpenURL { url in importNote(from: .success(url)) }

@@ -7,7 +7,7 @@ struct SumlineReceiptSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Extracted Receipt").font(.title2.weight(.semibold))
+            Text("Extracted Receipt").font(.title2.weight(.semibold)).fontDesign(.serif)
             LabeledContent("Merchant", value: receipt.merchant)
             if receipt.currency.isEmpty == false { LabeledContent("Currency", value: receipt.currency) }
             if let subtotal = receipt.subtotal { LabeledContent("Subtotal", value: subtotal.formatted()) }

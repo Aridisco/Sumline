@@ -2,7 +2,6 @@ import SwiftUI
 
 struct NotesSidebarView: View {
     let store: NoteStore
-    let onNewNote: () -> Void
     let onToggleSidebar: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.undoManager) private var undoManager
@@ -27,8 +26,11 @@ struct NotesSidebarView: View {
             .padding(.horizontal, 14)
 
             VStack(alignment: .leading, spacing: 16) {
-                SidebarHeaderView(onNewNote: onNewNote)
+                SidebarHeaderView()
                 SidebarSearchField(query: $query)
+                if filteredNotes.isEmpty && query.isEmpty == false {
+                    ContentUnavailableView.search(text: query)
+                }
                 ScrollView {
                     LazyVStack(spacing: 8) {
                         ForEach(filteredNotes) { note in
@@ -64,10 +66,10 @@ struct NotesSidebarView: View {
             .padding(.top, 10)
         }
         .frame(width: 248)
-        .background(.ultraThinMaterial)
+        .background(SumlineAppearance.sidebar)
         .overlay(alignment: .trailing) {
             Rectangle()
-                .fill(.separator)
+                .fill(SumlineAppearance.hairline)
                 .frame(width: 1)
         }
         .accessibilityElement(children: .contain)

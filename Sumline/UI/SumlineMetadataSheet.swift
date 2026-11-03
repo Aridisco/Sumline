@@ -7,7 +7,7 @@ struct SumlineMetadataSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Note Metadata").font(.title2.weight(.semibold))
+            Text("Note Metadata").font(.title2.weight(.semibold)).fontDesign(.serif)
             LabeledContent("Title", value: metadata.title)
             Text(metadata.summary)
             Text(metadata.tags.map { "#\($0)" }.joined(separator: " ")).foregroundStyle(.secondary)

@@ -54,6 +54,7 @@ struct SumlineWindowChromeView: View {
                 title: "New calculation",
                 systemImage: "plus",
                 identifier: "newCalculation",
+                inputLabels: ["New note", "Add calculation"],
                 action: onNewCalculation
             )
         }
@@ -66,6 +67,7 @@ private struct ChromeButton: View {
     let title: String
     let systemImage: String
     var identifier: String?
+    var inputLabels: [String] = []
     let action: () -> Void
 
     var body: some View {
@@ -78,6 +80,7 @@ private struct ChromeButton: View {
         .foregroundStyle(.secondary)
         .accessibilityLabel(title)
         .accessibilityIdentifier(identifier ?? title)
+        .accessibilityInputLabels(inputLabels.isEmpty ? [title] : [title] + inputLabels)
         .help(title)
     }
 }

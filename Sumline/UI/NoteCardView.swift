@@ -6,13 +6,24 @@ struct NoteCardView: View {
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var preview: String {
+        var lines = note.text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.isEmpty == false }
+        if let first = lines.first, first.trimmingCharacters(in: CharacterSet(charactersIn: "# ")) == note.title {
+            lines.removeFirst()
+        }
+        return lines.isEmpty ? String(localized: "No calculations yet") : lines.joined(separator: "  ")
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(note.title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.body.weight(.medium))
+                    .fontDesign(.serif)
                     .lineLimit(1)
-                Text(note.text.replacingOccurrences(of: "\n", with: " "))
+                Text(preview)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -24,12 +35,12 @@ struct NoteCardView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.primary.opacity(0.1) : .clear)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? SumlineAppearance.canvas : .clear)
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? Color.primary.opacity(0.1) : .clear)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isSelected ? SumlineAppearance.hairline : .clear)
             }
         }
         .buttonStyle(NoteCardButtonStyle())

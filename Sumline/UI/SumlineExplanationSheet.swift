@@ -6,7 +6,7 @@ struct SumlineExplanationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Explanation").font(.title2.weight(.semibold))
+            Text("Explanation").font(.title2.weight(.semibold)).fontDesign(.serif)
             Text(explanation.summary)
             ForEach(Array(explanation.steps.enumerated()), id: \.offset) { _, step in
                 Label(step, systemImage: "checkmark.circle")

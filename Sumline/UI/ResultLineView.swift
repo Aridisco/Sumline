@@ -25,10 +25,15 @@ struct ResultLineView: View {
                     .animation(reduceMotion ? .linear(duration: 0.12) : .smooth(duration: 0.2), value: result)
             } else {
                 if let message = line.message {
-                    // The icon flags the error; the diagnostic itself is in the tooltip and the VoiceOver label (F-010).
-                    Button("Fix", systemImage: "exclamationmark.triangle") { onCorrect(line) }
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(.orange)
+                    // The diagnostic is shown inline (truncated); the full text is in the tooltip and VoiceOver label (F-010).
+                    Button { onCorrect(line) } label: {
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                        .buttonStyle(.plain)
+                        .font(.system(size: fontSize * 0.85))
+                        .foregroundStyle(SumlineAppearance.error)
                         .help("\(message) Click to suggest a fix.")
                         .accessibilityLabel("Error: \(message) Suggest a fix")
                         .accessibilityIdentifier("correct-\(line.id)")
@@ -37,7 +42,7 @@ struct ResultLineView: View {
                 }
             }
         }
-        .font(.system(size: fontSize, design: .monospaced).weight(.medium))
+        .font(.system(size: fontSize).weight(.medium).monospacedDigit())
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .contextMenu {

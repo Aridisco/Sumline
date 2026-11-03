@@ -9,23 +9,30 @@ struct SumlineProposalSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).font(.title2.weight(.semibold))
+            Text(title).font(.title2.weight(.semibold)).fontDesign(.serif)
             Text(proposal.rationale).foregroundStyle(.secondary)
-            Text(proposal.lines.joined(separator: "\n"))
-                .font(.system(.body, design: .monospaced))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-            Label("Review the text: Sumline computes the results after you insert it.", systemImage: "checkmark.shield")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if proposal.lines.isEmpty {
+                Label("Sumline couldn’t suggest a replacement for this line.", systemImage: "questionmark.circle")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(proposal.lines.joined(separator: "\n"))
+                    .font(.body.monospacedDigit())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SumlineAppearance.hairline))
+                Label("Review the text: Sumline computes the results after you insert it.", systemImage: "checkmark.shield")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             HStack {
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button(proposal.lines.isEmpty ? "Close" : "Cancel", role: .cancel) { dismiss() }
                 Spacer()
-                Button(confirmTitle, action: { apply(); dismiss() })
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(proposal.lines.isEmpty)
+                if proposal.lines.isEmpty == false {
+                    Button(confirmTitle, action: { apply(); dismiss() })
+                        .keyboardShortcut(.defaultAction)
+                }
             }
         }
         .padding(24)

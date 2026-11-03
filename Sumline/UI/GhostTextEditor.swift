@@ -28,8 +28,9 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.allowsUndo = true
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 28, height: 26)
-        textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        textView.textColor = .textColor
+        textView.baseFontSize = fontSize
+        textView.textColor = SumlineAppearance.inkColor
+        textView.insertionPointColor = SumlineAppearance.accentColor
         textView.setAccessibilityLabel("Calculation editor")
         textView.setAccessibilityIdentifier("Calculation editor")
         context.coordinator.isApplyingExternalText = true
@@ -47,8 +48,8 @@ struct GhostTextEditor: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? PredictiveTextView else { return }
-        if textView.font?.pointSize != fontSize {
-            textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        if textView.baseFontSize != fontSize {
+            textView.baseFontSize = fontSize
             let selection = textView.selectedRange()
             context.coordinator.isApplyingExternalText = true
             textView.setContent(textView.string)
@@ -136,6 +137,7 @@ struct GhostTextEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? PredictiveTextView else { return }
             guard isApplyingExternalText == false else { return }
+            textView.styleHeadings()
             parent.onTextChanged(textView.string)
             reportLineFrames()
             textView.ghostText = nil
@@ -203,6 +205,7 @@ fileprivate final class PredictiveTextView: NSTextView {
     var onAcceptGhost: (() -> Void)?
     var onDismissGhost: (() -> Void)?
     var ghostText: String? { didSet { needsDisplay = true } }
+    var baseFontSize = NSFont.systemFontSize
 
     var isEligibleForPrediction: Bool {
         selectedRange().length == 0 && selectedRange().location == (string as NSString).length &&
@@ -241,8 +244,20 @@ fileprivate final class PredictiveTextView: NSTextView {
         return super.resignFirstResponder()
     }
 
+    override func didChangeText() {
+        super.didChangeText()
+        needsDisplay = true // clears the placeholder on the first keystroke
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        if string.isEmpty {
+            let padding = textContainer?.lineFragmentPadding ?? 0
+            NSAttributedString(string: String(localized: "Type a calculation, like 20 EUR in USD"), attributes: [
+                .font: SumlineAppearance.editorFont(size: baseFontSize),
+                .foregroundColor: SumlineAppearance.inkSecondaryColor
+            ]).draw(at: NSPoint(x: textContainerOrigin.x + padding, y: textContainerOrigin.y))
+        }
         guard let ghostText, isEligibleForPrediction, ghostText.isEmpty == false else { return }
         let textLength = (string as NSString).length
         guard textLength > 0 else { return }
@@ -252,8 +267,8 @@ fileprivate final class PredictiveTextView: NSTextView {
         let origin = textContainerOrigin
         let point = NSPoint(x: origin.x + precedingRect.maxX, y: origin.y + precedingRect.minY)
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: font ?? .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
-            .foregroundColor: NSColor.secondaryLabelColor.withAlphaComponent(0.36)
+            .font: font ?? SumlineAppearance.editorFont(size: baseFontSize),
+            .foregroundColor: SumlineAppearance.inkSecondaryColor.withAlphaComponent(0.6)
         ]
         NSAttributedString(string: ghostText, attributes: attributes).draw(at: point)
     }
@@ -262,11 +277,28 @@ fileprivate final class PredictiveTextView: NSTextView {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 6
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: font ?? .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
-            .foregroundColor: textColor ?? .labelColor,
+            .font: SumlineAppearance.editorFont(size: baseFontSize),
+            .foregroundColor: textColor ?? SumlineAppearance.inkColor,
             .paragraphStyle: paragraph
         ]
         textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
         typingAttributes = attributes
+        styleHeadings()
+    }
+
+    /// `#` lines (skipped by the engine) render as serif headings; every other line gets the editor font back.
+    func styleHeadings() {
+        guard let textStorage else { return }
+        let text = string as NSString
+        let body = SumlineAppearance.editorFont(size: baseFontSize)
+        let heading = SumlineAppearance.headingFont(size: baseFontSize)
+        textStorage.beginEditing()
+        let isHeading = { (range: NSRange) in text.substring(with: range).trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, enclosing, _ in
+            textStorage.addAttribute(.font, value: isHeading(range) ? heading : body, range: enclosing)
+        }
+        textStorage.endEditing()
+        let caretLine = text.lineRange(for: NSRange(location: min(selectedRange().location, text.length), length: 0))
+        typingAttributes[.font] = isHeading(caretLine) ? heading : body
     }
 }

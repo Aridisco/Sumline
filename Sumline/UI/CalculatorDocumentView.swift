@@ -37,7 +37,10 @@ struct CalculatorDocumentView: View {
                 )
                 .accessibilityLabel("Calculation editor")
 
-                Divider()
+                Rectangle()
+                    .fill(SumlineAppearance.hairline)
+                    .frame(width: 1)
+                    .accessibilityHidden(true)
 
                 ResultsColumnView(
                     lines: lines,
