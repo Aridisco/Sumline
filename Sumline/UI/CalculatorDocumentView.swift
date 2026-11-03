@@ -11,6 +11,7 @@ struct CalculatorDocumentView: View {
     @State private var lines: [CalculationLine] = []
     @State private var lineFrames: [CGRect] = []
     @State private var caretLine = 0
+    @State private var copiedLine: Int?
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @State private var ghostText: String?
@@ -35,6 +36,7 @@ struct CalculatorDocumentView: View {
                     onLineFramesChange: { lineFrames = $0 },
                     onCaretLineChange: { caretLine = $0 }
                 )
+                .background(alignment: .topLeading) { errorLineHighlights }
                 .accessibilityLabel("Calculation editor")
 
                 Rectangle()
@@ -46,7 +48,9 @@ struct CalculatorDocumentView: View {
                     lines: lines,
                     lineFrames: lineFrames,
                     onExplain: { line in onExplain(line, text, lines) },
-                    onCorrect: { line in onCorrect(line, text, lines) }
+                    onCorrect: { line in onCorrect(line, text, lines) },
+                    copiedLine: copiedLine,
+                    onCopy: copyResult
                 )
                     .frame(width: min(190, max(110, geometry.size.width * 0.36)))
             }
@@ -83,12 +87,42 @@ struct CalculatorDocumentView: View {
         .onChange(of: rates.current) { updateResults() }
         .focusedSceneValue(\.documentCommands, DocumentCommands(
             copyLineResult: {
-                guard lines.indices.contains(caretLine), let result = lines[caretLine].formattedResult(precision: precision) else { NSSound.beep(); return }
-                copy(result)
+                guard lines.indices.contains(caretLine), lines[caretLine].result != nil else { NSSound.beep(); return }
+                copyResult(lines[caretLine])
             },
             copyAll: { copy(CalculationLine.clipboardText(for: lines, precision: precision)) }
         ))
         .onDisappear { dismissPrediction() }
+    }
+
+    /// Soft tint behind lines with an error. The caret's line is left out so a half-typed `5 +` doesn't flash.
+    private var errorLineHighlights: some View {
+        let failing = lines.filter { $0.message != nil && $0.id != caretLine && $0.id < lineFrames.count }
+        return ZStack(alignment: .topLeading) {
+            ForEach(failing) { line in
+                let frame = lineFrames[line.id]
+                Rectangle()
+                    .fill(SumlineAppearance.error.opacity(0.08))
+                    .frame(height: frame.height)
+                    .offset(y: frame.minY)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+        .animation(.easeOut(duration: 0.2), value: failing.map(\.id))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func copyResult(_ line: CalculationLine) {
+        guard let result = line.formattedResult(precision: precision) else { return }
+        copy(result)
+        copiedLine = line.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
+            if copiedLine == line.id { copiedLine = nil }
+        }
     }
 
     private func copy(_ string: String) {

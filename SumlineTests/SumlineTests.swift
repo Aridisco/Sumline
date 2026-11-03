@@ -85,9 +85,9 @@ struct SumlineTests {
         let steps = engine.explanationSteps(for: target, in: lines)
 
         #expect(steps == [
-            "Dependency Price: 8 EUR",
-            "Dependency Amount: 3",
-            "Verified result: 24 EUR"
+            "Uses Price = 8 EUR",
+            "Uses Amount = 3",
+            "Result: 24 EUR"
         ])
     }
 
@@ -95,7 +95,7 @@ struct SumlineTests {
     func errorExplanationUsesEngineDiagnostic() throws {
         let line = try #require(engine.evaluate(document: "Missing + 1").first)
         #expect(engine.explanationSteps(for: line, in: [line]) == [
-            "Verified diagnostic: Unknown variable: Missing"
+            "Error: Unknown variable: Missing"
         ])
     }
 
@@ -305,7 +305,7 @@ struct SumlineTests {
 
     @Test("Local AI fallback keeps a request reviewable and non-destructive")
     func aiFallbackProducesReviewableDraft() {
-        let proposal = SumlineAIService.fallbackProposal(request: "something ambiguous", workflow: .budget)
+        let proposal = SumlineAIService.fallbackProposal(request: "something ambiguous")
         #expect(proposal.source == .localFallback)
         #expect(proposal.lines.contains { $0.hasPrefix("//") })
     }
@@ -359,13 +359,6 @@ struct SumlineTests {
         #expect(try await tool.call(arguments: .init(includeResults: false)) == source)
         let withResults = try await tool.call(arguments: .init(includeResults: true))
         #expect(withResults.contains("Price * 2 => 10"))
-    }
-
-    @Test("Every specialized workflow has distinct non-empty guidance")
-    func workflowGuidanceIsComplete() {
-        #expect(SumlineWorkflow.allCases.count == 6)
-        #expect(Set(SumlineWorkflow.allCases.map(\.guidance)).count == 6)
-        #expect(SumlineWorkflow.allCases.allSatisfy { $0.guidance.isEmpty == false })
     }
 
     @Test("Inline prediction rejects multiline and repeated completions")
@@ -568,10 +561,10 @@ struct SumlineTests {
         let box = ControllerResultBox()
         let snapshot = SumlineDocumentSnapshot(text: "", lines: [], noteTitle: "")
 
-        controller.propose(request: "slow", workflow: .budget, document: snapshot) { proposal in
+        controller.propose(request: "slow", document: snapshot) { proposal in
             box.values.append(proposal.rationale)
         }
-        controller.propose(request: "fast", workflow: .budget, document: snapshot) { proposal in
+        controller.propose(request: "fast", document: snapshot) { proposal in
             box.values.append(proposal.rationale)
         }
 
@@ -588,7 +581,6 @@ struct SumlineTests {
         let box = ControllerResultBox()
         controller.propose(
             request: "slow",
-            workflow: .budget,
             document: .init(text: "", lines: [], noteTitle: "")
         ) { _ in box.values.append("unexpected") }
 
@@ -695,7 +687,7 @@ private final class ControllerResultBox {
 private struct ControllerTestProvider: SumlineAIProviding {
     nonisolated func availability() -> SumlineAIAvailability { .available }
 
-    nonisolated func propose(request: String, workflow: SumlineWorkflow, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
+    nonisolated func propose(request: String, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
         if request == "slow" {
             try? await Task.sleep(for: .milliseconds(100))
         }

@@ -82,14 +82,14 @@ nonisolated struct CalculatorEngine: Sendable {
             guard case let .identifier(identifier) = token else { continue }
             let key = identifier.lowercased()
             guard seen.insert(key).inserted, let dependency = assignments[key] else { continue }
-            steps.append("Dependency \(dependency.name): \(dependency.result)")
+            steps.append("Uses \(dependency.name) = \(dependency.result)")
         }
         if let result = line.displayResult {
-            steps.append("Verified result: \(result)")
+            steps.append("Result: \(result)")
         } else if let message = line.message {
-            steps.append("Verified diagnostic: \(message)")
+            steps.append("Error: \(message)")
         } else {
-            steps.append("This line does not produce a numeric result.")
+            steps.append("This line has no result.")
         }
         return steps
     }

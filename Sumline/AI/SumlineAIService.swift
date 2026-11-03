@@ -3,7 +3,7 @@ import FoundationModels
 
 nonisolated protocol SumlineAIProviding: Sendable {
     func availability() -> SumlineAIAvailability
-    func propose(request: String, workflow: SumlineWorkflow, document: SumlineDocumentSnapshot) async throws -> SumlineProposal
+    func propose(request: String, document: SumlineDocumentSnapshot) async throws -> SumlineProposal
     func explain(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineExplanation
     func correct(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineProposal
     func metadata(for text: String) async throws -> SumlineNoteMetadata
@@ -25,13 +25,13 @@ actor SumlineAIService: SumlineAIProviding {
         }
     }
 
-    func propose(request: String, workflow: SumlineWorkflow, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
-        guard availability() == .available else { return Self.fallbackProposal(request: request, workflow: workflow) }
+    func propose(request: String, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
+        guard availability() == .available else { return Self.fallbackProposal(request: request) }
         try Task.checkCancellation()
         let session = LanguageModelSession(
             model: .default,
             tools: [SumlineDocumentTool(snapshot: document), SumlineCalculationTool()],
-            instructions: "You assist Sumline, a deterministic calculator. \(workflow.guidance) Convert a request into source lines only. Never state calculated results. Use tools for facts, do not invent variables, units, dates, or values. The user must review before insertion."
+            instructions: "You assist Sumline, a deterministic calculator. Keep units, currencies, dates and time zones explicit. Convert a request into source lines only. Never state calculated results. Use tools for facts, do not invent variables, units, dates, or values. The user must review before insertion."
         )
         let response = try await session.respond(to: request, generating: SumlineGeneratedProposal.self)
         try Task.checkCancellation()
@@ -47,7 +47,7 @@ actor SumlineAIService: SumlineAIProviding {
         let facts = "Source: \(line.source)\nDeterministic result: \(result)\nDiagnostic: \(diagnostic)\nDocument:\n\(document.text)"
         let groundedSteps = engine.explanationSteps(for: line, in: document.lines)
         guard availability() == .available else {
-            return SumlineExplanation(summary: line.message ?? "Result computed by Sumline’s deterministic engine.", steps: groundedSteps, source: .localFallback)
+            return SumlineExplanation(summary: line.message ?? "Calculated by Sumline.", steps: groundedSteps, source: .localFallback)
         }
         let session = LanguageModelSession(model: .default, tools: [SumlineDocumentTool(snapshot: document)], instructions: "Explain only supplied deterministic facts. Do not calculate or invent dependencies.")
         let response = try await session.respond(to: facts, generating: SumlineGeneratedExplanation.self)
@@ -62,7 +62,7 @@ actor SumlineAIService: SumlineAIProviding {
         }
         guard availability() == .available else { return SumlineProposal(lines: [], rationale: message, source: .localFallback) }
         // The diagnostic now names the problem ("Missing a number after +."), so the model doesn't have to guess it.
-        let proposal = try await propose(request: "Propose one corrected Sumline line for this source without changing it automatically. Source: \(line.source). Deterministic diagnostic: \(message)", workflow: .budget, document: document)
+        let proposal = try await propose(request: "Propose one corrected Sumline line for this source without changing it automatically. Source: \(line.source). Deterministic diagnostic: \(message)", document: document)
         // When no proposed line survives validation, the model's rationale is unreliable: show the engine's diagnostic.
         return proposal.lines.isEmpty
             ? SumlineProposal(lines: [], rationale: message, source: proposal.source)
@@ -134,8 +134,8 @@ actor SumlineAIService: SumlineAIProviding {
         return SumlineProposal(lines: safe, rationale: proposal.rationale, source: proposal.source)
     }
 
-    nonisolated static func fallbackProposal(request: String, workflow: SumlineWorkflow) -> SumlineProposal {
-        return SumlineProposal(lines: ["# \(workflow.rawValue)", "// \(request)"], rationale: "Apple Intelligence is not available: the request was kept as a local draft, without interpreting or calculating it.", source: .localFallback)
+    nonisolated static func fallbackProposal(request: String) -> SumlineProposal {
+        return SumlineProposal(lines: ["// \(request)"], rationale: "Apple Intelligence is off, so your request was added as a comment.", source: .localFallback)
     }
 
     nonisolated static func fallbackMetadata(for text: String) -> SumlineNoteMetadata {

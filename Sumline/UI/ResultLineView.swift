@@ -5,6 +5,8 @@ struct ResultLineView: View {
     let line: CalculationLine
     let onExplain: (CalculationLine) -> Void
     let onCorrect: (CalculationLine) -> Void
+    var isShowingCopied = false
+    let onCopy: (CalculationLine) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CurrencyRateStore.self) private var rates
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
@@ -12,7 +14,12 @@ struct ResultLineView: View {
 
     var body: some View {
         Group {
-            if let result = line.formattedResult(precision: precision) {
+            if isShowingCopied {
+                Label("Copied", systemImage: "checkmark")
+                    .foregroundStyle(SumlineAppearance.result)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)))
+                    .accessibilityLabel("Result copied")
+            } else if let result = line.formattedResult(precision: precision) {
                 let dependsOnRates = line.result?.usedRates == true
                 // "≈" flags a currency conversion made with offline or outdated rates.
                 Text(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result)
@@ -21,8 +28,9 @@ struct ResultLineView: View {
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")
                     .help(dependsOnRates ? rates.current.summary : "")
                     .accessibilityIdentifier("result-\(line.id)")
-                    .contentTransition(.numericText())
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
                     .animation(reduceMotion ? .linear(duration: 0.12) : .smooth(duration: 0.2), value: result)
+                    .transition(.opacity)
             } else {
                 if let message = line.message {
                     // The diagnostic is shown inline (truncated); the full text is in the tooltip and VoiceOver label (F-010).
@@ -37,21 +45,24 @@ struct ResultLineView: View {
                         .help("\(message) Click to suggest a fix.")
                         .accessibilityLabel("Error: \(message) Suggest a fix")
                         .accessibilityIdentifier("correct-\(line.id)")
+                        .transition(.opacity)
                 } else {
                     Color.clear.accessibilityHidden(true)
                 }
             }
         }
+        // New results, errors and the "Copied" confirmation fade in and out instead of popping.
+        .animation(.easeOut(duration: 0.18), value: isShowingCopied)
+        .animation(.easeOut(duration: 0.18), value: line.message)
+        .animation(.easeOut(duration: 0.18), value: line.result == nil)
         .font(.system(size: fontSize).weight(.medium).monospacedDigit())
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .contextMenu {
             if let result = line.formattedResult(precision: precision) {
                 // Copy lives here: .textSelection on the Text swallows the right-click and hides this menu.
-                Button("Copy Result", systemImage: "doc.on.doc") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(result, forType: .string)
-                }
+                Button("Copy Result", systemImage: "doc.on.doc") { onCopy(line) }
+                    .disabled(result.isEmpty)
                 Button("Explain", systemImage: "text.magnifyingglass") { onExplain(line) }
             }
         }

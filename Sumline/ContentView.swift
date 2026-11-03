@@ -28,7 +28,6 @@ struct ContentView: View {
             // Reuse the open window for files opened from Finder instead of spawning one per file.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .frame(minWidth: 460, minHeight: 460)
-            .background(WindowAppearanceConfigurator())
             .onChange(of: globalHotKey, initial: true) {
                 GlobalHotKey.shared.onPress = { [openWindow] in
                     NSApp.activate()

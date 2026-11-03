@@ -204,7 +204,30 @@ struct GhostTextEditor: NSViewRepresentable {
 fileprivate final class PredictiveTextView: NSTextView {
     var onAcceptGhost: (() -> Void)?
     var onDismissGhost: (() -> Void)?
-    var ghostText: String? { didSet { needsDisplay = true } }
+    var ghostText: String? {
+        didSet {
+            if ghostText != oldValue { fadeInGhost() }
+            needsDisplay = true
+        }
+    }
+    private var ghostOpacity: CGFloat = 1
+    private var ghostFade: Timer?
+
+    /// ~150 ms fade, stepped by a timer because the ghost is drawn by hand in `draw(_:)`.
+    private func fadeInGhost() {
+        ghostFade?.invalidate()
+        guard ghostText != nil else { return }
+        ghostOpacity = 0
+        let start = Date()
+        ghostFade = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else { return timer.invalidate() }
+                self.ghostOpacity = min(1, Date().timeIntervalSince(start) / 0.15)
+                self.needsDisplay = true
+                if self.ghostOpacity >= 1 { timer.invalidate() }
+            }
+        }
+    }
     var baseFontSize = NSFont.systemFontSize
 
     var isEligibleForPrediction: Bool {
@@ -268,7 +291,7 @@ fileprivate final class PredictiveTextView: NSTextView {
         let point = NSPoint(x: origin.x + precedingRect.maxX, y: origin.y + precedingRect.minY)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font ?? SumlineAppearance.editorFont(size: baseFontSize),
-            .foregroundColor: SumlineAppearance.inkSecondaryColor.withAlphaComponent(0.6)
+            .foregroundColor: SumlineAppearance.inkSecondaryColor.withAlphaComponent(0.6 * ghostOpacity)
         ]
         NSAttributedString(string: ghostText, attributes: attributes).draw(at: point)
     }

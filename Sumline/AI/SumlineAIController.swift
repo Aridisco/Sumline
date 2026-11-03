@@ -16,8 +16,8 @@ final class SumlineAIController {
 
     deinit { operation?.cancel() }
 
-    func propose(request: String, workflow: SumlineWorkflow, document: SumlineDocumentSnapshot, completion: @escaping @MainActor @Sendable (SumlineProposal) -> Void) {
-        run({ [provider] in try await provider.propose(request: request, workflow: workflow, document: document) }, completion: completion)
+    func propose(request: String, document: SumlineDocumentSnapshot, completion: @escaping @MainActor @Sendable (SumlineProposal) -> Void) {
+        run({ [provider] in try await provider.propose(request: request, document: document) }, completion: completion)
     }
 
     func explain(line: CalculationLine, document: SumlineDocumentSnapshot, completion: @escaping @MainActor @Sendable (SumlineExplanation) -> Void) {

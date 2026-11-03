@@ -1,71 +1,53 @@
 import SwiftUI
 
+/// The system sidebar: Liquid Glass, native selection and keyboard navigation come from `List(.sidebar)`.
 struct NotesSidebarView: View {
     let store: NoteStore
-    let onToggleSidebar: () -> Void
     let onRename: (Note) -> Void
     let onDelete: (Note) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Color.clear
-                    .frame(width: 66, height: 1)
-                Button("Hide notes", systemImage: "sidebar.left", action: onToggleSidebar)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(WorkspaceToolbarButtonStyle())
-                    .accessibilityLabel("Hide notes")
-                    .help("Hide notes")
-                Spacer(minLength: 0)
-            }
-            .frame(height: 44)
-            .padding(.horizontal, 14)
-
-            VStack(alignment: .leading, spacing: 16) {
-                SidebarHeaderView()
-                SidebarSearchField(query: $query)
-                if filteredNotes.isEmpty && query.isEmpty == false {
-                    ContentUnavailableView.search(text: query)
-                }
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(filteredNotes) { note in
-                            NoteCardView(
-                                note: note,
-                                isSelected: note.id == store.selectedID,
-                                action: { store.select(note) }
-                            )
-                            .contextMenu {
-                                Button("Rename…", systemImage: "pencil") { onRename(note) }
-                                Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(note.id) }
-                                Divider()
-                                Button("Delete…", systemImage: "trash", role: .destructive) { onDelete(note) }
-                            }
-                            .accessibilityAction(named: "Rename") { onRename(note) }
-                            .accessibilityAction(named: "Duplicate") { store.duplicate(note.id) }
-                            .accessibilityAction(named: "Delete") { onDelete(note) }
+        List(selection: selection) {
+            Section("Notes") {
+                ForEach(filteredNotes) { note in
+                    NoteCardView(note: note)
+                        .tag(note.id)
+                        .contextMenu {
+                            Button("Rename…", systemImage: "pencil") { onRename(note) }
+                            Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(note.id) }
+                            Divider()
+                            Button("Delete…", systemImage: "trash", role: .destructive) { onDelete(note) }
                         }
-                    }
+                        .accessibilityAction(named: "Rename") { onRename(note) }
+                        .accessibilityAction(named: "Duplicate") { store.duplicate(note.id) }
+                        .accessibilityAction(named: "Delete") { onDelete(note) }
                 }
-                SidebarFooterView(count: store.notes.count)
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 14)
-            .padding(.top, 10)
         }
-        .frame(width: 248)
-        .background(SumlineAppearance.sidebar)
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(SumlineAppearance.hairline)
-                .frame(width: 1)
+        .listStyle(.sidebar)
+        .overlay {
+            if filteredNotes.isEmpty && query.isEmpty == false {
+                ContentUnavailableView.search(text: query)
+            }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Calculation notes")
+        .searchable(text: $query, placement: .sidebar, prompt: "Find a note")
+        .safeAreaInset(edge: .bottom) {
+            Text("\(store.notes.count) notes")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+        }
+        .navigationSplitViewColumnWidth(min: 220, ideal: 248, max: 340)
         .accessibilityIdentifier("notesSidebar")
-        .animation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.26), value: store.selectedID)
+    }
+
+    private var selection: Binding<UUID?> {
+        Binding(get: { store.selectedID }, set: { id in
+            if let note = store.notes.first(where: { $0.id == id }) { store.select(note) }
+        })
     }
 
     private var filteredNotes: [Note] {

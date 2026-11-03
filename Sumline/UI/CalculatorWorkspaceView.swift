@@ -11,7 +11,9 @@ struct CalculatorWorkspaceView: View {
     @State private var renaming: Note?
     @State private var renameText = ""
     @State private var deleting: Note?
-    @State private var showingSidebar = false
+    // Always starts closed; the system toolbar button, ⌃⌘S and dragging open it.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
+    @State private var newNoteCount = 0
     @State private var showingImporter = false
     @State private var showingExporter = false
     @State private var showingReceiptImporter = false
@@ -20,51 +22,29 @@ struct CalculatorWorkspaceView: View {
     @State private var clipboardError: String?
     @State private var receiptImportTask: Task<Void, Never>?
     @State private var ai = SumlineAIController()
-    @State private var workflow: SumlineWorkflow = .budget
     @State private var sheet: WorkspaceSheet?
 
     var body: some View {
-        HStack(spacing: 0) {
-            if showingSidebar {
-                NotesSidebarView(
-                    store: store,
-                    onToggleSidebar: toggleSidebar,
-                    onRename: startRename,
-                    onDelete: { deleting = $0 }
-                )
-                    .transition(sidebarTransition)
-            }
-
-            VStack(spacing: 0) {
-                SumlineWindowChromeView(
-                    showingSidebar: showingSidebar,
-                    isAIWorking: ai.isWorking,
-                    workflow: $workflow,
-                    onToggleSidebar: toggleSidebar,
-                    onNewCalculation: store.createNote,
-                    onImport: { showingImporter = true },
-                    onImportReceipt: { showingReceiptImporter = true },
-                    onAnalyzeNote: analyzeNote,
-                    onExport: { showingExporter = true }
-                )
-
-                CalculatorDocumentView(
-                    note: store.selectedNote,
-                    onTextChange: store.updateSelected,
-                    onExplain: explain,
-                    onCorrect: correct
-                )
-            }
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            NotesSidebarView(store: store, onRename: startRename, onDelete: { deleting = $0 })
+        } detail: {
+            CalculatorDocumentView(
+                note: store.selectedNote,
+                onTextChange: store.updateSelected,
+                onExplain: explain,
+                onCorrect: correct
+            )
+            // Keeps the editor and results usable; the window grows when the sidebar opens.
+            .frame(minWidth: 420)
+            .background(SumlineAppearance.canvas)
+            .toolbar { toolbarContent }
         }
-        // Sidebar (248) + a usable editor and results column; the window grows to fit when the sidebar opens.
-        .frame(minWidth: showingSidebar ? 720 : 460)
-        .background(SumlineAppearance.canvas)
+        .toolbar(removing: .title)
         .foregroundStyle(SumlineAppearance.ink)
-        .ignoresSafeArea()
         // Double-clicked .sumline files arrive here; they become a new note and the file itself is never modified.
         .onOpenURL { url in importNote(from: .success(url)) }
         .focusedSceneValue(\.noteCommands, NoteCommands(
-            newNote: store.createNote,
+            newNote: newNote,
             importNote: { showingImporter = true },
             exportNote: { showingExporter = true },
             renameNote: store.selectedNote.map { note in { startRename(note) } },
@@ -136,7 +116,7 @@ struct CalculatorWorkspaceView: View {
                 SumlineMetadataSheet(metadata: metadata) { store.applyMetadata(metadata) }
             }
         }
-        .alert("Sumline Assistant", isPresented: Binding(get: { ai.errorMessage != nil }, set: { if !$0 { ai.clearError() } })) {} message: { Text(ai.errorMessage ?? "") }
+        .alert("Couldn’t Get a Suggestion", isPresented: Binding(get: { ai.errorMessage != nil }, set: { if !$0 { ai.clearError() } })) {} message: { Text(ai.errorMessage ?? "") }
         .alert("Receipt Import", isPresented: Binding(get: { receiptError != nil }, set: { if !$0 { receiptError = nil } })) {} message: { Text(receiptError ?? "") }
         .alert("File", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {} message: { Text(importError ?? "") }
         .alert("Saving Notes", isPresented: Binding(get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } })) {
@@ -144,18 +124,38 @@ struct CalculatorWorkspaceView: View {
         .alert("Clipboard", isPresented: Binding(get: { clipboardError != nil }, set: { if !$0 { clipboardError = nil } })) {} message: { Text(clipboardError ?? "") }
     }
 
-    private func toggleSidebar() {
-        // A content min-size change does not resize an open window, so make room for the sidebar explicitly.
-        if showingSidebar == false,
-           let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }),
-           window.frame.width < 720 {
-            var frame = window.frame
-            frame.size.width = 720
-            window.setFrame(frame, display: true, animate: reduceMotion == false)
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        // Sidebar toggle stays on the left; document actions sit on the right.
+        ToolbarSpacer(.flexible)
+        if ai.isWorking {
+            ToolbarItem {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Getting a suggestion")
+            }
         }
-        withAnimation(reduceMotion ? .easeOut(duration: 0.16) : .smooth(duration: 0.32), {
-            showingSidebar.toggle()
-        })
+        ToolbarItem {
+            Menu("More", systemImage: "ellipsis") {
+                Button("Suggest Title and Tags", systemImage: "tag", action: analyzeNote)
+                Divider()
+                Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
+                Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
+                Button("Export Note…", systemImage: "square.and.arrow.up") { showingExporter = true }
+            }
+            .accessibilityIdentifier("moreActions")
+        }
+        ToolbarItem {
+            Button("New Calculation", systemImage: "square.and.pencil", action: newNote)
+                .symbolEffect(.bounce, value: reduceMotion ? 0 : newNoteCount)
+                .accessibilityIdentifier("newCalculation")
+                .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
+        }
+    }
+
+    private func newNote() {
+        store.createNote()
+        newNoteCount += 1
     }
 
     private func importNote(from result: Result<URL, Error>) {
@@ -204,7 +204,7 @@ struct CalculatorWorkspaceView: View {
     private func proposeClipboardCalculation(_ request: String) {
         let request = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard request.isEmpty == false else { return }
-        ai.propose(request: request, workflow: workflow, document: snapshot()) { proposal in
+        ai.propose(request: request, document: snapshot()) { proposal in
             sheet = WorkspaceSheet(.proposal(proposal, title: "Suggestion to Review", destination: .append))
         }
     }
@@ -264,7 +264,7 @@ struct CalculatorWorkspaceView: View {
             let line = CalculatorEngine(rates: rates.current).evaluate(document: text).first ?? CalculationLine(id: 0, source: text, result: nil, message: "Nessun risultato deterministico disponibile.")
             explain(line, text, [line])
         case .scenario:
-            ai.propose(request: "Create a non-destructive scenario from: \(text)", workflow: workflow, document: snapshot()) { proposal in
+            ai.propose(request: "Create a non-destructive scenario from: \(text)", document: snapshot()) { proposal in
                 sheet = WorkspaceSheet(.proposal(proposal, title: "Scenario to Review", destination: .scenarioCopy))
             }
         case .calculation:
@@ -272,11 +272,6 @@ struct CalculatorWorkspaceView: View {
         }
     }
 
-    private var sidebarTransition: AnyTransition {
-        reduceMotion
-            ? .opacity
-            : .move(edge: .leading).combined(with: .opacity)
-    }
 }
 
 private enum ProposalDestination {

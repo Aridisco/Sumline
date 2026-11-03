@@ -1,10 +1,8 @@
 import SwiftUI
 
+/// One row of the notes sidebar; selection and its highlight come from the system list.
 struct NoteCardView: View {
     let note: Note
-    let isSelected: Bool
-    let action: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var preview: String {
         var lines = note.text.split(whereSeparator: \.isNewline)
@@ -17,35 +15,21 @@ struct NoteCardView: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(note.title)
-                    .font(.body.weight(.medium))
-                    .fontDesign(.serif)
-                    .lineLimit(1)
-                Text(preview)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Text(note.modifiedAt, format: .relative(presentation: .named))
-                    .font(.caption2)
-                    .foregroundStyle(isSelected ? Color.primary.opacity(0.66) : Color.secondary.opacity(0.56))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? SumlineAppearance.canvas : .clear)
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(isSelected ? SumlineAppearance.hairline : .clear)
-            }
+        VStack(alignment: .leading, spacing: 3) {
+            Text(note.title)
+                .font(.body.weight(.medium))
+                .fontDesign(.serif)
+                .lineLimit(1)
+            Text(preview)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(note.modifiedAt, format: .relative(presentation: .named))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
-        .buttonStyle(NoteCardButtonStyle())
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(note.title), modified \(note.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .animation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.22), value: isSelected)
     }
 }

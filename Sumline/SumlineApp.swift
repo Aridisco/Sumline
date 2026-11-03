@@ -28,8 +28,9 @@ struct SumlineApp: App {
                 }
         }
         .defaultSize(width: 560, height: 560)
-        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified)
         .commands {
+            SidebarCommands()
             NoteMenuCommands()
             CommandMenu("Clipboard") {
                 Button("Turn into Calculation") {
@@ -68,7 +69,7 @@ private struct SumlineMenuBarActions: View {
     @Environment(SumlineCommandCenter.self) private var commandCenter
 
     var body: some View {
-        Button("Turn Clipboard into Calculation", systemImage: "sparkles") {
+        Button("Turn Clipboard into Calculation", systemImage: "text.badge.plus") {
             perform(.calculation)
         }
         .keyboardShortcut("k", modifiers: [.command, .option])

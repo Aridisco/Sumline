@@ -28,7 +28,7 @@ struct SumlineReceiptSheet: View {
                     }
                 }
             }
-            Text("Check the data before adding it: the note is not changed until you confirm.")
+            Text("Nothing is added to the note until you confirm.")
                 .font(.footnote).foregroundStyle(.secondary)
             HStack { Button("Cancel", role: .cancel) { dismiss() }; Spacer(); Button("Add to Note") { apply(); dismiss() }.keyboardShortcut(.defaultAction) }
         }

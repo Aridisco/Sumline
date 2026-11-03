@@ -11,22 +11,6 @@ nonisolated enum SumlineAIAvailability: Equatable, Sendable {
     }
 }
 
-nonisolated enum SumlineWorkflow: String, CaseIterable, Identifiable, Sendable {
-    case budget = "Budget", quote = "Quote", travel = "Travel", freelance = "Freelance", css = "CSS/design", cooking = "Cooking"
-    var id: String { rawValue }
-
-    var guidance: String {
-        switch self {
-        case .budget: "Prefer monthly items, totals and an explicit currency."
-        case .quote: "Use explicit quantity, unit price, tax and discount."
-        case .travel: "Keep currency, duration and time zone explicit."
-        case .freelance: "Use separate hours, rate, taxes and total."
-        case .css: "Use px, rem, percentages and verifiable CSS formulas."
-        case .cooking: "Use weight, volume, servings and cooking conversions."
-        }
-    }
-}
-
 @Generable(description: "A reviewable Sumline calculation proposal. Never calculate results; provide only Sumline source lines.")
 struct SumlineGeneratedProposal: Sendable {
     @Guide(description: "One valid Sumline source line per item. Do not include result values, Markdown, or commentary.")

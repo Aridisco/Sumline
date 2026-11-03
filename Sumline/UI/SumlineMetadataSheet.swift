@@ -7,11 +7,11 @@ struct SumlineMetadataSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Note Metadata").font(.title2.weight(.semibold)).fontDesign(.serif)
+            Text("Title and Tags").font(.title2.weight(.semibold)).fontDesign(.serif)
             LabeledContent("Title", value: metadata.title)
             Text(metadata.summary)
             Text(metadata.tags.map { "#\($0)" }.joined(separator: " ")).foregroundStyle(.secondary)
-            Text("Review the metadata before applying it to the note.").font(.footnote).foregroundStyle(.secondary)
+            Text("Nothing changes until you apply it.").font(.footnote).foregroundStyle(.secondary)
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }
                 Spacer()

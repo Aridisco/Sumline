@@ -53,23 +53,22 @@ final class SumlineUITests: XCTestCase {
     @MainActor
     func testSidebarCanOpenSearchAndClose() throws {
         let app = launchApp()
-        let show = app.buttons["Show notes"]
-        XCTAssertTrue(show.waitForExistence(timeout: 3))
-        show.click()
-
+        XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
         let sidebar = app.descendants(matching: .any)["notesSidebar"]
+        // The sidebar always starts closed.
+        XCTAssertFalse(sidebar.exists)
+        app.typeKey("s", modifierFlags: [.command, .control])
+
         XCTAssertTrue(sidebar.waitForExistence(timeout: 2))
         XCTAssertTrue(app.descendants(matching: .any)["result-2"].exists)
-        let search = app.textFields["Find a note"]
-        XCTAssertTrue(search.exists)
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 2))
         search.click()
         search.typeText("My Calculations")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My Calculations")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "My Calculations")).firstMatch.waitForExistence(timeout: 2))
 
-        let hide = app.buttons.matching(NSPredicate(format: "label == %@", "Hide notes")).firstMatch
-        XCTAssertTrue(hide.exists)
-        hide.click()
-        XCTAssertFalse(sidebar.waitForExistence(timeout: 1))
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(sidebar.waitForNonExistence(timeout: 2))
     }
 
     @MainActor
@@ -115,8 +114,8 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(app.menuItems["Copy Result"].exists)
         app.typeKey(.escape, modifierFlags: [])
 
-        app.menuButtons["File actions"].click()
-        XCTAssertTrue(app.menuItems["Import Receipt or Document"].exists)
-        XCTAssertTrue(app.menuItems["Generate Note Metadata"].exists)
+        app.descendants(matching: .any)["moreActions"].firstMatch.click()
+        XCTAssertTrue(app.menuItems["Import Receipt or Document…"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.menuItems["Suggest Title and Tags"].exists)
     }
 }
