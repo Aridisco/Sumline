@@ -18,11 +18,13 @@ Total = Subtotal - Discount              189 EUR
 ## Features
 
 - **Line-by-line evaluation** with variables, percentages, `sum`/`avg` blocks, comments and labels.
+- **Errors that say what to fix:** each broken line shows its diagnostic ("Missing a number after +."), and lines that depend on it point at the line that broke.
 - **Units and conversions:** length, mass, volume, time, data, area, angles, temperature and 22 currencies with daily European Central Bank rates (cached; stale rates are marked `≈`).
 - **Math functions**, scales (`5k`, `2M`), dates (`today + 2 weeks`) and time zones (`now in Tokyo`).
 - **Notes** saved locally, with search, rename, duplicate, delete with undo, and `.sumline` files you can open from Finder. `.numi` and plain-text files can be imported.
-- **Native macOS:** light and dark appearance, results that stay aligned with wrapped lines, keyboard shortcuts, a menu bar extra and a global ⌃⌥N hotkey.
-- **Optional on-device AI** (Apple Intelligence): suggested fixes, explanations, scenarios and receipt import. Every suggestion is reviewed before it changes a note, and numbers always come from the deterministic engine.
+- **Native macOS:** warm light and dark themes with serif headings, results that stay aligned with wrapped lines, keyboard shortcuts, a menu bar extra and a global ⌃⌥N hotkey.
+- **Suggested fixes** that replace the broken line; obvious ones (a trailing operator, a name with spaces, a missing parenthesis) work without AI.
+- **Optional on-device AI** (Apple Intelligence): fixes for the rest, explanations, scenarios and receipt import. Every suggestion is reviewed before it changes a note, and numbers always come from the deterministic engine.
 
 The full syntax is in [docs/Syntax.md](docs/Syntax.md).
 
