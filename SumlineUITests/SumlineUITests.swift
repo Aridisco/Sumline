@@ -4,7 +4,8 @@ import AppKit
 final class SumlineUITests: XCTestCase {
     private func launchApp() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        // Pin settings the tests rely on, whatever the user chose in Settings.
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", "closed"]
         app.launchEnvironment["SUMLINE_UI_TESTING"] = "1"
         app.launch()
         return app

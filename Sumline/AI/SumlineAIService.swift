@@ -14,6 +14,7 @@ actor SumlineAIService: SumlineAIProviding {
     private let engine = CalculatorEngine()
 
     nonisolated func availability() -> SumlineAIAvailability {
+        guard SumlineSettings.isAIEnabled else { return .unavailable("Apple Intelligence is off in Sumline Settings.") }
         let model = SystemLanguageModel.default
         guard model.supportsLocale(.current) else { return .unavailable("The current language is not supported by the on-device model.") }
         switch model.availability {

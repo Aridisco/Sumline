@@ -13,6 +13,7 @@ struct SumlineApp: App {
     @State private var commandCenter = SumlineCommandCenter()
     @State private var rates = CurrencyRateStore()
     @AppStorage(SumlineSettings.appearanceKey) private var appearance = "system"
+    @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
 
     var body: some Scene {
         WindowGroup(id: "main") {
@@ -57,7 +58,7 @@ struct SumlineApp: App {
                 .environment(rates)
         }
 
-        MenuBarExtra("Sumline", systemImage: "function") {
+        MenuBarExtra("Sumline", systemImage: "function", isInserted: $menuBarIcon) {
             SumlineMenuBarActions()
                 .environment(commandCenter)
         }

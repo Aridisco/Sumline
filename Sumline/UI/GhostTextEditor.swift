@@ -7,6 +7,9 @@ struct GhostTextEditor: NSViewRepresentable {
     /// The ghost is a rewrite of the caret's line, shown after it as `→ …`; Tab replaces the line.
     var ghostReplacesLine = false
     var fontSize: CGFloat = NSFont.systemFontSize
+    /// Pause after typing before asking for a suggestion (Settings › AI).
+    var suggestionDelay: Double = SumlineSettings.defaultSuggestionDelay
+    var animatesGhost = true
     let onTextChanged: (String) -> Void
     let onEligiblePause: (String) -> Void
     let onGhostDismissed: () -> Void
@@ -69,6 +72,7 @@ struct GhostTextEditor: NSViewRepresentable {
             context.coordinator.isApplyingExternalText = false
         }
         textView.ghostReplacesLine = ghostReplacesLine
+        textView.animatesGhost = animatesGhost
         textView.ghostText = ghostText
         context.coordinator.reportLineFrames()
     }
@@ -191,7 +195,7 @@ struct GhostTextEditor: NSViewRepresentable {
             let document = textView.string
             pauseTask = Task { @MainActor [weak self, weak textView] in
                 do {
-                    try await Task.sleep(for: .milliseconds(340))
+                    try await Task.sleep(for: .seconds(self?.parent.suggestionDelay ?? SumlineSettings.defaultSuggestionDelay))
                     guard Task.isCancelled == false,
                           let self,
                           let textView,
@@ -215,13 +219,14 @@ fileprivate final class PredictiveTextView: NSTextView {
         }
     }
     var ghostReplacesLine = false
+    var animatesGhost = true
     private var ghostOpacity: CGFloat = 1
     private var ghostFade: Timer?
 
     /// ~150 ms fade, stepped by a timer because the ghost is drawn by hand in `draw(_:)`.
     private func fadeInGhost() {
         ghostFade?.invalidate()
-        guard ghostText != nil else { return }
+        guard ghostText != nil, animatesGhost else { ghostOpacity = 1; return }
         ghostOpacity = 0
         let start = Date()
         ghostFade = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in

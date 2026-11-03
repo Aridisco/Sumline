@@ -13,6 +13,9 @@ struct CalculatorWorkspaceView: View {
     @State private var deleting: Note?
     // Always starts closed; the system toolbar button, ⌃⌘S and dragging open it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
+    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
+    @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
+    @AppStorage(SumlineSettings.animationsKey) private var animations = true
     @State private var newNoteCount = 0
     @State private var showingImporter = false
     @State private var showingExporter = false
@@ -71,8 +74,11 @@ struct CalculatorWorkspaceView: View {
             Text("You can undo this with ⌘Z.")
         }
         .onAppear {
+            // Settings › Behavior: closed (default), open, or as it was when the app last quit.
+            if sidebarAtLaunch == "open" || sidebarAtLaunch == "last" && lastSidebarOpen { columnVisibility = .all }
             consumePendingClipboardRequest()
         }
+        .onChange(of: columnVisibility) { lastSidebarOpen = columnVisibility != .detailOnly }
         .onChange(of: commandCenter.pendingClipboardRequest?.id) {
             consumePendingClipboardRequest()
         }
@@ -147,7 +153,7 @@ struct CalculatorWorkspaceView: View {
         }
         ToolbarItem {
             Button("New Calculation", systemImage: "square.and.pencil", action: newNote)
-                .symbolEffect(.bounce, value: reduceMotion ? 0 : newNoteCount)
+                .symbolEffect(.bounce, value: reduceMotion || animations == false ? 0 : newNoteCount)
                 .accessibilityIdentifier("newCalculation")
                 .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
         }

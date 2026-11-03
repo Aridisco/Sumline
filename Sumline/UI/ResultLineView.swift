@@ -11,6 +11,9 @@ struct ResultLineView: View {
     @Environment(CurrencyRateStore.self) private var rates
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
+    @AppStorage(SumlineSettings.animationsKey) private var animations = true
+
+    private var fade: Animation? { animations ? .easeOut(duration: 0.18) : nil }
 
     var body: some View {
         Group {
@@ -29,7 +32,7 @@ struct ResultLineView: View {
                     .help(dependsOnRates ? rates.current.summary : "")
                     .accessibilityIdentifier("result-\(line.id)")
                     .contentTransition(reduceMotion ? .opacity : .numericText())
-                    .animation(reduceMotion ? .linear(duration: 0.12) : .smooth(duration: 0.2), value: result)
+                    .animation(animations == false ? nil : reduceMotion ? .linear(duration: 0.12) : .smooth(duration: 0.2), value: result)
                     .transition(.opacity)
             } else {
                 if let message = line.message {
@@ -52,9 +55,9 @@ struct ResultLineView: View {
             }
         }
         // New results, errors and the "Copied" confirmation fade in and out instead of popping.
-        .animation(.easeOut(duration: 0.18), value: isShowingCopied)
-        .animation(.easeOut(duration: 0.18), value: line.message)
-        .animation(.easeOut(duration: 0.18), value: line.result == nil)
+        .animation(fade, value: isShowingCopied)
+        .animation(fade, value: line.message)
+        .animation(fade, value: line.result == nil)
         .font(.system(size: fontSize).weight(.medium).monospacedDigit())
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())

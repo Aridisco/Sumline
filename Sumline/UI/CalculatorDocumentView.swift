@@ -14,6 +14,14 @@ struct CalculatorDocumentView: View {
     @State private var copiedLine: Int?
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
+    @AppStorage(SumlineSettings.aiEnabledKey) private var aiEnabled = true
+    @AppStorage(SumlineSettings.inlineSuggestionsKey) private var inlineSuggestions = true
+    @AppStorage(SumlineSettings.inlineSourceKey) private var inlineSource = "aiAndRules"
+    @AppStorage(SumlineSettings.unitRewritesKey) private var unitRewrites = true
+    @AppStorage(SumlineSettings.suggestionDelayKey) private var suggestionDelay = SumlineSettings.defaultSuggestionDelay
+    @AppStorage(SumlineSettings.errorHighlightKey) private var errorHighlight = true
+    @AppStorage(SumlineSettings.errorBarKey) private var errorBar = true
+    @AppStorage(SumlineSettings.animationsKey) private var animations = true
     @State private var ghostText: String?
     @State private var ghostReplacesLine = false
     @State private var predictionTask: Task<Void, Never>?
@@ -29,6 +37,8 @@ struct CalculatorDocumentView: View {
                     ghostText: ghostText,
                     ghostReplacesLine: ghostReplacesLine,
                     fontSize: fontSize,
+                    suggestionDelay: suggestionDelay,
+                    animatesGhost: animations,
                     onTextChanged: { updatedText in
                         text = updatedText
                         updateResults()
@@ -38,7 +48,7 @@ struct CalculatorDocumentView: View {
                     onLineFramesChange: { lineFrames = $0 },
                     onCaretLineChange: { caretLine = $0 }
                 )
-                .background(alignment: .topLeading) { errorLineHighlights }
+                .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
                 .accessibilityLabel("Calculation editor")
 
                 Rectangle()
@@ -59,7 +69,7 @@ struct CalculatorDocumentView: View {
             }
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
-            if lines.indices.contains(caretLine), let message = lines[caretLine].message {
+            if errorBar, lines.indices.contains(caretLine), let message = lines[caretLine].message {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .font(.callout)
                     .foregroundStyle(SumlineAppearance.error)
@@ -75,7 +85,7 @@ struct CalculatorDocumentView: View {
             }
         }
         .background(SumlineAppearance.canvas)
-        .animation(reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.28), value: note?.id)
+        .animation(animations == false ? nil : reduceMotion ? .easeOut(duration: 0.14) : .smooth(duration: 0.28), value: note?.id)
         .onAppear {
             replaceNote()
         }
@@ -112,7 +122,7 @@ struct CalculatorDocumentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .clipped()
-        .animation(.easeOut(duration: 0.2), value: failing.map(\.id))
+        .animation(animations ? .easeOut(duration: 0.2) : nil, value: failing.map(\.id))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -149,12 +159,14 @@ struct CalculatorDocumentView: View {
     private func requestPrediction(_ document: String) {
         predictionTask?.cancel()
         ghostText = nil
+        guard inlineSuggestions else { return }
         let index = caretLine
+        let rulesOnly = inlineSource == "rules" || aiEnabled == false
         let current = lines
         predictionTask = Task { @MainActor in
             let service = SumlineAIService()
             var prediction: SumlinePrediction?
-            if current.indices.contains(index), current[index].needsRewrite {
+            if unitRewrites, current.indices.contains(index), current[index].needsRewrite {
                 let snapshot = SumlineDocumentSnapshot(text: document, lines: current, noteTitle: note?.title ?? "")
                 if let proposal = try? await service.correct(line: current[index], document: snapshot),
                    let fix = proposal.lines.first, fix != current[index].source {
@@ -163,6 +175,12 @@ struct CalculatorDocumentView: View {
                     prediction = fix.hasPrefix(source)
                         ? SumlinePrediction(continuation: String(fix.dropFirst(source.count)), source: proposal.source)
                         : SumlinePrediction(continuation: fix, source: proposal.source, replacesLine: true)
+                }
+            } else if rulesOnly {
+                let sources = document.components(separatedBy: .newlines)
+                if sources.indices.contains(index) {
+                    prediction = SumlinePredictionRules.ruleCompletion(for: sources[index], in: sources, at: index)
+                        .map { SumlinePrediction(continuation: $0, source: .localFallback) }
                 }
             } else {
                 prediction = try? await service.predictCompletion(for: document, line: index)
