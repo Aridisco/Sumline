@@ -108,6 +108,14 @@ nonisolated struct CalculatorEngine: Sendable {
         if expression == "avg" || expression == "average" {
             return try aggregate(blockValues, averaging: true)
         }
+        if let match = source.wholeMatch(of: /(?i)(.+?)\s+in\s+(bin|binary|oct|octal|hex|hexadecimal|sci|scientific)/),
+           let format = DisplayFormat(name: String(match.2)) {
+            var value = try evaluateExpression(String(match.1), variables: variables, previous: previous, blockValues: blockValues, now: now)
+            guard value.date == nil, value.isPercent == false else { throw CalculatorError.invalidExpression }
+            guard format == .scientific || Int64(exactly: value.amount) != nil else { throw CalculatorError.notWholeNumber }
+            value.format = format
+            return value
+        }
         if expression.hasPrefix("sum in ") {
             return try convertedSum(expression, values: blockValues)
         }

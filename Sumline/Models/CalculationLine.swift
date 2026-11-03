@@ -28,7 +28,18 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
         if result.isPercent {
             return (result.amount * 100).formatted(fraction) + "%"
         }
-        let value = result.amount.formatted(fraction)
+        let radix = switch result.format {
+        case .binary: (2, "0b")
+        case .octal: (8, "0o")
+        case .hexadecimal: (16, "0x")
+        case .decimal, .scientific: (10, "")
+        }
+        // `prev / 3` after a hex line keeps the format but may not be whole: it falls back to decimal.
+        let value = if radix.0 != 10, let whole = Int64(exactly: result.amount) {
+            (whole < 0 ? "-" : "") + radix.1 + String(whole.magnitude, radix: radix.0, uppercase: true)
+        } else {
+            result.amount.formatted(result.format == .scientific ? fraction.notation(.scientific) : fraction)
+        }
         guard result.units.isEmpty == false else { return value }
         return "\(value) \(result.units.displayName)"
     }

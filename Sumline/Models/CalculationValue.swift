@@ -11,6 +11,8 @@ nonisolated struct CalculationValue: Equatable, Sendable {
     var usedRates = false
     /// Set for clock times: the date is shown as a time in this zone.
     var timeZone: TimeZone? = nil
+    /// How the result is shown (`in hex`, `in sci`); it doesn't change the amount.
+    var format: DisplayFormat = .decimal
 
     init(amount: Double, unit: UnitIdentifier?, date: Date? = nil, isPercent: Bool = false, usedRates: Bool = false, timeZone: TimeZone? = nil) {
         self.init(amount: amount, units: UnitExpression(unit), date: date, isPercent: isPercent, usedRates: usedRates, timeZone: timeZone)
@@ -32,4 +34,19 @@ nonisolated struct CalculationValue: Equatable, Sendable {
     }
 
     static let zero = CalculationValue(amount: 0, unit: nil)
+}
+
+nonisolated enum DisplayFormat: Sendable {
+    case decimal, binary, octal, hexadecimal, scientific
+
+    /// The word after `in`: `0o17 in hex`, `5 300 in sci`.
+    init?(name: String) {
+        switch name.lowercased() {
+        case "bin", "binary": self = .binary
+        case "oct", "octal": self = .octal
+        case "hex", "hexadecimal": self = .hexadecimal
+        case "sci", "scientific": self = .scientific
+        default: return nil
+        }
+    }
 }

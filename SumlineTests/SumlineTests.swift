@@ -762,6 +762,29 @@ struct SumlineTests {
         #expect(lines[2].message == "Depends on x, which has an error on line 2.")
         #expect(lines[4].result == CalculationValue(amount: 6, unit: nil))
     }
+
+    @Test("Reads 0b/0o/0x numbers and shows results in another base or in scientific notation")
+    func basesAndScientific() {
+        let lines = engine.evaluate(document: "0b110111011\n0o1435343 in hex\n5 300 in sci\n255 in binary\nx = -0xff in oct\n1.5 in hex\nx / 2\n0B")
+        #expect(lines[0].displayResult == "443")
+        #expect(lines[1].displayResult == "0x63AE3")
+        #expect(lines[2].result?.amount == 5300)
+        #expect(lines[2].displayResult == 5300.0.formatted(.number.notation(.scientific)))
+        #expect(lines[3].displayResult == "0b11111111")
+        #expect(lines[4].displayResult == "-0o377")
+        #expect(lines[5].message == CalculatorError.notWholeNumber.localizedDescription)
+        // Halving -255 in octal is not whole any more, so it shows as a decimal.
+        #expect(lines[6].displayResult == (-127.5).formatted(.number.precision(.fractionLength(0...4))))
+        #expect(lines[7].result == CalculationValue(amount: 0, unit: .byte))
+    }
+
+    @Test("A space groups thousands only in strict 3-digit groups")
+    func spaceThousands() {
+        let lines = engine.evaluate(document: "1 000 000 + 1\n12 34\n1234 567")
+        #expect(lines[0].result?.amount == 1_000_001)
+        #expect(lines[1].result == nil)
+        #expect(lines[2].result == nil)
+    }
 }
 
 @MainActor
