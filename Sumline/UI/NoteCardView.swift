@@ -8,7 +8,8 @@ struct NoteCardView: View {
         var lines = note.text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.isEmpty == false }
-        if let first = lines.first, first.trimmingCharacters(in: CharacterSet(charactersIn: "# ")) == note.title {
+        // The first line usually is the title, or a `#` heading that repeats it.
+        if let first = lines.first, first.hasPrefix("#") || first.trimmingCharacters(in: CharacterSet(charactersIn: "# ")) == note.title {
             lines.removeFirst()
         }
         return lines.isEmpty ? String(localized: "No calculations yet") : lines.joined(separator: "  ")

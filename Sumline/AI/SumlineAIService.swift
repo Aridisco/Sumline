@@ -74,8 +74,8 @@ actor SumlineAIService: SumlineAIProviding {
         \(Self.context(of: document.lines, around: line.id))
         """
         let proposal = try await propose(request: request, document: document)
-        // A fix must compute cleanly, without units that are themselves suspicious.
-        let fixes = proposal.lines.filter { Self.computesCleanly($0, after: preceding) }
+        // A fix must compute cleanly, without suspicious units, and must not invent numbers the line didn't have.
+        let fixes = proposal.lines.filter { Self.computesCleanly($0, after: preceding) && Self.addsNoNumbers($0, to: line.source) }
         // When no proposed line survives validation, the model's rationale is unreliable: show the engine's diagnostic.
         return fixes.isEmpty
             ? SumlineProposal(lines: [], rationale: message, source: proposal.source)
@@ -97,8 +97,19 @@ actor SumlineAIService: SumlineAIProviding {
         if withoutTrailingOperator != line { candidates.append(withoutTrailingOperator) }
         let unclosed = line.filter { $0 == "(" }.count - line.filter { $0 == ")" }.count
         if unclosed > 0 { candidates.append(line + String(repeating: ")", count: unclosed)) }
-        // `450 km * 0.08 EUR` gives km·EUR: the price was meant per km, so write `0.08 EUR/km`.
         let evaluated = CalculatorEngine().evaluate(document: preceding.isEmpty ? line : preceding + "\n" + line).last
+        // `tickets + tic`: an unfinished name that only one variable above starts with.
+        if let message = evaluated?.message, message.hasPrefix("Unknown variable: ") {
+            let name = String(message.dropFirst("Unknown variable: ".count))
+            let defined = preceding.components(separatedBy: .newlines).compactMap { source in
+                source.firstMatch(of: /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/).map { String($0.1) }
+            }
+            let matches = Set(defined.filter { $0.count > name.count && $0.lowercased().hasPrefix(name.lowercased()) })
+            if matches.count == 1, let full = matches.first, let pattern = try? Regex("\\b\(name)\\b") {
+                candidates.append(line.replacing(pattern, with: full))
+            }
+        }
+        // `450 km * 0.08 EUR` gives km·EUR: the price was meant per km, so write `0.08 EUR/km`.
         if let units = evaluated?.result?.units, units.isSuspicious {
             for currency in units.terms where currency.unit.family == .currency && currency.power == 1 {
                 for other in units.terms where other.unit.family != .currency && other.power == 1 {
@@ -109,6 +120,14 @@ actor SumlineAIService: SumlineAIProviding {
             }
         }
         return candidates.first { computesCleanly($0, after: preceding) }
+    }
+
+    nonisolated static func addsNoNumbers(_ fix: String, to source: String) -> Bool {
+        func numbers(_ text: String) -> [Double] {
+            Tokenizer.tokenize(text).compactMap { if case let .number(value) = $0 { value } else { nil } }
+        }
+        let original = numbers(source)
+        return numbers(fix).allSatisfy(original.contains)
     }
 
     nonisolated static func computesCleanly(_ line: String, after preceding: String) -> Bool {

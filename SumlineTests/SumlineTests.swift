@@ -658,7 +658,8 @@ struct SumlineTests {
         ("(2 + 3", "", "(2 + 3)"),
         ("sqrt(16", "", "sqrt(16)"),
         ("fuel = 450 km * 0.08 EUR", "", "fuel = 450 km * 0.08 EUR/km"),
-        ("3 h * 40 eur", "", "3 h * 40 eur/h")
+        ("3 h * 40 eur", "", "3 h * 40 eur/h"),
+        ("tickets + tic", "tickets = 4 * 12 EUR", "tickets + tickets")
     ])
     func makesLocalFixes(_ source: String, _ preceding: String, _ expected: String) {
         #expect(SumlineAIService.localFix(for: source, after: preceding) == expected)
@@ -739,6 +740,13 @@ struct SumlineTests {
         let preview = try #require(try await SumlineAIService().fixAll(document: "broken = 5 +\nfuel = 450 km * 0.08 EUR\nok = 2"))
         #expect(preview.text == "broken = 5\nfuel = 450 km * 0.08 EUR/km\nok = 2")
         #expect(preview.changedLines == [0, 1])
+    }
+
+    @Test("Model fixes may not invent numbers")
+    func fixesKeepTheLineNumbers() {
+        #expect(SumlineAIService.addsNoNumbers("tickets + tickets", to: "tickets + tic"))
+        #expect(SumlineAIService.addsNoNumbers("tickets + 4 EUR", to: "tickets + tic") == false)
+        #expect(SumlineAIService.addsNoNumbers("450 km * 0.08 EUR/km", to: "450 km * 0.08 EUR"))
     }
 
     @Test("Tidy Up must keep every result the note had")

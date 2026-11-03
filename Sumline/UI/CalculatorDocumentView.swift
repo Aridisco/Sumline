@@ -80,7 +80,7 @@ struct CalculatorDocumentView: View {
             }
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
-            if errorBar, lines.indices.contains(caretLine), let message = lines[caretLine].message {
+            if errorBar, displayedLines.indices.contains(caretLine), let message = displayedLines[caretLine].message {
                 Label(message, systemImage: "exclamationmark.triangle")
                     .font(.callout)
                     .foregroundStyle(SumlineAppearance.error)
@@ -125,7 +125,7 @@ struct CalculatorDocumentView: View {
 
     /// Soft tint behind lines with an error. The caret's line is left out so a half-typed `5 +` doesn't flash.
     private var errorLineHighlights: some View {
-        let failing = lines.filter { $0.message != nil && $0.id != caretLine && $0.id < lineFrames.count }
+        let failing = displayedLines.filter { $0.message != nil && $0.id != caretLine && $0.id < lineFrames.count }
         return ZStack(alignment: .topLeading) {
             ForEach(failing) { line in
                 let frame = lineFrames[line.id]
