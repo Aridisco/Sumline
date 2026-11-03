@@ -6,7 +6,12 @@ struct CalculatorDocumentView: View {
     let onTextChange: (String) -> Void
     let onExplain: (CalculationLine, String, [CalculationLine]) -> Void
     let onCorrect: (CalculationLine, String, [CalculationLine]) -> Void
+    /// A SumTools rewrite waiting for Tab (apply) or Esc (discard).
+    @Binding var preview: SumToolsPreview?
+    var applyPreviewToken = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var waveLines: Set<Int> = []
+    @State private var waveStart: Date?
     @State private var text = ""
     @State private var lines: [CalculationLine] = []
     @State private var lineFrames: [CGRect] = []
@@ -39,6 +44,10 @@ struct CalculatorDocumentView: View {
                     fontSize: fontSize,
                     suggestionDelay: suggestionDelay,
                     animatesGhost: animations,
+                    preview: preview,
+                    applyPreviewToken: applyPreviewToken,
+                    onPreviewApplied: startWave,
+                    onPreviewDiscarded: { preview = nil },
                     onTextChanged: { updatedText in
                         text = updatedText
                         updateResults()
@@ -48,6 +57,7 @@ struct CalculatorDocumentView: View {
                     onLineFramesChange: { lineFrames = $0 },
                     onCaretLineChange: { caretLine = $0 }
                 )
+                .overlay(alignment: .topLeading) { waveOverlay }
                 .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
                 .accessibilityLabel("Calculation editor")
 
@@ -57,13 +67,14 @@ struct CalculatorDocumentView: View {
                     .accessibilityHidden(true)
 
                 ResultsColumnView(
-                    lines: lines,
+                    lines: displayedLines,
                     lineFrames: lineFrames,
                     onExplain: { line in onExplain(line, text, lines) },
                     onCorrect: { line in onCorrect(line, text, lines) },
                     copiedLine: copiedLine,
                     onCopy: copyResult
                 )
+                .opacity(preview == nil ? 1 : 0.55)
                     .frame(width: min(190, max(110, geometry.size.width * 0.36)))
             }
             }
@@ -97,6 +108,11 @@ struct CalculatorDocumentView: View {
             replaceNote()
         }
         .onChange(of: rates.current) { updateResults() }
+        .onChange(of: preview != nil) {
+            guard preview != nil, let window = NSApp.keyWindow else { return }
+            NSAccessibility.post(element: window, notification: .announcementRequested,
+                                 userInfo: [.announcement: "Preview: press Tab to apply, Escape to discard"])
+        }
         .focusedSceneValue(\.documentCommands, DocumentCommands(
             copyLineResult: {
                 guard lines.indices.contains(caretLine), lines[caretLine].result != nil else { NSSound.beep(); return }
@@ -125,6 +141,38 @@ struct CalculatorDocumentView: View {
         .animation(animations ? .easeOut(duration: 0.2) : nil, value: failing.map(\.id))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// While a preview is shown the results follow it, dimmed, so you see what Tab would give.
+    private var displayedLines: [CalculationLine] {
+        guard let preview else { return lines }
+        return CalculatorEngine(rates: rates.current).evaluate(document: preview.text)
+    }
+
+    @ViewBuilder private var waveOverlay: some View {
+        if let waveStart, animations {
+            ZStack(alignment: .topLeading) {
+                ForEach(waveLines.sorted().filter { $0 < lineFrames.count }, id: \.self) { index in
+                    let frame = lineFrames[index]
+                    SumToolsWave(start: waveStart)
+                        .frame(height: frame.height)
+                        .offset(y: frame.minY)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
+        }
+    }
+
+    private func startWave(_ lines: Set<Int>) {
+        preview = nil
+        let start = Date()
+        waveLines = lines
+        waveStart = start
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(SumToolsWave.duration))
+            if waveStart == start { waveStart = nil }
+        }
     }
 
     private func copyResult(_ line: CalculationLine) {
@@ -159,7 +207,7 @@ struct CalculatorDocumentView: View {
     private func requestPrediction(_ document: String) {
         predictionTask?.cancel()
         ghostText = nil
-        guard inlineSuggestions else { return }
+        guard inlineSuggestions, preview == nil else { return }
         let index = caretLine
         let rulesOnly = inlineSource == "rules" || aiEnabled == false
         let current = lines

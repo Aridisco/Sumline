@@ -18,6 +18,8 @@ enum SumlineSettings {
     static let unitRewritesKey = "unitRewrites"
     static let suggestionDelayKey = "suggestionDelay"
     static let defaultSuggestionDelay = 0.34
+    /// "terracotta" or "multicolor": the wave SumTools plays on applied changes.
+    static let sumToolsEffectKey = "sumToolsEffect"
 
     // Behavior
     /// "closed", "open" or "last".
@@ -79,6 +81,8 @@ private struct AISettings: View {
     @AppStorage(SumlineSettings.inlineSourceKey) private var inlineSource = "aiAndRules"
     @AppStorage(SumlineSettings.unitRewritesKey) private var unitRewrites = true
     @AppStorage(SumlineSettings.suggestionDelayKey) private var delay = SumlineSettings.defaultSuggestionDelay
+    @AppStorage(SumlineSettings.sumToolsEffectKey) private var effect = "terracotta"
+    @State private var effectPreviewStart: Date?
 
     var body: some View {
         Form {
@@ -107,6 +111,30 @@ private struct AISettings: View {
                     }
                 }
                 .disabled(inlineSuggestions == false)
+            }
+            Section("SumTools") {
+                Picker("Effect when applying", selection: $effect) {
+                    Text("Terracotta").tag("terracotta")
+                    Text("Multicolor").tag("multicolor")
+                }
+                HStack {
+                    Text("total = hotel + fuel")
+                        .monospacedDigit()
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 6)
+                        .overlay {
+                            if let effectPreviewStart { SumToolsWave(start: effectPreviewStart) }
+                        }
+                    Spacer()
+                    Button("Try Effect") {
+                        let start = Date()
+                        effectPreviewStart = start
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(SumToolsWave.duration))
+                            if effectPreviewStart == start { effectPreviewStart = nil }
+                        }
+                    }
+                }
             }
         }
         .settingsFormStyle()

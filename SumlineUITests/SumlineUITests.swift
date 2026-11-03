@@ -117,6 +117,7 @@ final class SumlineUITests: XCTestCase {
 
         app.descendants(matching: .any)["moreActions"].firstMatch.click()
         XCTAssertTrue(app.menuItems["Import Receipt or Document…"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.menuItems["Suggest Title and Tags"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.descendants(matching: .any)["sumTools"].firstMatch.exists)
     }
 }

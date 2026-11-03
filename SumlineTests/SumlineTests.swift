@@ -734,6 +734,20 @@ struct SumlineTests {
         #expect(lines.map(\.needsRewrite) == [true, true, false])
     }
 
+    @Test("Fix All repairs every broken or odd-unit line with local fixes")
+    func fixAllUsesLocalFixes() async throws {
+        let preview = try #require(try await SumlineAIService().fixAll(document: "broken = 5 +\nfuel = 450 km * 0.08 EUR\nok = 2"))
+        #expect(preview.text == "broken = 5\nfuel = 450 km * 0.08 EUR/km\nok = 2")
+        #expect(preview.changedLines == [0, 1])
+    }
+
+    @Test("Tidy Up must keep every result the note had")
+    func tidyUpKeepsResults() {
+        let before = engine.evaluate(document: "x = 2\ny = 3\nx * y")
+        #expect(SumlineAIService.preservesResults(of: before, in: ["# Totals", "price = 2", "count = 3", "total = price * count"]))
+        #expect(SumlineAIService.preservesResults(of: before, in: ["price = 2", "count = 4", "total = price * count"]) == false)
+    }
+
     @Test("A failed reassignment does not keep the old value")
     func failedReassignmentDropsOldValue() {
         let lines = engine.evaluate(document: "x = 5\nx = 5 +\nx * 2\nx = 3\nx * 2")

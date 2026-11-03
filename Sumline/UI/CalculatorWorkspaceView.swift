@@ -17,6 +17,16 @@ struct CalculatorWorkspaceView: View {
     @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
     @State private var newNoteCount = 0
+    @State private var showingSumTools = false
+    @State private var sumToolsPreview: SumToolsPreview?
+    @State private var applyPreviewToken = 0
+    @State private var sumToolsRunning: SumTool?
+    @State private var sumToolsRequest = ""
+    @State private var sumToolsExplanation: String?
+    @State private var sumToolsMetadata: SumlineNoteMetadata?
+    @State private var sumToolsMessage: String?
+    @State private var sumToolsAvailable = true
+    @State private var sumToolsTask: Task<Void, Never>?
     @State private var showingImporter = false
     @State private var showingExporter = false
     @State private var showingReceiptImporter = false
@@ -35,7 +45,9 @@ struct CalculatorWorkspaceView: View {
                 note: store.selectedNote,
                 onTextChange: store.updateSelected,
                 onExplain: explain,
-                onCorrect: correct
+                onCorrect: correct,
+                preview: $sumToolsPreview,
+                applyPreviewToken: applyPreviewToken
             )
             // Keeps the editor and results usable; the window grows when the sidebar opens.
             .frame(minWidth: 420)
@@ -50,6 +62,7 @@ struct CalculatorWorkspaceView: View {
             newNote: newNote,
             importNote: { showingImporter = true },
             exportNote: { showingExporter = true },
+            openSumTools: openSumTools,
             renameNote: store.selectedNote.map { note in { startRename(note) } },
             duplicateNote: store.selectedNote.map { note in { store.duplicate(note.id) } },
             deleteNote: store.selectedNote.map { note in { deleting = note } }
@@ -79,6 +92,11 @@ struct CalculatorWorkspaceView: View {
             consumePendingClipboardRequest()
         }
         .onChange(of: columnVisibility) { lastSidebarOpen = columnVisibility != .detailOnly }
+        // A preview belongs to the note it was made from.
+        .onChange(of: store.selectedID) {
+            sumToolsTask?.cancel()
+            sumToolsPreview = nil
+        }
         .onChange(of: commandCenter.pendingClipboardRequest?.id) {
             consumePendingClipboardRequest()
         }
@@ -118,8 +136,6 @@ struct CalculatorWorkspaceView: View {
                 SumlineExplanationSheet(explanation: explanation)
             case let .receipt(receipt):
                 SumlineReceiptSheet(receipt: receipt) { store.appendToSelected(SumlineReceiptNoteFormatter.source(for: receipt)) }
-            case let .metadata(metadata):
-                SumlineMetadataSheet(metadata: metadata) { store.applyMetadata(metadata) }
             }
         }
         .alert("Couldn’t Get a Suggestion", isPresented: Binding(get: { ai.errorMessage != nil }, set: { if !$0 { ai.clearError() } })) {} message: { Text(ai.errorMessage ?? "") }
@@ -142,9 +158,34 @@ struct CalculatorWorkspaceView: View {
             }
         }
         ToolbarItem {
+            Button(action: openSumTools) {
+                Label("SumTools", image: "SumTools")
+            }
+            .help("SumTools (⌘J)")
+            .accessibilityIdentifier("sumTools")
+            .popover(isPresented: $showingSumTools, arrowEdge: .bottom) {
+                SumToolsPanel(
+                    aiAvailable: sumToolsAvailable,
+                    running: sumToolsRunning,
+                    hasPreview: sumToolsPreview != nil,
+                    explanation: sumToolsExplanation,
+                    metadata: sumToolsMetadata,
+                    message: sumToolsMessage,
+                    request: $sumToolsRequest,
+                    onRun: runSumTool,
+                    onApply: { applyPreviewToken += 1; showingSumTools = false },
+                    onDiscard: { sumToolsPreview = nil },
+                    onApplyMetadata: {
+                        if let sumToolsMetadata { store.applyMetadata(sumToolsMetadata) }
+                        sumToolsMetadata = nil
+                        showingSumTools = false
+                    },
+                    onClose: { showingSumTools = false }
+                )
+            }
+        }
+        ToolbarItem {
             Menu("More", systemImage: "ellipsis") {
-                Button("Suggest Title and Tags", systemImage: "tag", action: analyzeNote)
-                Divider()
                 Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
                 Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
                 Button("Export Note…", systemImage: "square.and.arrow.up") { showingExporter = true }
@@ -215,9 +256,56 @@ struct CalculatorWorkspaceView: View {
         }
     }
 
-    private func analyzeNote() {
-        guard let note = store.selectedNote else { return }
-        ai.generateMetadata(for: note.text) { metadata in sheet = WorkspaceSheet(.metadata(metadata)) }
+    private func openSumTools() {
+        if sumToolsPreview == nil {
+            sumToolsExplanation = nil
+            sumToolsMetadata = nil
+            sumToolsMessage = nil
+        }
+        sumToolsAvailable = SumlineAIService().availability() == .available
+        showingSumTools = true
+    }
+
+    private func runSumTool(_ tool: SumTool) {
+        guard let document = store.selectedNote?.text else { return }
+        sumToolsExplanation = nil
+        sumToolsMetadata = nil
+        sumToolsMessage = nil
+        sumToolsRunning = tool
+        let request = sumToolsRequest
+        sumToolsTask?.cancel()
+        sumToolsTask = Task { @MainActor in
+            defer { sumToolsRunning = nil }
+            let service = SumlineAIService()
+            do {
+                var preview: SumToolsPreview?
+                switch tool {
+                case .fixAll:
+                    preview = try await service.fixAll(document: document)
+                    if preview == nil { sumToolsMessage = "Nothing to fix." }
+                case .tidyUp:
+                    preview = try await service.tidyUp(document: document)
+                    if preview == nil { sumToolsMessage = "The note is already tidy." }
+                case .explain:
+                    sumToolsExplanation = try await service.explainNote(document: document)
+                case .titleAndTags:
+                    sumToolsMetadata = try await service.metadata(for: document)
+                case .describe:
+                    preview = try await service.describeChange(request, document: document)
+                    if preview == nil { sumToolsMessage = "Sumline couldn’t turn that into calculation lines." } else { sumToolsRequest = "" }
+                }
+                guard Task.isCancelled == false else { return }
+                // A preview made from an older text would overwrite your edits on Tab.
+                guard store.selectedNote?.text == document else {
+                    sumToolsMessage = "The note changed while SumTools was working. Try again."
+                    return
+                }
+                if let preview { sumToolsPreview = preview }
+            } catch is CancellationError {
+            } catch {
+                sumToolsMessage = error.localizedDescription
+            }
+        }
     }
 
     private func explain(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine]) {
@@ -300,7 +388,6 @@ private struct WorkspaceSheet: Identifiable {
         case proposal(SumlineProposal, title: String, destination: ProposalDestination)
         case explanation(SumlineExplanation)
         case receipt(SumlineReceipt)
-        case metadata(SumlineNoteMetadata)
     }
 
     let id = UUID()

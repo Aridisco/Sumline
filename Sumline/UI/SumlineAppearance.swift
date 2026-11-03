@@ -12,6 +12,8 @@ enum SumlineAppearance {
     // The brand clay #D97757 is only 2.96:1 on ivory, so light-mode results use a darker clay.
     static let resultColor = dynamic(light: 0xA9502F, dark: 0xE08A6D)
     static let errorColor = dynamic(light: 0xB53B2E, dark: 0xE5786B)
+    /// SumTools text that is shown but not applied yet (5.1:1 / 7.0:1).
+    static let previewColor = dynamic(light: 0x5E7046, dark: 0x9BAF7E)
 
     static let canvas = Color(nsColor: canvasColor)
     static let sidebar = Color(nsColor: sidebarColor)
@@ -21,6 +23,7 @@ enum SumlineAppearance {
     static let accent = Color(nsColor: accentColor)
     static let result = Color(nsColor: resultColor)
     static let error = Color(nsColor: errorColor)
+    static let preview = Color(nsColor: previewColor)
 
     /// Editor text: SF Pro with fixed-width digits, so numbers line up without a terminal look.
     static func editorFont(size: CGFloat) -> NSFont {

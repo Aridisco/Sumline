@@ -5,6 +5,7 @@ struct NoteCommands {
     let newNote: () -> Void
     let importNote: () -> Void
     let exportNote: () -> Void
+    let openSumTools: () -> Void
     /// nil when no note is selected, which disables the menu item.
     let renameNote: (() -> Void)?
     let duplicateNote: (() -> Void)?
@@ -38,6 +39,10 @@ struct NoteMenuCommands: Commands {
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button("Copy All with Results") { documentCommands?.copyAll() }
                 .keyboardShortcut("c", modifiers: [.command, .option])
+            Divider()
+            Button("SumTools…") { noteCommands?.openSumTools() }
+                .keyboardShortcut("j", modifiers: .command)
+                .disabled(noteCommands == nil)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Export…") { noteCommands?.exportNote() }

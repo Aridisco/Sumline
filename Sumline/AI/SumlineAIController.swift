@@ -28,10 +28,6 @@ final class SumlineAIController {
         run({ [provider] in try await provider.correct(line: line, document: document) }, completion: completion)
     }
 
-    func generateMetadata(for text: String, completion: @escaping @MainActor @Sendable (SumlineNoteMetadata) -> Void) {
-        run({ [provider] in try await provider.metadata(for: text) }, completion: completion)
-    }
-
     func cancel() {
         operationID = nil
         operation?.cancel()
