@@ -7,7 +7,7 @@ nonisolated protocol SumlineAIProviding: Sendable {
     func explain(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineExplanation
     func correct(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineProposal
     func metadata(for text: String) async throws -> SumlineNoteMetadata
-    func predictCompletion(for document: String) async throws -> SumlinePrediction?
+    func predictCompletion(for document: String, line: Int) async throws -> SumlinePrediction?
 }
 
 actor SumlineAIService: SumlineAIProviding {
@@ -55,18 +55,30 @@ actor SumlineAIService: SumlineAIProviding {
     }
 
     func correct(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
-        guard let message = line.message else { return SumlineProposal(lines: [line.source], rationale: "This line has no error.", source: .localFallback) }
+        let suspicion = line.result.map { "The result unit \($0.units.displayName) multiplies a currency by another quantity; a \"/\" is probably missing." }
+        guard let message = line.message ?? (line.needsRewrite ? suspicion : nil) else {
+            return SumlineProposal(lines: [line.source], rationale: "This line has no error.", source: .localFallback)
+        }
         let preceding = document.lines.filter { $0.id < line.id }.map(\.source).joined(separator: "\n")
         if let fix = Self.localFix(for: line.source, after: preceding) {
             return SumlineProposal(lines: [fix], rationale: message, source: .localFallback)
         }
         guard availability() == .available else { return SumlineProposal(lines: [], rationale: message, source: .localFallback) }
         // The diagnostic now names the problem ("Missing a number after +."), so the model doesn't have to guess it.
-        let proposal = try await propose(request: "Propose one corrected Sumline line for this source without changing it automatically. Source: \(line.source). Deterministic diagnostic: \(message)", document: document)
+        let request = """
+        Propose one corrected version of line \(line.id + 1) without changing it automatically. Read the whole note to understand what the user meant, and reuse its variable names and units. A price per quantity is written with a slash, like 0.08 EUR/km or 12 EUR/h.
+        Line \(line.id + 1): \(line.source)
+        Diagnostic: \(message)
+        Note (line: source => result):
+        \(Self.context(of: document.lines, around: line.id))
+        """
+        let proposal = try await propose(request: request, document: document)
+        // A fix must compute cleanly, without units that are themselves suspicious.
+        let fixes = proposal.lines.filter { Self.computesCleanly($0, after: preceding) }
         // When no proposed line survives validation, the model's rationale is unreliable: show the engine's diagnostic.
-        return proposal.lines.isEmpty
+        return fixes.isEmpty
             ? SumlineProposal(lines: [], rationale: message, source: proposal.source)
-            : SumlineProposal(lines: Array(proposal.lines.prefix(1)), rationale: proposal.rationale, source: proposal.source)
+            : SumlineProposal(lines: Array(fixes.prefix(1)), rationale: proposal.rationale, source: proposal.source)
     }
 
     /// Fixes with one obvious answer, made without the model: `per person =` → `per_person =`, a trailing operator, unclosed parentheses.
@@ -84,11 +96,35 @@ actor SumlineAIService: SumlineAIProviding {
         if withoutTrailingOperator != line { candidates.append(withoutTrailingOperator) }
         let unclosed = line.filter { $0 == "(" }.count - line.filter { $0 == ")" }.count
         if unclosed > 0 { candidates.append(line + String(repeating: ")", count: unclosed)) }
-        let engine = CalculatorEngine()
-        return candidates.first { candidate in
-            let evaluated = engine.evaluate(document: preceding.isEmpty ? candidate : preceding + "\n" + candidate).last
-            return evaluated?.result != nil && evaluated?.message == nil
+        // `450 km * 0.08 EUR` gives km·EUR: the price was meant per km, so write `0.08 EUR/km`.
+        let evaluated = CalculatorEngine().evaluate(document: preceding.isEmpty ? line : preceding + "\n" + line).last
+        if let units = evaluated?.result?.units, units.isSuspicious {
+            for currency in units.terms where currency.unit.family == .currency && currency.power == 1 {
+                for other in units.terms where other.unit.family != .currency && other.power == 1 {
+                    if let pattern = try? Regex("(?i)\\b\(currency.unit.rawValue)\\b"), let match = line.ranges(of: pattern).last {
+                        candidates.append(String(line[..<match.upperBound]) + "/\(other.unit.displayName)" + line[match.upperBound...])
+                    }
+                }
+            }
         }
+        return candidates.first { computesCleanly($0, after: preceding) }
+    }
+
+    nonisolated static func computesCleanly(_ line: String, after preceding: String) -> Bool {
+        let evaluated = CalculatorEngine().evaluate(document: preceding.isEmpty ? line : preceding + "\n" + line).last
+        return evaluated?.result != nil && evaluated?.message == nil && evaluated?.needsRewrite == false
+    }
+
+    /// The note as the model sees it: `n: source => result`. Long notes keep every assignment plus the lines near
+    /// `index`, because the on-device model has a small context.
+    nonisolated static func context(of lines: [CalculationLine], around index: Int) -> String {
+        func describe(_ line: CalculationLine) -> String {
+            "\(line.id + 1): \(line.source)" + ((line.displayResult ?? line.message).map { " => \($0)" } ?? "")
+        }
+        let all = lines.map(describe)
+        guard all.joined(separator: "\n").count > 3_000 else { return all.joined(separator: "\n") }
+        let nearby = (index - 15)...(index + 15)
+        return lines.filter { nearby.contains($0.id) || $0.source.contains("=") }.map(describe).joined(separator: "\n")
     }
 
     func metadata(for text: String) async throws -> SumlineNoteMetadata {
@@ -98,20 +134,30 @@ actor SumlineAIService: SumlineAIProviding {
         return SumlineNoteMetadata(title: response.content.title, summary: response.content.summary, tags: Array(response.content.tags.prefix(5)))
     }
 
-    func predictCompletion(for document: String) async throws -> SumlinePrediction? {
-        guard availability() == .available else { return nil }
-        let currentLine = document.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
-        guard currentLine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return nil }
+    /// Completes the line at `index` (the caret's line) using the whole note. The model goes first; the local rules
+    /// (variable and unit names already in the note) answer when it is off or has nothing.
+    func predictCompletion(for document: String, line index: Int) async throws -> SumlinePrediction? {
+        let sources = document.components(separatedBy: .newlines)
+        guard sources.indices.contains(index) else { return nil }
+        let currentLine = sources[index]
+        guard currentLine.trimmingCharacters(in: .whitespaces).isEmpty == false else { return nil }
+        let ruleBased = SumlinePredictionRules.ruleCompletion(for: currentLine, in: sources, at: index)
+            .map { SumlinePrediction(continuation: $0, source: .localFallback) }
+        guard availability() == .available else { return ruleBased }
         let session = LanguageModelSession(
             model: .default,
-            instructions: "Suggest exactly one conservative suffix for the unfinished Sumline line. Never repeat existing text, add a newline, produce a result, or guess values. Return confidence below 0.8 if uncertain."
+            instructions: "Complete the unfinished line of a Sumline calculation note. Read the whole note to understand what the user is writing, and reuse its variable names and units. Return only the missing end of the line: never repeat its text, add a newline, write a result, or guess values. Return confidence below 0.6 if uncertain."
         )
-        let response = try await session.respond(to: "Current line: \(currentLine)", generating: SumlineGeneratedCompletion.self)
+        let note = Self.context(of: engine.evaluate(document: document), around: index)
+        let response = try await session.respond(
+            to: "Note (line: source => result):\n\(note)\n\nUnfinished line \(index + 1): \(currentLine)",
+            generating: SumlineGeneratedCompletion.self
+        )
         try Task.checkCancellation()
         let completion = response.content.continuation.trimmingCharacters(in: .newlines)
-        guard response.content.confidence >= 0.8,
+        guard response.content.confidence >= 0.6,
               SumlinePredictionRules.isSafe(completion, after: currentLine),
-              SumlinePredictionRules.isDeterministicallyValid(completion, for: document) else { return nil }
+              SumlinePredictionRules.isDeterministicallyValid(completion, at: index, in: sources) else { return ruleBased }
         return SumlinePrediction(continuation: completion, source: .onDevice)
     }
 
@@ -153,9 +199,33 @@ nonisolated enum SumlinePredictionRules {
     }
 
     static func isDeterministicallyValid(_ continuation: String, for document: String) -> Bool {
-        guard continuation.contains("\n") == false else { return false }
-        let candidate = document + continuation
-        guard let line = CalculatorEngine().evaluate(document: candidate).last else { return false }
-        return line.result != nil && line.message == nil
+        let sources = document.components(separatedBy: .newlines)
+        return isDeterministicallyValid(continuation, at: sources.count - 1, in: sources)
+    }
+
+    /// The completed line must compute, without an error or suspicious units, in the context of the whole note.
+    static func isDeterministicallyValid(_ continuation: String, at index: Int, in sources: [String]) -> Bool {
+        guard continuation.contains(where: \.isNewline) == false, sources.indices.contains(index) else { return false }
+        var candidate = sources
+        candidate[index] += continuation
+        let line = CalculatorEngine().evaluate(document: candidate.joined(separator: "\n"))[index]
+        return line.result != nil && line.message == nil && line.needsRewrite == false
+    }
+
+    /// Without the model: finishes a name already in the note (`tot` → `al` for `total`), variables before units.
+    /// Only variables defined above the line count, since the engine reads top to bottom. Needs at least 2 typed letters.
+    static func ruleCompletion(for line: String, in sources: [String], at index: Int) -> String? {
+        guard let match = line.firstMatch(of: /[A-Za-z_][A-Za-z0-9_]*$/), match.output.count >= 2 else { return nil }
+        let prefix = String(match.output).lowercased()
+        var variables: [String] = []
+        var units: [String] = []
+        for (offset, source) in sources.enumerated() where offset != index {
+            if offset < index, let assignment = source.firstMatch(of: /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/) { variables.append(String(assignment.1)) }
+            for token in Tokenizer.tokenize(CalculatorEngine.calculableText(of: source)) {
+                if case let .identifier(name) = token, UnitIdentifier.parse(name) != nil { units.append(name) }
+            }
+        }
+        let candidate = (variables + units).first { $0.count > prefix.count && $0.lowercased().hasPrefix(prefix) }
+        return candidate.map { String($0.dropFirst(prefix.count)) }
     }
 }

@@ -656,14 +656,16 @@ struct SumlineTests {
         ("broken = 5 +", "", "broken = 5"),
         ("per person = total / 3", "total = 12", "per_person = total / 3"),
         ("(2 + 3", "", "(2 + 3)"),
-        ("sqrt(16", "", "sqrt(16)")
+        ("sqrt(16", "", "sqrt(16)"),
+        ("fuel = 450 km * 0.08 EUR", "", "fuel = 450 km * 0.08 EUR/km"),
+        ("3 h * 40 eur", "", "3 h * 40 eur/h")
     ])
     func makesLocalFixes(_ source: String, _ preceding: String, _ expected: String) {
         #expect(SumlineAIService.localFix(for: source, after: preceding) == expected)
     }
 
     @Test("No local fix when the repaired line still fails", arguments: [
-        ("fuel = 450 km * 0.08 EUR", ""),
+        ("fuel = 450 km + 3 h", ""),
         ("per person = total / 3", ""),
         ("2 @ 3", "")
     ])
@@ -707,6 +709,31 @@ struct SumlineTests {
         #expect(engine.evaluate(document: "pounds of flour")[0].result == nil)
     }
 
+    @Test("Rule completion finishes names already in the note", arguments: [
+        (["hotel = 120 EUR", "total = hot"], 1, "el"),
+        (["total = 5", "2 * to"], 1, "tal"),
+        (["3 kilometers", "2 kilo"], 1, "meters"),
+        (["hotel = 1", "h"], 1, nil),
+        (["hotel = 1", "2 + x"], 1, nil),
+        (["2 + par", "parking = 6"], 0, nil)
+    ] as [([String], Int, String?)])
+    func ruleCompletion(_ sources: [String], _ index: Int, _ expected: String?) {
+        #expect(SumlinePredictionRules.ruleCompletion(for: sources[index], in: sources, at: index) == expected)
+    }
+
+    @Test("A completion is checked in place, not only on the last line")
+    func validatesCompletionMidNote() {
+        let sources = ["x = 2", "x *", "y = 1"]
+        #expect(SumlinePredictionRules.isDeterministicallyValid(" 3", at: 1, in: sources))
+        #expect(SumlinePredictionRules.isDeterministicallyValid(" 3 EUR * 2 km", at: 1, in: sources) == false, "suspicious units")
+    }
+
+    @Test("Lines with odd units are offered a rewrite")
+    func marksLinesNeedingRewrite() {
+        let lines = engine.evaluate(document: "450 km * 0.08 EUR\n5 km + 3 h\n450 km * 0.08 EUR/km")
+        #expect(lines.map(\.needsRewrite) == [true, true, false])
+    }
+
     @Test("A failed reassignment does not keep the old value")
     func failedReassignmentDropsOldValue() {
         let lines = engine.evaluate(document: "x = 5\nx = 5 +\nx * 2\nx = 3\nx * 2")
@@ -739,5 +766,5 @@ private struct ControllerTestProvider: SumlineAIProviding {
     }
 
     nonisolated func metadata(for text: String) async throws -> SumlineNoteMetadata { .empty }
-    nonisolated func predictCompletion(for document: String) async throws -> SumlinePrediction? { nil }
+    nonisolated func predictCompletion(for document: String, line: Int) async throws -> SumlinePrediction? { nil }
 }

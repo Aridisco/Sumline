@@ -4,6 +4,8 @@ import SwiftUI
 struct GhostTextEditor: NSViewRepresentable {
     @Binding var text: String
     var ghostText: String?
+    /// The ghost is a rewrite of the caret's line, shown after it as `→ …`; Tab replaces the line.
+    var ghostReplacesLine = false
     var fontSize: CGFloat = NSFont.systemFontSize
     let onTextChanged: (String) -> Void
     let onEligiblePause: (String) -> Void
@@ -66,6 +68,7 @@ struct GhostTextEditor: NSViewRepresentable {
             textView.setSelectedRange(NSRange(location: location, length: selectedLength))
             context.coordinator.isApplyingExternalText = false
         }
+        textView.ghostReplacesLine = ghostReplacesLine
         textView.ghostText = ghostText
         context.coordinator.reportLineFrames()
     }
@@ -168,7 +171,8 @@ struct GhostTextEditor: NSViewRepresentable {
         func acceptGhost() {
             guard let view = textView, let ghost = view.ghostText, view.isEligibleForPrediction else { return }
             view.ghostText = nil
-            view.insertText(ghost, replacementRange: view.selectedRange())
+            let target = view.ghostReplacesLine ? view.caretLineRange : view.selectedRange()
+            view.insertText(ghost, replacementRange: target)
         }
 
         func dismissGhost() {
@@ -210,6 +214,7 @@ fileprivate final class PredictiveTextView: NSTextView {
             needsDisplay = true
         }
     }
+    var ghostReplacesLine = false
     private var ghostOpacity: CGFloat = 1
     private var ghostFade: Timer?
 
@@ -230,9 +235,21 @@ fileprivate final class PredictiveTextView: NSTextView {
     }
     var baseFontSize = NSFont.systemFontSize
 
+    /// The caret sits at the end of a line (any line, not only the last), with nothing selected.
     var isEligibleForPrediction: Bool {
-        selectedRange().length == 0 && selectedRange().location == (string as NSString).length &&
+        let text = string as NSString
+        let caret = selectedRange().location
+        let atLineEnd = caret == text.length || CharacterSet.newlines.contains(UnicodeScalar(text.character(at: caret)) ?? " ")
+        return selectedRange().length == 0 && atLineEnd &&
             hasMarkedText() == false && (undoManager?.isUndoing != true) && (undoManager?.isRedoing != true)
+    }
+
+    /// The caret's line without its line break.
+    var caretLineRange: NSRange {
+        let text = string as NSString
+        var start = 0, contentsEnd = 0
+        text.getLineStart(&start, end: nil, contentsEnd: &contentsEnd, for: NSRange(location: min(selectedRange().location, text.length), length: 0))
+        return NSRange(location: start, length: contentsEnd - start)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -282,18 +299,20 @@ fileprivate final class PredictiveTextView: NSTextView {
             ]).draw(at: NSPoint(x: textContainerOrigin.x + padding, y: textContainerOrigin.y))
         }
         guard let ghostText, isEligibleForPrediction, ghostText.isEmpty == false else { return }
-        let textLength = (string as NSString).length
-        guard textLength > 0 else { return }
-        let glyph = layoutManager?.glyphIndexForCharacter(at: textLength - 1) ?? 0
-        guard let layoutManager, let textContainer else { return }
+        // Drawn right after the character before the caret, so it follows the caret's line.
+        let text = string as NSString
+        let caret = selectedRange().location
+        guard caret > 0, CharacterSet.newlines.contains(UnicodeScalar(text.character(at: caret - 1)) ?? " ") == false,
+              let layoutManager, let textContainer, let textStorage else { return }
+        let glyph = layoutManager.glyphIndexForCharacter(at: caret - 1)
         let precedingRect = layoutManager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer)
         let origin = textContainerOrigin
         let point = NSPoint(x: origin.x + precedingRect.maxX, y: origin.y + precedingRect.minY)
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: font ?? SumlineAppearance.editorFont(size: baseFontSize),
+            .font: textStorage.attribute(.font, at: caret - 1, effectiveRange: nil) ?? SumlineAppearance.editorFont(size: baseFontSize),
             .foregroundColor: SumlineAppearance.inkSecondaryColor.withAlphaComponent(0.6 * ghostOpacity)
         ]
-        NSAttributedString(string: ghostText, attributes: attributes).draw(at: point)
+        NSAttributedString(string: ghostReplacesLine ? "  → \(ghostText)" : ghostText, attributes: attributes).draw(at: point)
     }
 
     func setContent(_ value: String) {

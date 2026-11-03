@@ -15,6 +15,7 @@ struct CalculatorDocumentView: View {
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @State private var ghostText: String?
+    @State private var ghostReplacesLine = false
     @State private var predictionTask: Task<Void, Never>?
     @Environment(CurrencyRateStore.self) private var rates
 
@@ -26,6 +27,7 @@ struct CalculatorDocumentView: View {
                 GhostTextEditor(
                     text: $text,
                     ghostText: ghostText,
+                    ghostReplacesLine: ghostReplacesLine,
                     fontSize: fontSize,
                     onTextChanged: { updatedText in
                         text = updatedText
@@ -143,12 +145,30 @@ struct CalculatorDocumentView: View {
         }
     }
 
+    /// After a pause at the end of a line: a rewrite when its units look wrong (`km·EUR`), otherwise a completion.
     private func requestPrediction(_ document: String) {
         predictionTask?.cancel()
         ghostText = nil
+        let index = caretLine
+        let current = lines
         predictionTask = Task { @MainActor in
-            let prediction = try? await SumlineAIService().predictCompletion(for: document)
+            let service = SumlineAIService()
+            var prediction: SumlinePrediction?
+            if current.indices.contains(index), current[index].needsRewrite {
+                let snapshot = SumlineDocumentSnapshot(text: document, lines: current, noteTitle: note?.title ?? "")
+                if let proposal = try? await service.correct(line: current[index], document: snapshot),
+                   let fix = proposal.lines.first, fix != current[index].source {
+                    // A fix that only adds to the end (`/km`) reads best as an ordinary completion.
+                    let source = current[index].source
+                    prediction = fix.hasPrefix(source)
+                        ? SumlinePrediction(continuation: String(fix.dropFirst(source.count)), source: proposal.source)
+                        : SumlinePrediction(continuation: fix, source: proposal.source, replacesLine: true)
+                }
+            } else {
+                prediction = try? await service.predictCompletion(for: document, line: index)
+            }
             guard Task.isCancelled == false, text == document else { return }
+            ghostReplacesLine = prediction?.replacesLine ?? false
             ghostText = prediction?.continuation
         }
     }

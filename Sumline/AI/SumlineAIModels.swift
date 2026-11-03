@@ -97,6 +97,9 @@ struct SumlineGeneratedCompletion: Sendable {
 }
 
 struct SumlinePrediction: Equatable, Sendable {
+    /// The missing end of the line, or the whole new line when `replacesLine` is set.
     var continuation: String
     var source: SumlineProposal.Source
+    /// A rewrite of the caret's line (`450 km * 0.08 EUR` → `450 km * 0.08 EUR/km`) rather than a completion.
+    var replacesLine = false
 }

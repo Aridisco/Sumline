@@ -8,6 +8,11 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
 
     var displayResult: String? { formattedResult(precision: 4) }
 
+    /// Units that don't combine, or a currency times another quantity (`km·EUR`): the AI offers a rewrite.
+    var needsRewrite: Bool {
+        result?.units.isSuspicious == true || message == CalculatorError.incompatibleUnits.localizedDescription
+    }
+
     /// `precision` is the maximum number of decimals (trailing zeros are dropped).
     func formattedResult(precision: Int) -> String? {
         guard let result else { return nil }
