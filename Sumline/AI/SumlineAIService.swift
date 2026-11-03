@@ -56,7 +56,39 @@ actor SumlineAIService: SumlineAIProviding {
 
     func correct(line: CalculationLine, document: SumlineDocumentSnapshot) async throws -> SumlineProposal {
         guard let message = line.message else { return SumlineProposal(lines: [line.source], rationale: "This line has no error.", source: .localFallback) }
-        return try await propose(request: "Propose one corrected Sumline line for this source without changing it automatically. Source: \(line.source). Deterministic diagnostic: \(message)", workflow: .budget, document: document)
+        let preceding = document.lines.filter { $0.id < line.id }.map(\.source).joined(separator: "\n")
+        if let fix = Self.localFix(for: line.source, after: preceding) {
+            return SumlineProposal(lines: [fix], rationale: message, source: .localFallback)
+        }
+        guard availability() == .available else { return SumlineProposal(lines: [], rationale: message, source: .localFallback) }
+        // The diagnostic now names the problem ("Missing a number after +."), so the model doesn't have to guess it.
+        let proposal = try await propose(request: "Propose one corrected Sumline line for this source without changing it automatically. Source: \(line.source). Deterministic diagnostic: \(message)", workflow: .budget, document: document)
+        // When no proposed line survives validation, the model's rationale is unreliable: show the engine's diagnostic.
+        return proposal.lines.isEmpty
+            ? SumlineProposal(lines: [], rationale: message, source: proposal.source)
+            : SumlineProposal(lines: Array(proposal.lines.prefix(1)), rationale: proposal.rationale, source: proposal.source)
+    }
+
+    /// Fixes with one obvious answer, made without the model: `per person =` → `per_person =`, a trailing operator, unclosed parentheses.
+    /// A candidate is offered only if the engine computes it after the lines that precede it.
+    nonisolated static func localFix(for source: String, after preceding: String) -> String? {
+        let line = source.trimmingCharacters(in: .whitespaces)
+        var candidates: [String] = []
+        if let equal = line.firstIndex(of: "=") {
+            let name = line[..<equal].trimmingCharacters(in: .whitespaces)
+            if name.contains(" ") {
+                candidates.append(name.split(separator: " ").joined(separator: "_") + " =" + line[line.index(after: equal)...])
+            }
+        }
+        let withoutTrailingOperator = line.replacingOccurrences(of: #"\s*[-+*/^]\s*$"#, with: "", options: .regularExpression)
+        if withoutTrailingOperator != line { candidates.append(withoutTrailingOperator) }
+        let unclosed = line.filter { $0 == "(" }.count - line.filter { $0 == ")" }.count
+        if unclosed > 0 { candidates.append(line + String(repeating: ")", count: unclosed)) }
+        let engine = CalculatorEngine()
+        return candidates.first { candidate in
+            let evaluated = engine.evaluate(document: preceding.isEmpty ? candidate : preceding + "\n" + candidate).last
+            return evaluated?.result != nil && evaluated?.message == nil
+        }
     }
 
     func metadata(for text: String) async throws -> SumlineNoteMetadata {

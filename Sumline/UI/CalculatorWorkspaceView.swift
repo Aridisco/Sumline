@@ -92,11 +92,12 @@ struct CalculatorWorkspaceView: View {
                 SumlineProposalSheet(
                     title: title,
                     proposal: proposal,
-                    confirmTitle: destination == .scenarioCopy ? "Create Scenario" : "Insert"
+                    confirmTitle: destination.confirmTitle
                 ) {
                     switch destination {
                     case .append: store.appendToSelected(proposal.lines.joined(separator: "\n"))
                     case .scenarioCopy: store.createScenario(lines: proposal.lines)
+                    case let .replaceLine(index, original): replaceLine(index, original: original, with: proposal.lines)
                     }
                 }
             case let .explanation(explanation):
@@ -191,8 +192,18 @@ struct CalculatorWorkspaceView: View {
 
     private func correct(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine]) {
         ai.correct(line: line, document: snapshot(text: text, lines: lines)) { proposal in
-            sheet = WorkspaceSheet(.proposal(proposal, title: "Suggested Fix", destination: .append))
+            sheet = WorkspaceSheet(.proposal(proposal, title: "Suggested Fix", destination: .replaceLine(line.id, original: line.source)))
         }
+    }
+
+    /// A fix replaces the broken line; if the note changed meanwhile and that line is gone, it is appended instead.
+    private func replaceLine(_ index: Int, original: String, with replacement: [String]) {
+        var lines = (store.selectedNote?.text ?? "").components(separatedBy: .newlines)
+        guard lines.indices.contains(index), lines[index] == original else {
+            return store.appendToSelected(replacement.joined(separator: "\n"))
+        }
+        lines.replaceSubrange(index...index, with: replacement)
+        store.updateSelected(text: lines.joined(separator: "\n"))
     }
 
     private func consumePendingClipboardRequest() {
@@ -230,6 +241,15 @@ struct CalculatorWorkspaceView: View {
 private enum ProposalDestination {
     case append
     case scenarioCopy
+    case replaceLine(Int, original: String)
+
+    var confirmTitle: String {
+        switch self {
+        case .append: "Insert"
+        case .scenarioCopy: "Create Scenario"
+        case .replaceLine: "Replace Line"
+        }
+    }
 }
 
 /// The one sheet the workspace can show at a time.

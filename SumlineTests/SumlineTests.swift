@@ -660,6 +660,25 @@ struct SumlineTests {
         #expect(lines[4].message == "Depends on total, which has an error on line 3.")
     }
 
+    @Test("Obvious fixes are made locally and only when the engine accepts them", arguments: [
+        ("broken = 5 +", "", "broken = 5"),
+        ("per person = total / 3", "total = 12", "per_person = total / 3"),
+        ("(2 + 3", "", "(2 + 3)"),
+        ("sqrt(16", "", "sqrt(16)")
+    ])
+    func makesLocalFixes(_ source: String, _ preceding: String, _ expected: String) {
+        #expect(SumlineAIService.localFix(for: source, after: preceding) == expected)
+    }
+
+    @Test("No local fix when the repaired line still fails", arguments: [
+        ("fuel = 450 km * 0.08 EUR", ""),
+        ("per person = total / 3", ""),
+        ("2 @ 3", "")
+    ])
+    func skipsUnfixableLines(_ source: String, _ preceding: String) {
+        #expect(SumlineAIService.localFix(for: source, after: preceding) == nil)
+    }
+
     @Test("A failed reassignment does not keep the old value")
     func failedReassignmentDropsOldValue() {
         let lines = engine.evaluate(document: "x = 5\nx = 5 +\nx * 2\nx = 3\nx * 2")
