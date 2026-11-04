@@ -25,6 +25,8 @@ struct CalculatorDocumentView: View {
     @AppStorage(SumlineSettings.errorHighlightKey) private var errorHighlight = true
     @AppStorage(SumlineSettings.errorBarKey) private var errorBar = true
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
+    @AppStorage(SumlineSettings.emPixelsKey) private var emPixels = SumlineSettings.defaultEmPixels
+    @AppStorage(SumlineSettings.ppiKey) private var ppi = SumlineSettings.defaultPPI
     @State private var ghostText: String?
     @State private var ghostReplacesLine = false
     @State private var predictionTask: Task<Void, Never>?
@@ -105,6 +107,8 @@ struct CalculatorDocumentView: View {
             replaceNote()
         }
         .onChange(of: rates.current) { updateResults() }
+        .onChange(of: emPixels) { updateResults() }
+        .onChange(of: ppi) { updateResults() }
         .onChange(of: preview != nil) {
             guard preview != nil, let window = NSApp.keyWindow else { return }
             NSAccessibility.post(element: window, notification: .announcementRequested,

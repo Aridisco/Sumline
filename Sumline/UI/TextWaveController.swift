@@ -240,8 +240,9 @@ final class TextWaveController {
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
-        // Transparent text views draw without font smoothing; match that.
-        context.setAllowsFontSmoothing(false)
+        // The text view draws with font smoothing (slightly heavier stems); the mask must match it.
+        context.setAllowsFontSmoothing(true)
+        context.setShouldSmoothFonts(true)
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: scale, y: -scale)
         context.translateBy(x: -frame.minX, y: -frame.minY)

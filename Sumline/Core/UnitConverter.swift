@@ -2,11 +2,15 @@ import Foundation
 
 nonisolated struct UnitConverter: Sendable {
     var rates: CurrencyRates = .builtIn
+    /// Size of one CSS `em` in pixels, and the screen density used for px ↔ cm/in (Settings).
+    var emPixels: Double = 16
+    var ppi: Double = 96
 
     func converted(_ value: CalculationValue, to destination: UnitIdentifier) throws -> CalculationValue {
         guard value.units.isEmpty == false else { return CalculationValue(amount: value.amount, unit: destination, usedRates: value.usedRates) }
         guard let source = value.unit else { return try converted(value, to: UnitExpression(destination)) }
-        guard source.family == destination.family else { throw CalculatorError.incompatibleUnits }
+        let screenAndLength = Set([source.family, destination.family]) == [.screen, .length]
+        guard source.family == destination.family || screenAndLength else { throw CalculatorError.incompatibleUnits }
         guard source != destination else { return value }
         let amount: Double
         switch source.family {
@@ -19,7 +23,7 @@ nonisolated struct UnitConverter: Sendable {
             }
             amount = value.amount * sourceEuro / destinationEuro
         default:
-            amount = value.amount * source.baseFactor / destination.baseFactor
+            amount = value.amount * (try physicalScale(source, screenAndLength)) / (try physicalScale(destination, screenAndLength))
         }
         guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
         return CalculationValue(amount: amount, unit: destination, usedRates: value.usedRates || source.family == .currency)
@@ -76,8 +80,16 @@ nonisolated struct UnitConverter: Sendable {
         return CalculationValue(amount: amount, units: units, isPercent: value.isPercent, usedRates: usedRates)
     }
 
+    /// Screen units in metres through the screen density (one px is 1/ppi inch) when converting to a length.
+    // shortcut: only single-unit conversions cross screen ↔ length; px/s → cm/s would need it in `dimension` too.
+    private func physicalScale(_ unit: UnitIdentifier, _ screenAndLength: Bool) throws -> Double {
+        let scale = try baseScale(unit)
+        return screenAndLength && unit.family == .screen ? scale * 0.0254 / ppi : scale
+    }
+
     /// Size of one unit in its family's base unit; currencies in euros.
     private func baseScale(_ unit: UnitIdentifier) throws -> Double {
+        if unit == .em { return emPixels }
         guard unit.family == .currency else { return unit.baseFactor }
         guard let euros = rates.euroValue(of: unit.rawValue) else { throw CalculatorError.missingRate(unit.displayName) }
         return euros

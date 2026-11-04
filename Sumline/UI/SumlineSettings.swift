@@ -9,6 +9,10 @@ enum SumlineSettings {
     static let globalHotKeyKey = "globalHotKey"
     static let defaultPrecision = 4
     static let defaultFontSize = 13.0
+    static let emPixelsKey = "emPixels"
+    static let ppiKey = "ppi"
+    static let defaultEmPixels = 16.0
+    static let defaultPPI = 96.0
 
     // AI
     static let aiEnabledKey = "aiEnabled"
@@ -31,6 +35,10 @@ enum SumlineSettings {
     static let errorHighlightKey = "errorHighlight"
     static let errorBarKey = "errorBar"
     static let animationsKey = "animations"
+
+    /// Read by the engine; never below 1, so a cleared field can't divide by zero.
+    nonisolated static var emPixels: Double { max(1, UserDefaults.standard.object(forKey: emPixelsKey) as? Double ?? defaultEmPixels) }
+    nonisolated static var ppi: Double { max(1, UserDefaults.standard.object(forKey: ppiKey) as? Double ?? defaultPPI) }
 
     /// Read outside SwiftUI views (the AI service); a missing value means the default, on.
     nonisolated static var isAIEnabled: Bool { UserDefaults.standard.object(forKey: aiEnabledKey) as? Bool ?? true }
@@ -59,6 +67,8 @@ private struct GeneralSettings: View {
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @AppStorage(SumlineSettings.appearanceKey) private var appearance = "system"
+    @AppStorage(SumlineSettings.emPixelsKey) private var emPixels = SumlineSettings.defaultEmPixels
+    @AppStorage(SumlineSettings.ppiKey) private var ppi = SumlineSettings.defaultPPI
     @Environment(CurrencyRateStore.self) private var rates
 
     var body: some View {
@@ -70,6 +80,8 @@ private struct GeneralSettings: View {
             }
             Stepper("Decimal places: \(precision)", value: $precision, in: 0...10)
             Stepper("Font size: \(Int(fontSize)) pt", value: $fontSize, in: 10...24)
+            TextField("1 em in px", value: $emPixels, format: .number)
+            TextField("Screen density (ppi)", value: $ppi, format: .number)
             LabeledContent("Exchange rates", value: rates.current.summary)
         }
         .settingsFormStyle()

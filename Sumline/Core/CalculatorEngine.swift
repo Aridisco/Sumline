@@ -3,8 +3,8 @@ import Foundation
 nonisolated struct CalculatorEngine: Sendable {
     private let converter: UnitConverter
 
-    init(rates: CurrencyRates = .builtIn) {
-        converter = UnitConverter(rates: rates)
+    init(rates: CurrencyRates = .builtIn, emPixels: Double = SumlineSettings.emPixels, ppi: Double = SumlineSettings.ppi) {
+        converter = UnitConverter(rates: rates, emPixels: emPixels, ppi: ppi)
     }
 
     func evaluate(document: String, now: Date = .now) -> [CalculationLine] {

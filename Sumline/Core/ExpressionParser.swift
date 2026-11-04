@@ -140,6 +140,12 @@ nonisolated struct ExpressionParser {
                 advance()
                 value.amount /= 100
                 value.isPercent = true
+            } else if case let .identifier(first) = current, case let .identifier(second) = tokens[min(index + 1, tokens.count - 1)],
+                      let unit = UnitIdentifier.parse("\(first) \(second)") {
+                // Two-word units: `5 fl oz`, `3 square meters`.
+                value.unit = unit
+                advance()
+                advance()
             } else if case let .identifier(name) = current, let unit = UnitIdentifier.parse(name) {
                 value.unit = unit
                 advance()

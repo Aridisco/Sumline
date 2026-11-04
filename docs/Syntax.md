@@ -54,14 +54,18 @@ A blank line starts a new block. `sum` / `total`, `avg` / `average` work on the 
 
 Convert with `in`: `4 cm in inches`, `100 °C in °F`, `2 GB in MB`.
 
+SI prefixes `n`, `µ`, `m`, `k`, `M`, `G`, `T` (or the words `nano` … `tera`, as in `nanometres`) work in front of m, g, l, s, and `bit`/`B` (k to T only). Case matters for symbols: `5 Mm` is megametres, `5 mm` millimetres, `Ms` megaseconds, `ms` milliseconds. A prefix counts only in front of a unit, so `2M` stays two million.
+
+Pixels convert to physical lengths through the screen density in Settings (96 ppi by default): `96 px in in` = 1 in.
+
 | Family | Units |
 |---|---|
-| Length | mm, cm, m, km, in, ft, yd, mi |
-| Mass | g, kg, tonne, oz, lb |
-| Volume | ml, l, tsp, tbsp, cup, gal |
-| Time | s, min, h, day, week, month (1/12 year), year (365 days) |
-| Data | B, KB, MB, GB, TB (decimal) |
-| Screen | px, pt |
+| Length | nm, µm, mm, cm, m, km, Mm, Gm, Tm, in, ft, yd, mi |
+| Mass | ng, µg, mg, g, kg, Mg, Gg, Tg, tonne, oz, lb |
+| Volume | nL, µL, ml, l, kL, ML, GL, TL, tsp, tbsp, cup, pint, fl oz, gal (US) |
+| Time | ns, µs, ms, s, ks, Ms, Gs, Ts, min, h, day, week, month (1/12 year), year (365 days) |
+| Data | `b`/`bit` is a bit, `B` a byte: kb, Mb, Gb, Tb (also `kbit`, `Mbit`…) and KB, MB, GB, TB are decimal; KiB, MiB, GiB, TiB are binary (1024) |
+| Screen | px, pt, em (1 em = 16 px, set in Settings) |
 | Area | cm², m², km², ft², ha, acre (`m2`, `sqm`, `sqft` also work) |
 | Angle | °, deg, rad |
 | Temperature | °C, °F, kelvin (`celsius`, `fahrenheit`) |

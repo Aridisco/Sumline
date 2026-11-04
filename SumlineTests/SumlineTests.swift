@@ -836,6 +836,57 @@ struct SumlineTests {
         #expect(lines[8].result == nil)
     }
 
+    @Test("SI prefixes: case decides m vs M, and a prefix needs a known unit after it", arguments: [
+        ("5 Mm in km", 5_000.0, UnitIdentifier?.some(.kilometer)), ("5 mm in m", 0.005, .meter), ("2M", 2_000_000, nil),
+        ("2m in cm", 200, .centimeter), ("500 nm in µm", 0.5, .micrometer), ("3 μm in nm", 3_000, .nanometer),
+        ("250 mg in g", 0.25, .gram), ("2 Mg in kg", 2_000, .kilogram), ("1500 ms in s", 1.5, .second),
+        ("1 Ms in days", 11.574074074074074, .day), ("2 kL in l", 2_000, .liter), ("1 ML in kL", 1_000, .kiloliter),
+        ("3 nanometres in nm", 3, .nanometer), ("2 kiloseconds in min", 33.333333333333336, .minute),
+        ("1 pint in ml", 473.176473, .milliliter), ("16 fl oz in pint", 1, .pint), ("2 floz in ml", 59.147059125, .milliliter)
+    ])
+    func siPrefixes(_ source: String, _ expected: Double, _ unit: UnitIdentifier?) throws {
+        let result = try #require(engine.evaluate(document: source).last?.result)
+        #expect(abs(result.amount - expected) < 1e-9 * max(1, abs(expected)))
+        #expect(result.unit == unit)
+    }
+
+    @Test("b is a bit and B a byte; KiB and friends are binary", arguments: [
+        ("8 bit in B", 1.0, UnitIdentifier.byte), ("1 MB in Mb", 8, .megabit), ("100 mb in MB", 12.5, .megabyte),
+        ("1 Gbit in MB", 125, .megabyte), ("1 KiB in B", 1_024, .byte), ("1 GiB in MiB", 1_024, .mebibyte),
+        ("1 TiB in GB", 1_099.511627776, .gigabyte), ("2 kb in bit", 2_000, .bit), ("1 kB in b", 8_000, .bit)
+    ])
+    func bitsAndBytes(_ source: String, _ expected: Double, _ unit: UnitIdentifier) throws {
+        let result = try #require(engine.evaluate(document: source).last?.result)
+        #expect(abs(result.amount - expected) < 1e-9 * max(1, abs(expected)))
+        #expect(result.unit == unit)
+    }
+
+    @Test("em and ppi come from Settings: em is pixels, ppi links px to physical lengths")
+    func emAndPPI() throws {
+        let lines = CalculatorEngine(emPixels: 16, ppi: 96).evaluate(document: "2 em in px\n96 px in in\n1 cm in px\n24 px in em\n5 cm + 96 px\n2 em in cm")
+        #expect(lines[0].result == CalculationValue(amount: 32, unit: .pixel))
+        #expect(abs((lines[1].result?.amount ?? 0) - 1) < 1e-12)
+        #expect(abs((lines[2].result?.amount ?? 0) - 96 / 2.54) < 1e-9)
+        #expect(lines[3].result == CalculationValue(amount: 1.5, unit: .em))
+        #expect(abs((lines[4].result?.amount ?? 0) - 7.54) < 1e-9)
+        #expect(abs((lines[5].result?.amount ?? 0) - 32 * 2.54 / 96) < 1e-9)
+        let retina = CalculatorEngine(emPixels: 20, ppi: 326).evaluate(document: "1 em in px\n326 px in in")
+        #expect(retina[0].result?.amount == 20)
+        #expect(abs((retina[1].result?.amount ?? 0) - 1) < 1e-12)
+        #expect(engine.evaluate(document: "5 px in kg")[0].message == CalculatorError.incompatibleUnits.localizedDescription)
+    }
+
+    @Test("New unit symbols display as written and are reserved names", arguments: ["ms = 2", "em = 1", "bit = 3", "Mm = 4"])
+    func newUnitsAreReserved(_ source: String) {
+        #expect(engine.evaluate(document: source)[0].message?.contains("reserved") == true)
+    }
+
+    @Test("Display symbols for new units")
+    func newUnitDisplay() {
+        let lines = engine.evaluate(document: "5 Mm\n3 µg\n2 KiB\n4 Mbit\n1 fl oz")
+        #expect(lines.map { $0.displayResult ?? "" } == ["5 Mm", "3 µg", "2 KiB", "4 Mbit", "1 fl oz"])
+    }
+
     @Test("A space groups thousands only in strict 3-digit groups")
     func spaceThousands() {
         let lines = engine.evaluate(document: "1 000 000 + 1\n12 34\n1234 567")
