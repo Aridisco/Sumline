@@ -55,7 +55,10 @@ final class TextWaveController {
         guard defaults.object(forKey: SumlineSettings.animationsKey) as? Bool ?? true,
               let textView, let layoutManager = textView.layoutManager, let textContainer = textView.textContainer,
               let storage = textView.textStorage, let window = textView.window else { return }
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #if DEBUG
+        if defaults.bool(forKey: "waveReduceMotion") { reduceMotion = true } // `-waveReduceMotion YES`, to check it without the system setting
+        #endif
         let speed = TextWaveTiming.Speed(rawValue: defaults.string(forKey: SumlineSettings.sumToolsSpeedKey) ?? "") ?? .medium
         let multicolor = defaults.string(forKey: SumlineSettings.sumToolsEffectKey) == "multicolor"
         let scale = window.backingScaleFactor
@@ -87,27 +90,34 @@ final class TextWaveController {
         overlay.layer?.addSublayer(container)
         textView.addSubview(overlay)
         let now = container.convertTime(CACurrentMediaTime(), from: nil)
+        // Each letter cross-fades between copies of its glyph already in each color: plain images are cheap for the
+        // compositor, where a masked layer per letter cost ~80 ms a frame with 1,000 letters.
+        var tinted: [TintKey: CGImage] = [:]
+        let tint = { (mask: CGImage, color: CGColor) -> CGImage in
+            let key = TintKey(mask: ObjectIdentifier(mask), color: color.components ?? [])
+            if let image = tinted[key] { return image }
+            let image = Self.tinted(mask, color) ?? mask
+            tinted[key] = image
+            return image
+        }
         for (letter, phase) in zip(letters, phases) {
             let ink = resolve(letter.ink)
             let layer = CALayer()
             layer.frame = letter.frame
-            layer.backgroundColor = ink
-            let mask = CALayer()
-            mask.frame = layer.bounds
-            mask.contents = letter.mask
-            mask.contentsScale = scale
-            layer.mask = mask
+            layer.contentsScale = scale
+            layer.contents = tint(letter.mask, ink)
 
             let begin = now + phase * sweep
-            let color = CAKeyframeAnimation(keyPath: "backgroundColor")
+            let color = CAKeyframeAnimation(keyPath: "contents")
             if reduceMotion {
-                color.values = [green, ink]
+                color.values = [green, ink].map { tint(letter.mask, $0) }
             } else if multicolor {
-                let hue = NSColor(hue: (0.92 + 0.35 * phase).truncatingRemainder(dividingBy: 1), saturation: 0.5, brightness: 0.88, alpha: 1)
-                color.values = [green, resolve(hue), ink]
+                // Hues in 24 steps, so letters share their tinted copies.
+                let hue = (0.92 + 0.35 * (phase * 24).rounded() / 24).truncatingRemainder(dividingBy: 1)
+                color.values = [green, resolve(NSColor(hue: hue, saturation: 0.5, brightness: 0.88, alpha: 1)), ink].map { tint(letter.mask, $0) }
                 color.keyTimes = [0, 0.4, 1]
             } else {
-                color.values = [green, clay, warmLight, ink]
+                color.values = [green, clay, warmLight, ink].map { tint(letter.mask, $0) }
                 color.keyTimes = [0, 0.3, 0.55, 1]
             }
             color.beginTime = begin
@@ -185,6 +195,24 @@ final class TextWaveController {
         var ink: NSColor
     }
 
+    private struct TintKey: Hashable {
+        var mask: ObjectIdentifier
+        var color: [CGFloat]
+    }
+
+    /// The glyph's shape filled with `color`.
+    private static func tinted(_ mask: CGImage, _ color: CGColor) -> CGImage? {
+        guard let context = CGContext(data: nil, width: mask.width, height: mask.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let rect = CGRect(x: 0, y: 0, width: mask.width, height: mask.height)
+        context.draw(mask, in: rect)
+        context.setBlendMode(.sourceIn)
+        context.setFillColor(color)
+        context.fill(rect)
+        return context.makeImage()
+    }
+
     private struct MaskKey: Hashable {
         var text: String
         var font: NSFont
@@ -224,7 +252,14 @@ final class TextWaveController {
                 let phaseY = Int((((baseline - frame.minY) * scale).truncatingRemainder(dividingBy: 1) * 16).rounded())
                 let key = MaskKey(text: text.substring(with: characters), font: font, phaseX: phaseX, phaseY: phaseY,
                                   width: Int((frame.width * scale).rounded()), height: Int((frame.height * scale).rounded()))
-                guard let mask = masks[key] ?? drawMask(glyphs: glyphs, frame: frame, scale: scale, layoutManager: layoutManager, origin: origin) else { continue }
+                var drawn = masks[key]
+                // Font smoothing depends on the glyph color, so it is drawn in the text view's own appearance.
+                if drawn == nil {
+                    textView.effectiveAppearance.performAsCurrentDrawingAppearance {
+                        drawn = self.drawMask(glyphs: glyphs, frame: frame, scale: scale, layoutManager: layoutManager, origin: origin)
+                    }
+                }
+                guard let mask = drawn else { continue }
                 masks[key] = mask
                 let ink = storage.attribute(.foregroundColor, at: characters.location, effectiveRange: nil) as? NSColor ?? SumlineAppearance.inkColor
                 letters.append(Letter(range: characters, frame: frame, glyphBox: glyphBox, mask: mask, ink: ink))
@@ -234,7 +269,7 @@ final class TextWaveController {
     }
 
     /// The glyph drawn by the layout manager itself at its laid-out position, so its shape matches the real text.
-    /// Only the alpha matters: it becomes the letter layer's mask.
+    /// Only the alpha matters: it is filled with each color the letter goes through.
     private func drawMask(glyphs: NSRange, frame: CGRect, scale: CGFloat, layoutManager: NSLayoutManager, origin: CGPoint) -> CGImage? {
         let width = Int((frame.width * scale).rounded()), height = Int((frame.height * scale).rounded())
         guard width > 0, height > 0,

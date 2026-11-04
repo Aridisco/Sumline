@@ -74,7 +74,8 @@ struct GhostTextEditor: NSViewRepresentable {
             textView.ghostText = nil
             if applyPreviewToken != coordinator.appliedToken {
                 coordinator.appliedToken = applyPreviewToken
-                coordinator.applyPreview()
+                // After this update: SwiftUI drops state changes made during one, so the note would keep its old text.
+                Task { @MainActor in coordinator.applyPreview() }
             }
             coordinator.reportLineFrames()
             return
