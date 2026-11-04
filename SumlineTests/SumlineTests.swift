@@ -788,6 +788,31 @@ struct SumlineTests {
         #expect(lines[7].result == CalculationValue(amount: 0, unit: .byte))
     }
 
+    @Test("root(n, x) takes the degree first; a comma with a space separates arguments", arguments: [
+        ("root(3, 27)", 3.0), ("root(2, 16)", 4), ("root(3, -8)", -2), ("root(4, 1,000)", 1000.0.squareRoot().squareRoot()),
+        ("root 16", 4), ("root(3, 3,5 * 2)", Foundation.pow(7.0, 1.0 / 3))
+    ])
+    func rootWithDegree(_ source: String, _ expected: Double) throws {
+        let result = try #require(engine.evaluate(document: source)[0].result)
+        #expect(abs(result.amount - expected) < 1e-9)
+    }
+
+    @Test("root errors and commas outside functions", arguments: ["root(0, 5)", "root(2, -4)", "root(2, 4 kg)", "3, 5", "sqrt(4, 2)"])
+    func rootErrors(_ source: String) {
+        #expect(engine.evaluate(document: source)[0].result == nil)
+    }
+
+    @Test("fromunix turns seconds since 1970 into a local date and time")
+    func fromUnix() throws {
+        let lines = engine.evaluate(document: "fromunix 1700000000\nfromunix(0)\nfromunix 5 kg\nfromunix = 2")
+        let result = try #require(lines[0].result)
+        #expect(result.date == Date(timeIntervalSince1970: 1_700_000_000))
+        #expect(lines[0].displayResult == Date(timeIntervalSince1970: 1_700_000_000).formatted(date: .abbreviated, time: .shortened))
+        #expect(lines[1].result?.date == Date(timeIntervalSince1970: 0))
+        #expect(lines[2].result == nil)
+        #expect(lines[3].message == CalculatorError.reservedName("fromunix").localizedDescription)
+    }
+
     @Test("A space groups thousands only in strict 3-digit groups")
     func spaceThousands() {
         let lines = engine.evaluate(document: "1 000 000 + 1\n12 34\n1234 567")

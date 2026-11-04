@@ -38,6 +38,8 @@ nonisolated struct CalculationValue: Equatable, Sendable {
 
 nonisolated enum DisplayFormat: Sendable {
     case decimal, binary, octal, hexadecimal, scientific
+    /// A date shown with its local time (`fromunix 1700000000`).
+    case dateTime
 
     /// The word after `in`: `0o17 in hex`, `5 300 in sci`.
     init?(name: String) {

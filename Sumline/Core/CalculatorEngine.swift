@@ -183,7 +183,7 @@ nonisolated struct CalculatorEngine: Sendable {
     private static let dateBases = ["next friday", "today", "tomorrow", "yesterday"]
 
     // sum/total/avg/prev stay usable as names ("Total = ..."): they are keywords only as a whole line.
-    private static let reservedWords = Set(["pi", "e", "next", "in", "of", "on", "off", "per", "by", "now", "time"] + dateBases)
+    private static let reservedWords = Set(["pi", "e", "next", "in", "of", "on", "off", "per", "by", "now", "time", "fromunix"] + dateBases)
 
     /// Constants, keywords, operator words and unit names cannot be variables: `e = 5` or `m = 3` would be shadowed or ambiguous.
     private func isReserved(_ name: String) -> Bool {

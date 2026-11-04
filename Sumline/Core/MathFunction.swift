@@ -52,6 +52,17 @@ nonisolated enum MathFunction: Sendable {
         return result
     }
 
+    /// `root(3, 27)` = 3. An odd whole degree keeps the sign of a negative radicand: `root(3, -8)` = -2.
+    static func root(degree: CalculationValue, of radicand: CalculationValue) throws -> CalculationValue {
+        guard degree.units.isEmpty, radicand.units.isEmpty, degree.date == nil, radicand.date == nil else { throw CalculatorError.incompatibleUnits }
+        let n = degree.amount, x = radicand.amount
+        guard n != 0 else { throw CalculatorError.nonFiniteResult }
+        let isOddWhole = n == n.rounded() && Int(exactly: n).map { $0 % 2 != 0 } == true
+        let amount = x < 0 && isOddWhole ? -Foundation.pow(-x, 1 / n) : Foundation.pow(x, 1 / n)
+        guard amount.isFinite else { throw CalculatorError.nonFiniteResult }
+        return CalculationValue(amount: amount, unit: nil)
+    }
+
     private func unitless(_ x: Double) throws -> Double {
         switch self {
         case .sqrt: return Foundation.sqrt(x)

@@ -67,7 +67,7 @@ Currency conversions use the European Central Bank's daily reference rates. When
 
 ## Functions
 
-`sqrt`, `cbrt`, `abs`, `round`, `ceil`, `floor`, `log` (base 10), `ln`, `sin`, `cos`, `tan` (radians, or degrees with `°`/`deg`), `asin`, `acos`, `atan` (result in rad), `sinh`, `cosh`, `tanh`, `fact`. Parentheses are optional: `sqrt 16`, `sin 30°`.
+`sqrt`, `cbrt`, `abs`, `round`, `ceil`, `floor`, `log` (base 10), `ln`, `sin`, `cos`, `tan` (radians, or degrees with `°`/`deg`), `asin`, `acos`, `atan` (result in rad), `sinh`, `cosh`, `tanh`, `fact`. Parentheses are optional: `sqrt 16`, `sin 30°`. `root(3, 27)` = 3 takes the degree first (`root 16` alone is a square root); the comma needs a space after it, since `3,5` is a decimal comma.
 
 ## Dates and times
 
@@ -75,6 +75,7 @@ Currency conversions use the European Central Bank's daily reference rates. When
 |---|---|
 | `today`, `tomorrow`, `yesterday` | A date |
 | `today + 2 weeks`, `today - 3 days`, `tomorrow + 1 month`, `next friday + 1 week` | Whole numbers of days, weeks, months or years |
+| `fromunix 1700000000` | A Unix timestamp as a local date and time |
 | `2:30 pm HKT in Berlin`, `9:00 in New York`, `now in Tokyo` | The time in another zone (abbreviations, IANA names like `Europe/Rome`, or city names) |
 
 ## Keyboard

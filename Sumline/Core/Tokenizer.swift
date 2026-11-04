@@ -21,10 +21,11 @@ nonisolated enum Tokenizer {
                     index += 1
                 }
                 result.append(Int(digits, radix: radix).map { .number(Double($0)) } ?? .invalid(digits))
-            } else if character.isNumber || character == "." || character == "," {
+            } else if character.isNumber || character == "." || character == "," && isArgumentComma(characters, at: index) == false {
                 var number = String(character)
                 index += 1
-                while index < characters.count, characters[index].isNumber || characters[index] == "." || characters[index] == ","
+                while index < characters.count, characters[index].isNumber || characters[index] == "."
+                        || characters[index] == "," && isArgumentComma(characters, at: index) == false
                         || isSpaceGroup(characters, at: index, after: number) {
                     number.append(characters[index])
                     index += 1
@@ -53,6 +54,11 @@ nonisolated enum Tokenizer {
 
         result.append(.end)
         return result
+    }
+
+    /// `root(3, 27)`: a comma followed by a space (or the end) separates arguments; `1,000` and `3,5` stay numbers.
+    private static func isArgumentComma(_ characters: [Character], at index: Int) -> Bool {
+        index + 1 == characters.count || characters[index + 1].isWhitespace
     }
 
     /// `5 300`, `1 000 000`: one space before exactly three digits groups the thousands of a whole number.
@@ -110,6 +116,7 @@ nonisolated enum Tokenizer {
         case "%": .percent
         case "(": .leftParenthesis
         case ")": .rightParenthesis
+        case ",": .comma
         case "$": .dollar
         case "€": .euro
         case "£": .pound

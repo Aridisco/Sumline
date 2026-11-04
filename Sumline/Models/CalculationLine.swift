@@ -23,7 +23,7 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
             return "\(date.formatted(style)) \(TimeZoneResolver.label(for: zone))"
         }
         if let date = result.date {
-            return date.formatted(date: .abbreviated, time: .omitted)
+            return date.formatted(date: .abbreviated, time: result.format == .dateTime ? .shortened : .omitted)
         }
         if result.isPercent {
             return (result.amount * 100).formatted(fraction) + "%"
@@ -32,7 +32,7 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
         case .binary: (2, "0b")
         case .octal: (8, "0o")
         case .hexadecimal: (16, "0x")
-        case .decimal, .scientific: (10, "")
+        case .decimal, .scientific, .dateTime: (10, "")
         }
         let value = if radix.0 != 10, let text = Self.radixText(result.amount, radix: radix.0, prefix: radix.1, precision: precision) {
             text

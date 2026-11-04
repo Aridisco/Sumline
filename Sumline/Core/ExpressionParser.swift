@@ -121,11 +121,26 @@ nonisolated struct ExpressionParser {
             return CalculationValue(amount: amount, unit: .gbp)
         case let .identifier(name):
             advance()
+            if name.lowercased() == "fromunix" {
+                let seconds = try parsePower()
+                guard seconds.units.isEmpty, seconds.date == nil else { throw CalculatorError.incompatibleUnits }
+                var value = CalculationValue(amount: seconds.amount, unit: nil, date: Date(timeIntervalSince1970: seconds.amount))
+                value.format = .dateTime
+                return value
+            }
             if let function = MathFunction(name: name) {
                 // `sqrt(16)` or `sqrt 16`; without parentheses the argument binds like a power operand.
                 guard current == .leftParenthesis else { return try function.apply(parsePower()) }
                 advance()
                 let argument = try parseAddition()
+                // `root(3, 27)`: the only two-argument form, degree first.
+                if current == .comma, name.lowercased() == "root" {
+                    advance()
+                    let radicand = try parseAddition()
+                    guard current == .rightParenthesis else { throw unclosedParenthesisError }
+                    advance()
+                    return try MathFunction.root(degree: argument, of: radicand)
+                }
                 guard current == .rightParenthesis else { throw unclosedParenthesisError }
                 advance()
                 return try function.apply(argument)
@@ -230,5 +245,5 @@ nonisolated enum Token: Equatable {
     case identifier(String)
     case invalid(String)
     case plus, minus, multiply, divide, modulo, power, percent
-    case leftParenthesis, rightParenthesis, dollar, euro, pound, end
+    case leftParenthesis, rightParenthesis, comma, dollar, euro, pound, end
 }
