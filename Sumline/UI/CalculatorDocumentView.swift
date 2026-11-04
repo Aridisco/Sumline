@@ -173,6 +173,7 @@ struct CalculatorDocumentView: View {
 
     private func updateResults() {
         lines = CalculatorEngine(rates: rates.current).evaluate(document: text)
+        if CalculatorEngine.usesCrypto(text) { Task { await rates.refreshCryptoIfNeeded() } }
         if text != note?.text {
             onTextChange(text)
         }

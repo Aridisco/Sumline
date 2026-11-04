@@ -218,9 +218,10 @@ final class TextWaveController {
                                       width: advance.width, height: font.ascender - font.descender)
                 guard glyphBox.intersects(visible) else { continue }
                 let pad = ceil(font.pointSize * 0.2)
-                let frame = pixelAligned(glyphBox.insetBy(dx: -pad, dy: -pad), scale: scale)
-                let phaseX = Int(((glyphBox.minX * scale).truncatingRemainder(dividingBy: 1) * 16).rounded())
-                let phaseY = Int(((baseline * scale).truncatingRemainder(dividingBy: 1) * 16).rounded())
+                // Aligned to the window's pixels, not the view's: the text view may sit at a fractional position.
+                let frame = textView.backingAlignedRect(glyphBox.insetBy(dx: -pad, dy: -pad), options: .alignAllEdgesOutward)
+                let phaseX = Int((((glyphBox.minX - frame.minX) * scale).truncatingRemainder(dividingBy: 1) * 16).rounded())
+                let phaseY = Int((((baseline - frame.minY) * scale).truncatingRemainder(dividingBy: 1) * 16).rounded())
                 let key = MaskKey(text: text.substring(with: characters), font: font, phaseX: phaseX, phaseY: phaseY,
                                   width: Int((frame.width * scale).rounded()), height: Int((frame.height * scale).rounded()))
                 guard let mask = masks[key] ?? drawMask(glyphs: glyphs, frame: frame, scale: scale, layoutManager: layoutManager, origin: origin) else { continue }
@@ -251,12 +252,6 @@ final class TextWaveController {
         layoutManager.drawGlyphs(forGlyphRange: glyphs, at: origin)
         NSGraphicsContext.restoreGraphicsState()
         return context.makeImage()
-    }
-
-    private func pixelAligned(_ rect: CGRect, scale: CGFloat) -> CGRect {
-        let minX = floor(rect.minX * scale) / scale, minY = floor(rect.minY * scale) / scale
-        let maxX = ceil(rect.maxX * scale) / scale, maxY = ceil(rect.maxY * scale) / scale
-        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 }
 

@@ -8,6 +8,8 @@ nonisolated struct CurrencyRates: Codable, Equatable, Sendable {
     var source: String
     /// True when the rates may not reflect today's market (built-in, or the last fetch is old).
     var isStale: Bool
+    /// When the merged crypto prices were fetched; nil when there are none.
+    var cryptoDate: Date? = nil
 
     func euroValue(of code: String) -> Double? {
         if code == "eur" { return 1 }
@@ -18,9 +20,10 @@ nonisolated struct CurrencyRates: Codable, Equatable, Sendable {
     }
 
     var summary: String {
-        guard let date else { return "\(source) rates (approximate, offline)" }
+        let crypto = cryptoDate.map { " · CoinGecko prices, \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
+        guard let date else { return "\(source) rates (approximate, offline)" + crypto }
         let day = date.formatted(date: .abbreviated, time: .omitted)
-        return isStale ? "\(source) rates from \(day) (offline)" : "\(source) rates, \(day)"
+        return (isStale ? "\(source) rates from \(day) (offline)" : "\(source) rates, \(day)") + crypto
     }
 
     // Approximate offline fallback, always marked stale. USD/GBP keep the original fixed ratios.
@@ -43,6 +46,34 @@ extension CurrencyRates {
         }
         guard perEuro.isEmpty == false else { return nil }
         return CurrencyRates(perEuro: perEuro, date: date, source: "ECB", isStale: false)
+    }
+
+    /// Our code → CoinGecko id, for the fixed list of coins Sumline prices.
+    nonisolated static let cryptoIDs: [String: String] = [
+        "btc": "bitcoin", "eth": "ethereum", "usdt": "tether", "bnb": "binancecoin", "xrp": "ripple",
+        "sol": "solana", "ada": "cardano", "doge": "dogecoin", "ltc": "litecoin", "usdc": "usd-coin"
+    ]
+
+    /// CoinGecko `simple/price?vs_currencies=eur`: `{"bitcoin":{"eur":61234.5}, …}`, stored like ECB rates (units per euro).
+    nonisolated static func parseCoinGecko(_ data: Data, at date: Date) -> CurrencyRates? {
+        guard let json = try? JSONDecoder().decode([String: [String: Double]].self, from: data) else { return nil }
+        var perEuro: [String: Double] = [:]
+        for (code, id) in cryptoIDs {
+            if let euros = json[id]?["eur"], euros > 0, euros.isFinite { perEuro[code] = 1 / euros }
+        }
+        guard perEuro.isEmpty == false else { return nil }
+        return CurrencyRates(perEuro: perEuro, date: date, source: "CoinGecko", isStale: false)
+    }
+
+    /// Adds crypto prices: older than an hour they make results `≈`, older than a day they are dropped (BTC then has no rate).
+    // shortcut: staleness is one flag, so old crypto prices also mark fiat-only results `≈`; track it per value if that bothers.
+    nonisolated func merged(with crypto: CurrencyRates?, asOf now: Date) -> CurrencyRates {
+        guard let crypto, let fetched = crypto.date, now.timeIntervalSince(fetched) < 86_400 else { return self }
+        var rates = self
+        rates.perEuro.merge(crypto.perEuro) { fiat, _ in fiat }
+        rates.isStale = isStale || now.timeIntervalSince(fetched) > 3_600
+        rates.cryptoDate = fetched
+        return rates
     }
 
     /// ECB publishes on business days, so anything older than four days means the fetch has not succeeded recently.

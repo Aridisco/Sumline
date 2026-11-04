@@ -262,6 +262,17 @@ nonisolated struct CalculatorEngine: Sendable {
         return CalculationValue(amount: date.timeIntervalSince1970, unit: nil, date: date, timeZone: destination)
     }
 
+    /// The note names a coin (`BTC`, `bitcoin`, `₿`), so crypto prices are worth fetching.
+    static func usesCrypto(_ document: String) -> Bool {
+        Tokenizer.tokenize(document).contains { token in
+            switch token {
+            case let .identifier(name): UnitIdentifier.parse(name)?.isCrypto == true
+            case let .currency(unit): unit.isCrypto
+            default: false
+            }
+        }
+    }
+
     static func isPlainText(_ line: String) -> Bool {
         line.contains { $0.isNumber || "+-*/^%=()$€£".contains($0) } == false
     }

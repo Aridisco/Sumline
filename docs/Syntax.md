@@ -71,6 +71,10 @@ Pixels convert to physical lengths through the screen density in Settings (96 pp
 | Temperature | °C, °F, kelvin (`celsius`, `fahrenheit`) |
 | Currency | Every ECB currency: USD, EUR, GBP, JPY, CHF, CAD, AUD, CNY, SEK, NOK, DKK, PLN, CZK, HUF, RON, ISK, TRY, ILS, INR, IDR, MYR, PHP, THB, BRL, MXN, HKD, SGD, KRW, NZD, ZAR, plus BGN at its fixed euro rate (1.95583). Symbols before or after the amount: `$` `€` `£` `¥` `₹` `₩` `₺` `₪` `฿` `₱`. Names: `dollars`, `euro`, `sterling`, `yen`, `yuan`, `rupees`, `won`, `lira`, `shekels`, `baht`, `zloty`/`zł`, `forint`, `koruna`, `leu`, `lev`, `ringgit`, `rupiah`, `rand`, `francs` (`pounds` is the weight; the currency is `GBP`, `£` or `sterling`) |
 
+## Crypto
+
+`BTC`, `ETH`, `USDT`, `BNB`, `XRP`, `SOL`, `ADA`, `DOGE`, `LTC`, `USDC` (also `₿`, `bitcoin`, `ether`, `dogecoin`, …) convert like currencies, through EUR: `1 BTC in USD` uses the CoinGecko price in EUR and the ECB's EUR→USD rate. Prices are fetched only while a note names a coin, at most every 5 minutes. Prices older than an hour show `≈`; older than a day, or never fetched (offline), the line says no rate is available, never a made-up price.
+
 Currency conversions use the European Central Bank's daily reference rates. When the rates are offline or older than four days, the result shows `≈` and the tooltip says where the rates came from.
 
 ## Functions

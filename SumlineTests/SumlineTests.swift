@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 import Testing
 @testable import Sumline
 
@@ -909,6 +910,79 @@ struct SumlineTests {
         #expect(abs((lines[0].result?.amount ?? 0) - 100) < 1e-9)
         #expect(abs((lines[1].result?.amount ?? 0) - 1) < 1e-9)
         #expect(lines[2].message == CalculatorError.missingRate("THB").localizedDescription)
+    }
+
+    @Test("Crypto prices from CoinGecko convert through EUR, like any currency")
+    func cryptoConvertsThroughEuro() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let json = Data(#"{"bitcoin":{"eur":60000},"ethereum":{"eur":3000},"dogecoin":{"eur":0.15},"unknown":{"eur":5}}"#.utf8)
+        let crypto = try #require(CurrencyRates.parseCoinGecko(json, at: now))
+        let rates = CurrencyRates(perEuro: ["usd": 1.2], date: now, source: "ECB", isStale: false).merged(with: crypto, asOf: now)
+        let lines = CalculatorEngine(rates: rates).evaluate(document: "1 BTC in USD\n2 ETH in BTC\n₿0.5 in EUR\n1000 doge in EUR\n1 SOL in EUR\n3 bitcoin")
+        #expect(abs((lines[0].result?.amount ?? 0) - 72_000) < 1e-6)
+        #expect(lines[0].result?.usedRates == true)
+        #expect(abs((lines[1].result?.amount ?? 0) - 0.1) < 1e-12)
+        #expect(abs((lines[2].result?.amount ?? 0) - 30_000) < 1e-6)
+        #expect(abs((lines[3].result?.amount ?? 0) - 150) < 1e-9)
+        #expect(lines[4].message == CalculatorError.missingRate("SOL").localizedDescription, "no price is ever made up")
+        #expect(lines[5].displayResult == "3 BTC")
+        // Built-in rates carry no crypto at all.
+        #expect(engine.evaluate(document: "1 BTC in EUR")[0].message == CalculatorError.missingRate("BTC").localizedDescription)
+        #expect(CurrencyRates.parseCoinGecko(Data("not json".utf8), at: now) == nil)
+    }
+
+    @Test("Crypto prices are marked ≈ after an hour and dropped after a day")
+    func cryptoStaleness() {
+        let fetched = Date(timeIntervalSince1970: 1_800_000_000)
+        let fiat = CurrencyRates(perEuro: ["usd": 1.2], date: fetched, source: "ECB", isStale: false)
+        let crypto = CurrencyRates(perEuro: ["btc": 1.0 / 60_000], date: fetched, source: "CoinGecko", isStale: false)
+        #expect(fiat.merged(with: crypto, asOf: fetched.addingTimeInterval(600)).isStale == false)
+        #expect(fiat.merged(with: crypto, asOf: fetched.addingTimeInterval(7_200)).isStale == true)
+        #expect(fiat.merged(with: crypto, asOf: fetched.addingTimeInterval(7_200)).perEuro["btc"] != nil)
+        #expect(fiat.merged(with: crypto, asOf: fetched.addingTimeInterval(90_000)) == fiat)
+        #expect(fiat.merged(with: crypto, asOf: fetched).summary.contains("CoinGecko"))
+    }
+
+    @Test("Only notes that name a coin ask for crypto prices", arguments: [
+        ("1 BTC in EUR", true), ("₿2", true), ("x = 3 bitcoin", true), ("5 EUR in USD", false), ("Bitcoin notes", true), ("sold 3", false)
+    ])
+    func detectsCryptoUse(_ source: String, _ expected: Bool) {
+        #expect(CalculatorEngine.usesCrypto(source) == expected)
+    }
+
+    @MainActor
+    @Test("The crypto store asks at most every 5 minutes and keeps nothing on failure")
+    func cryptoStoreWithSimulatedNetwork() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let calls = OSAllocatedUnfairLock(initialState: [URL]())
+        let failing = CurrencyRateStore(cacheURL: folder.appending(path: "r.json"), cryptoCacheURL: folder.appending(path: "c.json")) { request in
+            calls.withLock { $0.append(request.url!) }
+            throw URLError(.notConnectedToInternet)
+        }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        await failing.refreshCryptoIfNeeded(now: start)
+        #expect(failing.current.perEuro["btc"] == nil)
+        #expect(calls.withLock { $0.count } == 1)
+        #expect(calls.withLock { $0.first?.host() } == "api.coingecko.com")
+
+        let json = Data(#"{"bitcoin":{"eur":60000}}"#.utf8)
+        let store = CurrencyRateStore(cacheURL: folder.appending(path: "r.json"), cryptoCacheURL: folder.appending(path: "c.json")) { request in
+            calls.withLock { $0.append(request.url!) }
+            return (json, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        await store.refreshCryptoIfNeeded(now: start)
+        await store.refreshCryptoIfNeeded(now: start.addingTimeInterval(60))
+        #expect(calls.withLock { $0.count } == 2, "the second request within 5 minutes is skipped")
+        #expect(store.current.perEuro["btc"] == 1.0 / 60_000)
+        await store.refreshCryptoIfNeeded(now: start.addingTimeInterval(301))
+        #expect(calls.withLock { $0.count } == 3)
+
+        // A fresh launch reads the cached prices without touching the network.
+        let relaunched = CurrencyRateStore(cacheURL: folder.appending(path: "r.json"), cryptoCacheURL: folder.appending(path: "c.json")) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        #expect(relaunched.current.perEuro["btc"] == 1.0 / 60_000)
     }
 
     @Test("A space groups thousands only in strict 3-digit groups")
