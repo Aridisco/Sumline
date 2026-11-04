@@ -26,7 +26,7 @@ Total = Subtotal - Discount              189 EUR
 - **Suggested fixes** that replace the broken line; obvious ones (a trailing operator, a name with spaces, a missing parenthesis) work without AI.
 - **Optional on-device AI** (Apple Intelligence): fixes for the rest, explanations, scenarios and receipt import. Every suggestion is reviewed before it changes a note, and numbers always come from the deterministic engine.
 
-The full syntax is in [docs/Syntax.md](docs/Syntax.md).
+The full syntax is in [docs/Syntax.md](docs/Syntax.md). The original requirements and research (in Italian, historical) are in [docs/PRD.md](docs/PRD.md).
 
 ## Requirements
 
