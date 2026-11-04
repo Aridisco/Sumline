@@ -167,8 +167,14 @@ struct GhostTextEditor: NSViewRepresentable {
         }
 
         /// Deferred so SwiftUI state is never mutated during `updateNSView`.
+        private var reportPending = false
+
         func reportLineFrames() {
+            // Coalesced: a sidebar animation fires a frame-change per frame, and each report relays out the whole text.
+            guard reportPending == false else { return }
+            reportPending = true
             Task { @MainActor [weak self] in
+                self?.reportPending = false
                 guard let self, let scrollView = self.scrollView,
                       let textView = scrollView.documentView as? NSTextView else { return }
                 let scrollY = scrollView.contentView.bounds.origin.y

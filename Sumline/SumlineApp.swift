@@ -28,7 +28,7 @@ struct SumlineApp: App {
                     await rates.refreshIfNeeded()
                 }
         }
-        .defaultSize(width: 560, height: 560)
+        .defaultSize(width: 707, height: 512) // ≥ sidebar ideal 248 + detail min 420 (668), so opening the sidebar never has to grow the window mid-animation
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
