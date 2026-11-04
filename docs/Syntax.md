@@ -69,7 +69,7 @@ Pixels convert to physical lengths through the screen density in Settings (96 pp
 | Area | cm², m², km², ft², ha, acre (`m2`, `sqm`, `sqft` also work) |
 | Angle | °, deg, rad |
 | Temperature | °C, °F, kelvin (`celsius`, `fahrenheit`) |
-| Currency | USD, EUR, GBP, JPY, CHF, CAD, AUD, CNY, SEK, NOK, DKK, PLN, CZK, HUF, INR, BRL, MXN, HKD, SGD, KRW, NZD, ZAR, and `$`, `€`, `£` |
+| Currency | Every ECB currency: USD, EUR, GBP, JPY, CHF, CAD, AUD, CNY, SEK, NOK, DKK, PLN, CZK, HUF, RON, ISK, TRY, ILS, INR, IDR, MYR, PHP, THB, BRL, MXN, HKD, SGD, KRW, NZD, ZAR, plus BGN at its fixed euro rate (1.95583). Symbols before or after the amount: `$` `€` `£` `¥` `₹` `₩` `₺` `₪` `฿` `₱`. Names: `dollars`, `euro`, `sterling`, `yen`, `yuan`, `rupees`, `won`, `lira`, `shekels`, `baht`, `zloty`/`zł`, `forint`, `koruna`, `leu`, `lev`, `ringgit`, `rupiah`, `rand`, `francs` (`pounds` is the weight; the currency is `GBP`, `£` or `sterling`) |
 
 Currency conversions use the European Central Bank's daily reference rates. When the rates are offline or older than four days, the result shows `≈` and the tooltip says where the rates came from.
 

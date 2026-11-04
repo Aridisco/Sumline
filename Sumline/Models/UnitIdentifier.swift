@@ -7,6 +7,7 @@ nonisolated enum UnitFamily: Sendable {
 nonisolated enum UnitIdentifier: String, CaseIterable, Codable, Sendable {
     // Currencies: rawValue is the ISO 4217 code, converted through `CurrencyRates`.
     case usd, eur, gbp, jpy, chf, cad, aud, cny, sek, nok, dkk, pln, czk, huf, inr, brl, mxn, hkd, sgd, krw, nzd, zar
+    case bgn, ron, isk, `try`, ils, idr, myr, php, thb
     case millimeter, centimeter, meter, kilometer, inch, foot, yard, mile
     case nanometer, micrometer, megameter, gigameter, terameter
     case gram, kilogram, tonne, ounce, pound
@@ -25,7 +26,8 @@ nonisolated enum UnitIdentifier: String, CaseIterable, Codable, Sendable {
 
     var family: UnitFamily {
         switch self {
-        case .usd, .eur, .gbp, .jpy, .chf, .cad, .aud, .cny, .sek, .nok, .dkk, .pln, .czk, .huf, .inr, .brl, .mxn, .hkd, .sgd, .krw, .nzd, .zar: .currency
+        case .usd, .eur, .gbp, .jpy, .chf, .cad, .aud, .cny, .sek, .nok, .dkk, .pln, .czk, .huf, .inr, .brl, .mxn, .hkd, .sgd, .krw, .nzd, .zar,
+             .bgn, .ron, .isk, .`try`, .ils, .idr, .myr, .php, .thb: .currency
         case .millimeter, .centimeter, .meter, .kilometer, .inch, .foot, .yard, .mile,
              .nanometer, .micrometer, .megameter, .gigameter, .terameter: .length
         case .gram, .kilogram, .tonne, .ounce, .pound, .nanogram, .microgram, .milligram, .megagram, .gigagram, .teragram: .mass
@@ -133,8 +135,12 @@ nonisolated enum UnitIdentifier: String, CaseIterable, Codable, Sendable {
     private static let aliases: [String: UnitIdentifier] = {
         var table: [String: UnitIdentifier] = [:]
         func add(_ unit: UnitIdentifier, _ names: String...) { names.forEach { table[$0] = unit } }
-        add(.usd, "$", "dollar", "dollars"); add(.eur, "€", "euro", "euros"); add(.gbp, "£", "pound sterling")
+        add(.usd, "$", "dollar", "dollars"); add(.eur, "€", "euro", "euros"); add(.gbp, "£", "pound sterling", "sterling")
         add(.jpy, "¥", "yen"); add(.chf, "franc", "francs", "swiss franc", "swiss francs")
+        add(.cny, "yuan", "renminbi"); add(.inr, "₹", "rupee", "rupees"); add(.krw, "₩", "won"); add(.`try`, "₺", "lira", "liras")
+        add(.ils, "₪", "shekel", "shekels"); add(.thb, "฿", "baht"); add(.php, "₱"); add(.pln, "zł", "zloty", "zlotys")
+        add(.huf, "forint", "forints"); add(.czk, "koruna"); add(.ron, "leu", "lei"); add(.bgn, "lev", "leva")
+        add(.myr, "ringgit"); add(.idr, "rupiah"); add(.zar, "rand")
         add(.millimeter, "mm", "millimeter", "millimeters", "millimetre", "millimetres")
         add(.centimeter, "cm", "centimeter", "centimeters", "centimetre", "centimetres")
         add(.meter, "m", "meter", "meters", "metre", "metres")

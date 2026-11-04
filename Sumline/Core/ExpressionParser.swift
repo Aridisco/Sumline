@@ -140,6 +140,10 @@ nonisolated struct ExpressionParser {
                 advance()
                 value.amount /= 100
                 value.isPercent = true
+            } else if case let .currency(unit) = current {
+                // `5 €`, `100¥`
+                value.unit = unit
+                advance()
             } else if case let .identifier(first) = current, case let .identifier(second) = tokens[min(index + 1, tokens.count - 1)],
                       let unit = UnitIdentifier.parse("\(first) \(second)") {
                 // Two-word units: `5 fl oz`, `3 square meters`.
@@ -151,21 +155,11 @@ nonisolated struct ExpressionParser {
                 advance()
             }
             return value
-        case .dollar:
+        case let .currency(unit):
             advance()
             guard case let .number(amount) = current else { throw CalculatorError.invalidExpression }
             advance()
-            return CalculationValue(amount: amount, unit: .usd)
-        case .euro:
-            advance()
-            guard case let .number(amount) = current else { throw CalculatorError.invalidExpression }
-            advance()
-            return CalculationValue(amount: amount, unit: .eur)
-        case .pound:
-            advance()
-            guard case let .number(amount) = current else { throw CalculatorError.invalidExpression }
-            advance()
-            return CalculationValue(amount: amount, unit: .gbp)
+            return CalculationValue(amount: amount, unit: unit)
         case let .identifier(name):
             advance()
             if name.lowercased() == "fromunix" {
@@ -298,5 +292,6 @@ nonisolated enum Token: Equatable {
     case invalid(String)
     case plus, minus, multiply, divide, modulo, power, percent
     case bitAnd, bitOr, bitXor, shiftLeft, shiftRight
-    case leftParenthesis, rightParenthesis, comma, dollar, euro, pound, end
+    case leftParenthesis, rightParenthesis, comma, end
+    case currency(UnitIdentifier)
 }

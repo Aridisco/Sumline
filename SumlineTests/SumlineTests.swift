@@ -887,6 +887,30 @@ struct SumlineTests {
         #expect(lines.map { $0.displayResult ?? "" } == ["5 Mm", "3 µg", "2 KiB", "4 Mbit", "1 fl oz"])
     }
 
+    @Test("Every ECB currency, with names and symbols before or after the amount", arguments: [
+        ("100 RON in EUR", 20.0, UnitIdentifier.eur), ("145 ISK in EUR", 1, .eur), ("48 TRY in EUR", 1, .eur),
+        ("10 ₺ in TRY", 10, .try), ("₪39 in EUR", 10, .eur), ("37.5 baht in EUR", 1, .eur), ("฿75 in EUR", 2, .eur),
+        ("₱66 in EUR", 1, .eur), ("18 800 IDR in EUR", 1, .eur), ("4.9 MYR in ringgit", 4.9, .myr),
+        ("5 €", 5, .eur), ("100¥", 100, .jpy), ("₹910 in EUR", 10, .eur), ("₩1 480 in EUR", 1, .eur),
+        ("2 sterling in GBP", 2, .gbp), ("3 yuan", 3, .cny), ("10 zł", 10, .pln), ("1 EUR in BGN", 1.95583, .bgn),
+        ("5 pounds in kg", 2.26796185, .kilogram)
+    ])
+    func allECBCurrencies(_ source: String, _ expected: Double, _ unit: UnitIdentifier) throws {
+        let result = try #require(engine.evaluate(document: source).last?.result)
+        #expect(abs(result.amount - expected) < 1e-6 * max(1, abs(expected)))
+        #expect(result.unit == unit)
+    }
+
+    @Test("The lev keeps its fixed euro rate even with live ECB rates that no longer list it")
+    func bulgarianLevIsFixed() throws {
+        let xml = "<Cube time='2026-11-03'><Cube currency='RON' rate='5.08'/><Cube currency='USD' rate='1.16'/></Cube>"
+        let rates = try #require(CurrencyRates.parseECB(xml))
+        let lines = CalculatorEngine(rates: rates).evaluate(document: "195.583 BGN in EUR\n5.08 RON in EUR\n1 THB in EUR")
+        #expect(abs((lines[0].result?.amount ?? 0) - 100) < 1e-9)
+        #expect(abs((lines[1].result?.amount ?? 0) - 1) < 1e-9)
+        #expect(lines[2].message == CalculatorError.missingRate("THB").localizedDescription)
+    }
+
     @Test("A space groups thousands only in strict 3-digit groups")
     func spaceThousands() {
         let lines = engine.evaluate(document: "1 000 000 + 1\n12 34\n1234 567")

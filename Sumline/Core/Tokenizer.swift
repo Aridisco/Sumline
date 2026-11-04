@@ -123,10 +123,9 @@ nonisolated enum Tokenizer {
         case "(": .leftParenthesis
         case ")": .rightParenthesis
         case ",": .comma
-        case "$": .dollar
-        case "€": .euro
-        case "£": .pound
-        default: .invalid(String(symbol))
+        default:
+            // $ € £ ¥ ₹ ₩ ₺ ₪ ฿ ₱ before or after an amount.
+            if let unit = UnitIdentifier.parse(String(symbol)), unit.family == .currency { .currency(unit) } else { .invalid(String(symbol)) }
         }
     }
 }
