@@ -19,8 +19,10 @@ Total = Subtotal - Discount              189 EUR
 
 - **Line-by-line evaluation** with variables, percentages, `sum`/`avg` blocks, comments and labels.
 - **Errors that say what to fix:** each broken line shows its diagnostic ("Missing a number after +."), and lines that depend on it point at the line that broke.
-- **Units and conversions:** length, mass, volume, time, data, area, angles, temperature and 22 currencies with daily European Central Bank rates (cached; stale rates are marked `≈`).
+- **Units and conversions:** length, mass, volume, time, data (bits, bytes, KiB…), area, angles and temperature, with SI prefixes (`5 Mm`, `20 µs`).
+- **Currencies and crypto:** every European Central Bank currency (31, with symbols and names) at daily rates, and ten coins (`1 BTC in USD`) at CoinGecko prices fetched only when a note names one. Rates are cached; stale ones are marked `≈`.
 - **Math functions**, scales (`5k`, `2M`), dates (`today + 2 weeks`) and time zones (`now in Tokyo`).
+- **Programmer math:** binary, octal and hex input and output (`0x1F in bin`), bitwise operators (`&`, `|`, `xor`, `<<`, `>>`) and scientific notation (`5300 in sci`).
 - **Notes** saved locally, with search, rename, duplicate, delete with undo, and `.sumline` files you can open from Finder. `.numi` and plain-text files can be imported.
 - **Native macOS:** warm light and dark themes with serif headings, results that stay aligned with wrapped lines, keyboard shortcuts, a menu bar extra and a global ⌃⌥N hotkey.
 - **Suggested fixes** that replace the broken line; obvious ones (a trailing operator, a name with spaces, a missing parenthesis) work without AI.
@@ -37,8 +39,8 @@ The full syntax is in [docs/Syntax.md](docs/Syntax.md). The original requirement
 ## Build and run
 
 ```bash
-git clone <repository-url>
-cd sumline
+git clone https://github.com/Aridisco/Sumline.git
+cd Sumline
 open Sumline.xcodeproj
 ```
 
@@ -57,7 +59,7 @@ Code signing uses Xcode's automatic signing; pick your own team in the target's 
 | `Sumline/Core` | Tokenizer, parser, evaluator, units, functions, time zones; pure Swift, no UI |
 | `Sumline/Models` | Values, lines, units, currency rates |
 | `Sumline/Notes` | Note model and file-backed store |
-| `Sumline/Rates` | ECB rate fetching and cache |
+| `Sumline/Rates` | ECB rate and CoinGecko price fetching and cache |
 | `Sumline/UI` | SwiftUI views, the AppKit text editor bridge, commands, settings |
 | `Sumline/AI` | Optional on-device AI features |
 | `SumlineTests`, `SumlineUITests` | Swift Testing unit tests and XCTest UI tests |
@@ -69,7 +71,7 @@ Code signing uses Xcode's automatic signing; pick your own team in the target's 
 
 ## Privacy
 
-No accounts, analytics or tracking. Notes stay on your Mac; the only network request fetches exchange rates. Details in [PRIVACY.md](PRIVACY.md).
+No accounts, analytics or tracking. Notes stay on your Mac; the only network requests fetch exchange rates (ECB) and, when a note names a coin, crypto prices (CoinGecko). Neither request contains your notes. Details in [PRIVACY.md](PRIVACY.md).
 
 ## Acknowledgements
 
