@@ -20,6 +20,8 @@ enum SumlineSettings {
     static let defaultSuggestionDelay = 0.34
     /// "terracotta" or "multicolor": the wave SumTools plays on applied changes.
     static let sumToolsEffectKey = "sumToolsEffect"
+    /// "short", "medium" or "slow" (`TextWaveTiming.Speed`).
+    static let sumToolsSpeedKey = "sumToolsSpeed"
 
     // Behavior
     /// "closed", "open" or "last".
@@ -82,7 +84,8 @@ private struct AISettings: View {
     @AppStorage(SumlineSettings.unitRewritesKey) private var unitRewrites = true
     @AppStorage(SumlineSettings.suggestionDelayKey) private var delay = SumlineSettings.defaultSuggestionDelay
     @AppStorage(SumlineSettings.sumToolsEffectKey) private var effect = "terracotta"
-    @State private var effectPreviewStart: Date?
+    @AppStorage(SumlineSettings.sumToolsSpeedKey) private var speed = TextWaveTiming.Speed.medium.rawValue
+    @State private var tryToken = 0
 
     var body: some View {
         Form {
@@ -117,23 +120,16 @@ private struct AISettings: View {
                     Text("Terracotta").tag("terracotta")
                     Text("Multicolor").tag("multicolor")
                 }
-                HStack {
-                    Text("total = hotel + fuel")
-                        .monospacedDigit()
-                        .padding(.vertical, 4)
-                        .padding(.horizontal, 6)
-                        .overlay {
-                            if let effectPreviewStart { SumToolsWave(start: effectPreviewStart) }
-                        }
-                    Spacer()
-                    Button("Try Effect") {
-                        let start = Date()
-                        effectPreviewStart = start
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .seconds(SumToolsWave.duration))
-                            if effectPreviewStart == start { effectPreviewStart = nil }
-                        }
-                    }
+                Picker("Speed", selection: $speed) {
+                    Text("Short").tag(TextWaveTiming.Speed.short.rawValue)
+                    Text("Medium").tag(TextWaveTiming.Speed.medium.rawValue)
+                    Text("Slow").tag(TextWaveTiming.Speed.slow.rawValue)
+                }
+                HStack(alignment: .top) {
+                    WaveSampleView(playToken: tryToken)
+                        .frame(height: 70)
+                        .accessibilityHidden(true)
+                    Button("Try Effect") { tryToken += 1 }
                 }
             }
         }

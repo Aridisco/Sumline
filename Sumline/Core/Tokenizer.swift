@@ -46,6 +46,9 @@ nonisolated enum Tokenizer {
                 // "multiplied by", "divide by": the "by" is part of the operator.
                 if identifier.lowercased() == "by", result.last == .multiply || result.last == .divide { continue }
                 result.append(wordToken(for: identifier))
+            } else if (character == "<" || character == ">"), index + 1 < characters.count, characters[index + 1] == character {
+                result.append(character == "<" ? .shiftLeft : .shiftRight)
+                index += 2
             } else {
                 result.append(symbolToken(for: character))
                 index += 1
@@ -102,6 +105,7 @@ nonisolated enum Tokenizer {
         case "times", "mul", "multiplied": .multiply
         case "divide", "divided": .divide
         case "mod": .modulo
+        case "xor": .bitXor
         default: .identifier(word)
         }
     }
@@ -114,6 +118,8 @@ nonisolated enum Tokenizer {
         case "/": .divide
         case "^": .power
         case "%": .percent
+        case "&": .bitAnd
+        case "|": .bitOr
         case "(": .leftParenthesis
         case ")": .rightParenthesis
         case ",": .comma

@@ -16,7 +16,7 @@ nonisolated struct ExpressionParser {
     }
 
     mutating func parse() throws -> CalculationValue {
-        let value = try parseAddition()
+        let value = try parseExpression()
         guard current == .end else { throw CalculatorError.invalidExpression }
         guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
         return value
@@ -26,6 +26,47 @@ nonisolated struct ExpressionParser {
 
     private mutating func advance() {
         index += 1
+    }
+
+    /// Bitwise operators bind looser than `+ -`, loosest last, as in C: shifts, `&`, `xor`, `|`.
+    private static let bitwiseLevels: [[Token]] = [[.bitOr], [.bitXor], [.bitAnd], [.shiftLeft, .shiftRight]]
+
+    private mutating func parseExpression(level: Int = 0) throws -> CalculationValue {
+        guard level < Self.bitwiseLevels.count else { return try parseAddition() }
+        var value = try parseExpression(level: level + 1)
+        while Self.bitwiseLevels[level].contains(current) {
+            let operation = current
+            advance()
+            value = try Self.bitwise(value, try parseExpression(level: level + 1), operation: operation)
+        }
+        return value
+    }
+
+    /// Whole numbers that fit in 64 bits, as signed integers.
+    private static func bitwise(_ lhs: CalculationValue, _ rhs: CalculationValue, operation: Token) throws -> CalculationValue {
+        func integer(_ value: CalculationValue) throws -> Int64 {
+            guard value.units.isEmpty, value.date == nil, value.isPercent == false,
+                  value.amount == value.amount.rounded() else { throw CalculatorError.bitwiseNeedsWholeNumbers }
+            guard let integer = Int64(exactly: value.amount) else { throw CalculatorError.bitwiseOverflow }
+            return integer
+        }
+        let a = try integer(lhs), b = try integer(rhs)
+        let result: Int64
+        switch operation {
+        case .bitAnd: result = a & b
+        case .bitOr: result = a | b
+        case .bitXor: result = a ^ b
+        case .shiftLeft, .shiftRight:
+            guard (0..<64).contains(b) else { throw CalculatorError.bitwiseOverflow }
+            if operation == .shiftRight {
+                result = a >> b
+            } else {
+                result = a << b
+                guard result >> b == a else { throw CalculatorError.bitwiseOverflow }
+            }
+        default: throw CalculatorError.invalidExpression
+        }
+        return CalculationValue(amount: Double(result), unit: nil)
     }
 
     private mutating func parseAddition() throws -> CalculationValue {
@@ -132,11 +173,11 @@ nonisolated struct ExpressionParser {
                 // `sqrt(16)` or `sqrt 16`; without parentheses the argument binds like a power operand.
                 guard current == .leftParenthesis else { return try function.apply(parsePower()) }
                 advance()
-                let argument = try parseAddition()
+                let argument = try parseExpression()
                 // `root(3, 27)`: the only two-argument form, degree first.
                 if current == .comma, name.lowercased() == "root" {
                     advance()
-                    let radicand = try parseAddition()
+                    let radicand = try parseExpression()
                     guard current == .rightParenthesis else { throw unclosedParenthesisError }
                     advance()
                     return try MathFunction.root(degree: argument, of: radicand)
@@ -152,7 +193,7 @@ nonisolated struct ExpressionParser {
             throw CalculatorError.unknownVariable(name)
         case .leftParenthesis:
             advance()
-            let value = try parseAddition()
+            let value = try parseExpression()
             guard current == .rightParenthesis else { throw unclosedParenthesisError }
             advance()
             return value
@@ -177,6 +218,11 @@ nonisolated struct ExpressionParser {
         case .divide: "/"
         case .modulo: "mod"
         case .power: "^"
+        case .bitAnd: "&"
+        case .bitOr: "|"
+        case .bitXor: "xor"
+        case .shiftLeft: "<<"
+        case .shiftRight: ">>"
         default: nil
         }
     }
@@ -245,5 +291,6 @@ nonisolated enum Token: Equatable {
     case identifier(String)
     case invalid(String)
     case plus, minus, multiply, divide, modulo, power, percent
+    case bitAnd, bitOr, bitXor, shiftLeft, shiftRight
     case leftParenthesis, rightParenthesis, comma, dollar, euro, pound, end
 }

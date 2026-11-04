@@ -10,8 +10,6 @@ struct CalculatorDocumentView: View {
     @Binding var preview: SumToolsPreview?
     var applyPreviewToken = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var waveLines: Set<Int> = []
-    @State private var waveStart: Date?
     @State private var text = ""
     @State private var lines: [CalculationLine] = []
     @State private var lineFrames: [CGRect] = []
@@ -46,7 +44,7 @@ struct CalculatorDocumentView: View {
                     animatesGhost: animations,
                     preview: preview,
                     applyPreviewToken: applyPreviewToken,
-                    onPreviewApplied: startWave,
+                    onPreviewApplied: { preview = nil },
                     onPreviewDiscarded: { preview = nil },
                     onTextChanged: { updatedText in
                         text = updatedText
@@ -57,7 +55,6 @@ struct CalculatorDocumentView: View {
                     onLineFramesChange: { lineFrames = $0 },
                     onCaretLineChange: { caretLine = $0 }
                 )
-                .overlay(alignment: .topLeading) { waveOverlay }
                 .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
                 .accessibilityLabel("Calculation editor")
 
@@ -147,32 +144,6 @@ struct CalculatorDocumentView: View {
     private var displayedLines: [CalculationLine] {
         guard let preview else { return lines }
         return CalculatorEngine(rates: rates.current).evaluate(document: preview.text)
-    }
-
-    @ViewBuilder private var waveOverlay: some View {
-        if let waveStart, animations {
-            ZStack(alignment: .topLeading) {
-                ForEach(waveLines.sorted().filter { $0 < lineFrames.count }, id: \.self) { index in
-                    let frame = lineFrames[index]
-                    SumToolsWave(start: waveStart)
-                        .frame(height: frame.height)
-                        .offset(y: frame.minY)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .clipped()
-        }
-    }
-
-    private func startWave(_ lines: Set<Int>) {
-        preview = nil
-        let start = Date()
-        waveLines = lines
-        waveStart = start
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(SumToolsWave.duration))
-            if waveStart == start { waveStart = nil }
-        }
     }
 
     private func copyResult(_ line: CalculationLine) {

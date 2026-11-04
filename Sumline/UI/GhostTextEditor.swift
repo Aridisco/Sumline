@@ -10,11 +10,11 @@ struct GhostTextEditor: NSViewRepresentable {
     /// Pause after typing before asking for a suggestion (Settings › AI).
     var suggestionDelay: Double = SumlineSettings.defaultSuggestionDelay
     var animatesGhost = true
-    /// A SumTools rewrite shown read-only, its changed lines tinted, until Tab applies it or Esc discards it.
+    /// A SumTools rewrite shown read-only, its changed characters tinted, until Tab applies it or Esc discards it.
     var preview: SumToolsPreview?
     /// Incremented by the SumTools popover's Apply button.
     var applyPreviewToken = 0
-    var onPreviewApplied: (Set<Int>) -> Void = { _ in }
+    var onPreviewApplied: () -> Void = {}
     var onPreviewDiscarded: () -> Void = {}
     let onTextChanged: (String) -> Void
     let onEligiblePause: (String) -> Void
@@ -63,9 +63,10 @@ struct GhostTextEditor: NSViewRepresentable {
         guard let textView = scrollView.documentView as? PredictiveTextView else { return }
         let coordinator = context.coordinator
         if let preview, preview != coordinator.appliedPreview {
-            if textView.isEditable || textView.string != preview.text || textView.previewLines != preview.changedLines {
+            let ranges = TextDiff.changedRanges(from: text, to: preview.text)
+            if textView.isEditable || textView.string != preview.text || textView.previewRanges != ranges {
                 coordinator.isApplyingExternalText = true
-                textView.previewLines = preview.changedLines
+                textView.previewRanges = ranges
                 textView.isEditable = false
                 textView.setContent(preview.text)
                 coordinator.isApplyingExternalText = false
@@ -83,7 +84,7 @@ struct GhostTextEditor: NSViewRepresentable {
         if textView.isEditable == false {
             // The preview was discarded: back to the note as it is.
             coordinator.isApplyingExternalText = true
-            textView.previewLines = []
+            textView.previewRanges = nil
             textView.isEditable = true
             textView.setContent(text)
             coordinator.isApplyingExternalText = false
@@ -217,18 +218,20 @@ struct GhostTextEditor: NSViewRepresentable {
             view.insertText(ghost, replacementRange: target)
         }
 
-        /// One undoable edit (⌘Z restores the note), then the wave runs on the changed lines.
+        /// One undoable edit (⌘Z restores the note), then the wave runs on the changed characters.
         func applyPreview() {
             guard let view = textView, let preview = parent.preview else { return }
             appliedPreview = preview
+            let changed = TextDiff.changedRanges(from: parent.text, to: preview.text)
             isApplyingExternalText = true
-            view.previewLines = []
+            view.previewRanges = nil
             view.isEditable = true
             view.setContent(parent.text)
             isApplyingExternalText = false
             view.insertText(preview.text, replacementRange: NSRange(location: 0, length: (view.string as NSString).length))
             view.undoManager?.setActionName("SumTools")
-            parent.onPreviewApplied(preview.changedLines)
+            view.wave.play(ranges: changed)
+            parent.onPreviewApplied()
         }
 
         func dismissGhost() {
@@ -266,8 +269,9 @@ fileprivate final class PredictiveTextView: NSTextView {
     var onDismissGhost: (() -> Void)?
     var onApplyPreview: (() -> Void)?
     var onDiscardPreview: (() -> Void)?
-    /// Lines of a SumTools preview, tinted; the view is read-only while it is shown.
-    var previewLines: Set<Int> = []
+    /// Changed characters of a SumTools preview, tinted; nil when no preview is shown (the view is read-only while one is).
+    var previewRanges: [NSRange]?
+    lazy var wave = TextWaveController(textView: self)
     var ghostText: String? {
         didSet {
             if ghostText != oldValue { fadeInGhost() }
@@ -314,7 +318,7 @@ fileprivate final class PredictiveTextView: NSTextView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if isEditable == false, previewLines.isEmpty == false {
+        if isEditable == false, previewRanges != nil {
             switch event.keyCode {
             case 48: onApplyPreview?() // Tab
             case 53: onDiscardPreview?() // Escape
@@ -357,6 +361,7 @@ fileprivate final class PredictiveTextView: NSTextView {
 
     override func didChangeText() {
         super.didChangeText()
+        wave.finish() // typing, ⌘Z or any edit ends the wave at once
         needsDisplay = true // clears the placeholder on the first keystroke
     }
 
@@ -387,6 +392,7 @@ fileprivate final class PredictiveTextView: NSTextView {
     }
 
     func setContent(_ value: String) {
+        wave.finish()
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = 6
         let attributes: [NSAttributedString.Key: Any] = [
@@ -407,12 +413,13 @@ fileprivate final class PredictiveTextView: NSTextView {
         let heading = SumlineAppearance.headingFont(size: baseFontSize)
         textStorage.beginEditing()
         let isHeading = { (range: NSRange) in text.substring(with: range).trimmingCharacters(in: .whitespaces).hasPrefix("#") }
-        var lineIndex = 0
+        let ink = textColor ?? SumlineAppearance.inkColor
         text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, enclosing, _ in
             textStorage.addAttribute(.font, value: isHeading(range) ? heading : body, range: enclosing)
-            let color = self.previewLines.contains(lineIndex) ? SumlineAppearance.previewColor : (self.textColor ?? SumlineAppearance.inkColor)
-            textStorage.addAttribute(.foregroundColor, value: color, range: enclosing)
-            lineIndex += 1
+            textStorage.addAttribute(.foregroundColor, value: ink, range: enclosing)
+        }
+        for range in previewRanges ?? [] where NSMaxRange(range) <= text.length {
+            textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.previewColor, range: range)
         }
         textStorage.endEditing()
         let caretLine = text.lineRange(for: NSRange(location: min(selectedRange().location, text.length), length: 0))

@@ -22,6 +22,10 @@ Every line is evaluated on its own, top to bottom. Results appear in the right c
 - Scales: `5k`, `2M` (capital M is a million; `2m` is metres), `3 thousand`, `million`, `billion`/`bn`, `trillion`.
 - Constants: `pi`, `e`.
 
+## Bitwise
+
+`&` (and), `|` (or), `xor`, `<<`, `>>` work on whole numbers that fit in 64 bits: `0xF0 | 0x0F in hex` = `0xFF`, `1 << 4` = 16. `xor` is a word because `^` is the power. They bind looser than `+ -`, as in C (shifts, then `&`, then `xor`, then `|`), so `1 << 2 + 1` = 8. Fractions or units give an error.
+
 ## Variables
 
 ```

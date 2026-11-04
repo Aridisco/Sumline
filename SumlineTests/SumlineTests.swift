@@ -100,7 +100,7 @@ struct SumlineTests {
     }
 
     @Test("Rejects unsupported symbols instead of truncating the expression", arguments: [
-        "2 @ 3", "8 = 8", "4 ! 2", "1 & 1"
+        "2 @ 3", "8 = 8", "4 ! 2", "1 ~ 1"
     ])
     func rejectsUnsupportedSymbols(_ source: String) {
         let line = engine.evaluate(document: source)[0]
@@ -811,6 +811,29 @@ struct SumlineTests {
         #expect(lines[1].result?.date == Date(timeIntervalSince1970: 0))
         #expect(lines[2].result == nil)
         #expect(lines[3].message == CalculatorError.reservedName("fromunix").localizedDescription)
+    }
+
+    @Test("Bitwise operators bind looser than + -, as in C", arguments: [
+        ("6 & 3", 2.0), ("6 | 3", 7), ("6 xor 3", 5), ("1 << 4", 16), ("256 >> 2", 64), ("-8 >> 1", -4),
+        ("1 + 2 & 3", 3), ("1 << 2 + 1", 8), ("1 | 2 xor 3 & 4", 3), ("(1 | 2) * 2", 6), ("0b1100 & 0b1010", 8),
+        ("sqrt(16 | 9)", 5)
+    ])
+    func bitwise(_ source: String, _ expected: Double) throws {
+        #expect(try #require(engine.evaluate(document: source)[0].result).amount == expected)
+    }
+
+    @Test("Bitwise results show in other bases; fractions, units and 64-bit overflow are errors")
+    func bitwiseFormatsAndErrors() {
+        let lines = engine.evaluate(document: "0xF0 | 0x0F in hex\n0b1100 xor 0b1010 in bin\n1.5 & 1\n5 kg | 1\n1 << 64\n1 << 63\n2^63 & 1\n5 &\n2 < 3")
+        #expect(lines[0].displayResult == "0xFF")
+        #expect(lines[1].displayResult == "0b110")
+        #expect(lines[2].message == CalculatorError.bitwiseNeedsWholeNumbers.localizedDescription)
+        #expect(lines[3].message == CalculatorError.bitwiseNeedsWholeNumbers.localizedDescription)
+        #expect(lines[4].message == CalculatorError.bitwiseOverflow.localizedDescription)
+        #expect(lines[5].message == CalculatorError.bitwiseOverflow.localizedDescription)
+        #expect(lines[6].message == CalculatorError.bitwiseOverflow.localizedDescription)
+        #expect(lines[7].message == "Missing a number after &.")
+        #expect(lines[8].result == nil)
     }
 
     @Test("A space groups thousands only in strict 3-digit groups")

@@ -13,6 +13,8 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
     case dependsOnError(name: String, line: Int)
     case missingOperand(String)
     case missingParenthesis
+    case bitwiseNeedsWholeNumbers
+    case bitwiseOverflow
 
     var errorDescription: String? {
         switch self {
@@ -29,6 +31,8 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
         case let .dependsOnError(name, line): "Depends on \(name), which has an error on line \(line)."
         case let .missingOperand(symbol): "Missing a number after \(symbol)."
         case .missingParenthesis: "Missing a closing parenthesis."
+        case .bitwiseNeedsWholeNumbers: "Bitwise operators need whole numbers without units."
+        case .bitwiseOverflow: "This doesn’t fit in 64 bits."
         }
     }
 }
