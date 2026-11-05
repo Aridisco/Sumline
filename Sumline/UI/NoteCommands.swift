@@ -5,11 +5,15 @@ struct NoteCommands {
     let newNote: () -> Void
     let importNote: () -> Void
     let exportNote: () -> Void
+    let exportMarkdown: () -> Void
+    let exportPDF: () -> Void
+    let printNote: () -> Void
     let openSumTools: () -> Void
     /// nil when no note is selected, which disables the menu item.
     let renameNote: (() -> Void)?
     let duplicateNote: (() -> Void)?
     let deleteNote: (() -> Void)?
+    let saveAsTemplate: (() -> Void)?
 }
 
 /// Actions of the focused editor.
@@ -47,6 +51,12 @@ struct NoteMenuCommands: Commands {
         CommandGroup(replacing: .saveItem) {
             Button("Export…") { noteCommands?.exportNote() }
                 .keyboardShortcut("s", modifiers: .command)
+            Button("Export as Markdown…") { noteCommands?.exportMarkdown() }
+                .disabled(noteCommands?.saveAsTemplate == nil)
+            Button("Export as PDF…") { noteCommands?.exportPDF() }
+                .disabled(noteCommands?.saveAsTemplate == nil)
+            Button("Save as Template") { noteCommands?.saveAsTemplate?() }
+                .disabled(noteCommands?.saveAsTemplate == nil)
             Divider()
             // Context-menu actions, reachable from the keyboard too.
             Button("Rename Note…") { noteCommands?.renameNote?() }
@@ -58,6 +68,11 @@ struct NoteMenuCommands: Commands {
             Button("Delete Note…") { noteCommands?.deleteNote?() }
                 .keyboardShortcut(.delete, modifiers: [.command, .shift])
                 .disabled(noteCommands?.deleteNote == nil)
+        }
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") { noteCommands?.printNote() }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(noteCommands?.saveAsTemplate == nil)
         }
     }
 }

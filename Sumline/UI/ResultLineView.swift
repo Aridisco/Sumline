@@ -25,11 +25,16 @@ struct ResultLineView: View {
             } else if let result = line.formattedResult(precision: precision) {
                 let dependsOnRates = line.result?.usedRates == true
                 // "≈" flags a currency conversion made with offline or outdated rates.
+                // One click copies the value with its unit; the context menu keeps the other actions.
                 Text(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result)
                     .foregroundStyle(SumlineAppearance.result)
+                    .onTapGesture { onCopy(line) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")
-                    .help(dependsOnRates ? rates.current.summary : "")
+                    .accessibilityHint("Copies the result")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onCopy(line) }
+                    .help(dependsOnRates ? "\(rates.current.summary) Click to copy." : "Click to copy")
                     .accessibilityIdentifier("result-\(line.id)")
                     .contentTransition(reduceMotion ? .opacity : .numericText())
                     .animation(animations == false ? nil : reduceMotion ? .linear(duration: 0.12) : .smooth(duration: 0.2), value: result)

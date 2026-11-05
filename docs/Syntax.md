@@ -50,6 +50,23 @@ Names start with a letter or `_` and can't contain spaces (use `per_person`, not
 
 A blank line starts a new block. `sum` / `total`, `avg` / `average` work on the block above; `prev` is the previous result; `sum in USD - 4%` converts and discounts the total.
 
+`subtotal` adds up the lines since the last `#` heading or the last `subtotal`, whatever blank lines lie between. `total` then adds up the subtotals above it; with no subtotal above, `total` is the same as `sum`.
+
+```
+# Food
+Groceries: 120 EUR
+Restaurant: 45 EUR
+subtotal                  // 165 EUR
+
+# Travel
+Train: 60 EUR
+subtotal                  // 60 EUR
+
+total                     // 225 EUR
+```
+
+`sum` only sees the block since the last blank line and doesn't count subtotal lines; `subtotal` follows headings instead of blank lines.
+
 ## Units and conversion
 
 Convert with `in`: `4 cm in inches`, `100 °C in °F`, `2 GB in MB`.
@@ -81,6 +98,15 @@ Currency conversions use the European Central Bank's daily reference rates. When
 
 `sqrt`, `cbrt`, `abs`, `round`, `ceil`, `floor`, `log` (base 10), `ln`, `sin`, `cos`, `tan` (radians, or degrees with `°`/`deg`), `asin`, `acos`, `atan` (result in rad), `sinh`, `cosh`, `tanh`, `fact`. Parentheses are optional: `sqrt 16`, `sin 30°`. `root(3, 27)` = 3 takes the degree first (`root 16` alone is a square root); the comma needs a space after it, since `3,5` is a decimal comma.
 
+### Your own functions
+
+```
+area(w, h) = w * h
+area(3 m, 4 m)            // 12 m²
+```
+
+A definition line works below it in the same note and shows no result. Functions take any number of arguments (a space after each comma), can use variables defined above the call, and can call other functions, but not themselves. For functions every note can use, add one definition per line in Settings › General › Functions; a note's own definition with the same name wins. Like variables, a function can't take the name of a constant, unit or built-in function.
+
 ## Dates and times
 
 | Write | Result |
@@ -90,12 +116,19 @@ Currency conversions use the European Central Bank's daily reference rates. When
 | `fromunix 1700000000` | A Unix timestamp as a local date and time |
 | `2:30 pm HKT in Berlin`, `9:00 in New York`, `now in Tokyo` | The time in another zone (abbreviations, IANA names like `Europe/Rome`, or city names) |
 
+## Templates
+
+A template is a note with fields written as `{{Name}}`: `Rent = {{Rent}}`. A field is just a name; the same name used twice is asked once. Pick a template in the ⌘N gallery (the preview shows example values and their results), fill in every field (Create stays off until you do) and Sumline makes a new note. Turn any note into your own template with More › Save as Template; its `{{…}}` become the fields. Your templates are saved in `templates.json` next to your notes. With Apple Intelligence on, the gallery can also write one from a description; only lines that calculate are kept.
+
+Clicking a result copies it with its unit (`12.5 kg`); right-click for the other actions.
+
 ## Keyboard
 
 | Shortcut | Action |
 |---|---|
-| ⌘N | New note |
-| ⌘O / ⌘S | Open (`.sumline`, `.numi`, text) / Export `.sumline` |
+| ⌘N | New note: opens the template gallery with Blank selected, so Return makes an empty note |
+| ⌘O / ⌘S | Open (`.sumline`, `.numi`, text) / Export `.sumline` (File also has Export as Markdown and PDF) |
+| ⌘P | Print the note with its results |
 | ⇧⌘C | Copy the current line's result |
 | ⌥⌘C | Copy the whole note with results (tab-separated) |
 | ⌃⌥N | Bring Sumline forward from any app (can be turned off in Settings) |

@@ -6,21 +6,26 @@ extension UTType {
     static let sumlineNote = UTType(exportedAs: "com.arielefumagalli.sumline.note", conformingTo: .plainText)
     /// Notes from the Numi app (same plain-text syntax); import only, the format is not ours to declare.
     static let numi = UTType(filenameExtension: "numi", conformingTo: .plainText) ?? .plainText
+    static let markdownText = UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText
 }
 
-struct SumlineTextDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.sumlineNote, .numi, .plainText] }
-    var text: String
+/// A note ready to write: `.sumline` text, Markdown or PDF, made when the user picks the format.
+struct SumlineExportFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.sumlineNote, .markdownText, .pdf] }
+    var data: Data
+    var contentType: UTType
 
-    init(text: String) {
-        self.text = text
+    init(data: Data, contentType: UTType) {
+        self.data = data
+        self.contentType = contentType
     }
 
     init(configuration: ReadConfiguration) throws {
-        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+        data = configuration.file.regularFileContents ?? Data()
+        contentType = configuration.contentType
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(text.utf8))
+        FileWrapper(regularFileWithContents: data)
     }
 }

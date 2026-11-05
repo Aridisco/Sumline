@@ -33,6 +33,26 @@ struct SumlineGeneratedNoteMetadata: Sendable {
     var tags: [String]
 }
 
+@Generable(description: "A reusable Sumline note template. Values the user supplies are {{Field name}} placeholders.")
+struct SumlineGeneratedTemplate: Sendable {
+    @Guide(description: "A short title in English.")
+    var title: String
+    @Guide(description: "One sentence saying what the template calculates.")
+    var summary: String
+    @Guide(description: "Sumline source lines: '# Heading', 'Name = expression' (names without spaces), labels like 'Tax: Net * VAT', units and currencies, %, sum, subtotal, total. Put every user value in a placeholder, like 'Rent = {{Rent}}'. No results, no Markdown.")
+    var lines: [String]
+    @Guide(description: "One entry per placeholder used in the lines.")
+    var fields: [SumlineGeneratedTemplateField]
+}
+
+@Generable(description: "A placeholder and a realistic example value for it.")
+struct SumlineGeneratedTemplateField: Sendable {
+    @Guide(description: "The name exactly as written between {{ and }}.")
+    var name: String
+    @Guide(description: "An example value with its unit or currency if it has one, like '950 EUR', '6.5' or '15'.")
+    var example: String
+}
+
 @Generable(description: "A receipt extraction proposal that the user must review before saving.")
 struct SumlineGeneratedReceipt: Sendable {
     var merchant: String

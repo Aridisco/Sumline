@@ -181,6 +181,43 @@ actor SumlineAIService: SumlineAIProviding {
         return SumlinePrediction(continuation: completion, source: .onDevice)
     }
 
+    /// nil when nothing the model wrote calculates. Requires Apple Intelligence; the gallery hides the field without it.
+    func generateTemplate(description: String) async throws -> SumlineTemplate? {
+        guard availability() == .available else { return nil }
+        try Task.checkCancellation()
+        let session = LanguageModelSession(
+            model: .default,
+            instructions: "You write templates for Sumline, a deterministic calculator. Each line is one Sumline calculation, heading or // comment. Never state calculated results. Keep units and currencies explicit, in English."
+        )
+        let response = try await session.respond(to: description, generating: SumlineGeneratedTemplate.self)
+        try Task.checkCancellation()
+        let example = Dictionary(response.content.fields.map { ($0.name.trimmingCharacters(in: .whitespaces), $0.example) }) { first, _ in first }
+        let lines = Self.validTemplateLines(response.content.lines, example: example)
+        guard lines.contains(where: { $0.hasPrefix("#") == false && $0.hasPrefix("//") == false && $0.isEmpty == false }) else { return nil }
+        let text = lines.joined(separator: "\n")
+        let used = Set(TemplateFiller.placeholders(in: text))
+        return SumlineTemplate(id: UUID().uuidString, title: response.content.title, summary: response.content.summary,
+                               category: .mine, text: text, example: example.filter { used.contains($0.key) })
+    }
+
+    /// Like `validate`: a template line is kept only if, filled with the example, it calculates after the lines kept so far.
+    nonisolated static func validTemplateLines(_ lines: [String], example: [String: String]) -> [String] {
+        let engine = CalculatorEngine()
+        var kept: [String] = []
+        var filled: [String] = []
+        for raw in lines where raw.contains(where: \.isNewline) == false {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard let filledLine = TemplateFiller.fill(line, with: example) else { continue }
+            let keep = line.isEmpty || line.hasPrefix("#") || line.hasPrefix("//")
+                || engine.evaluate(document: (filled + [filledLine]).joined(separator: "\n")).last?.result != nil
+            if keep {
+                kept.append(line)
+                filled.append(filledLine)
+            }
+        }
+        return kept
+    }
+
     nonisolated static func validate(_ proposal: SumlineProposal, against existingDocument: String = "") -> SumlineProposal {
         let engine = CalculatorEngine()
         let lines = proposal.lines.compactMap { raw -> String? in

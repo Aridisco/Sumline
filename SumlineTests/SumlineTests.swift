@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import os
+import PDFKit
 import Testing
 @testable import Sumline
 
@@ -1019,4 +1020,135 @@ private struct ControllerTestProvider: SumlineAIProviding {
 
     nonisolated func metadata(for text: String) async throws -> SumlineNoteMetadata { .empty }
     nonisolated func predictCompletion(for document: String, line: Int) async throws -> SumlinePrediction? { nil }
+}
+
+struct SubtotalAndFunctionTests {
+    private let engine = CalculatorEngine(functionLibrary: "")
+
+    @Test("subtotal sums its section; total sums the subtotals across blank lines")
+    func subtotalsAndTotal() {
+        let lines = engine.evaluate(document: "# Food\n10 EUR\n20 EUR\nsubtotal\n\n# Travel\n5 EUR\nsubtotal\n\ntotal")
+        #expect(lines[3].result == CalculationValue(amount: 30, unit: .eur))
+        #expect(lines[7].result == CalculationValue(amount: 5, unit: .eur))
+        #expect(lines[9].result == CalculationValue(amount: 35, unit: .eur))
+    }
+
+    @Test("A second subtotal under the same heading starts after the first; sum skips subtotals")
+    func subtotalRestartsAfterSubtotal() {
+        let lines = engine.evaluate(document: "1\n2\nsubtotal\n4\nsubtotal\nsum")
+        #expect(lines[2].result?.amount == 3)
+        #expect(lines[4].result?.amount == 4)
+        #expect(lines[5].result?.amount == 7)
+    }
+
+    @Test("Without subtotals, total still sums the block")
+    func totalWithoutSubtotals() {
+        let lines = engine.evaluate(document: "2\n3\ntotal")
+        #expect(lines[2].result?.amount == 5)
+    }
+
+    @Test("Note functions take several arguments and see earlier variables")
+    func noteFunctions() {
+        let lines = engine.evaluate(document: "rate = 2\narea(w, h) = w * h * rate\narea(3 m, 4)\nlabel: area(1, 1) + 1")
+        #expect(lines[1].result == nil && lines[1].message == nil)
+        #expect(lines[2].result == CalculationValue(amount: 24, unit: .meter))
+        #expect(lines[3].result?.amount == 3)
+    }
+
+    @Test("A note function overrides a global one; the global one works everywhere else")
+    func noteFunctionWinsOverGlobal() {
+        let engine = CalculatorEngine(functionLibrary: "// mine\nvat(x) = x * 1.22")
+        #expect(engine.evaluate(document: "vat(100)")[0].result?.amount == 122)
+        #expect(engine.evaluate(document: "vat(x) = x * 1.1\nvat(100)")[1].result?.amount.rounded() == 110)
+    }
+
+    @Test("Recursion, wrong arity and reserved names are errors", arguments: [
+        ("f(x) = f(x)\nf(1)", CalculatorError.recursiveFunction("f")),
+        ("f(x) = q(x)\nq(x) = f(x)\nq(1)", CalculatorError.recursiveFunction("q")),
+        ("f(x, y) = x + y\nf(1)", CalculatorError.wrongArgumentCount(name: "f", expected: 2)),
+        ("sqrt(x) = x\n1", CalculatorError.reservedName("sqrt")),
+        ("km(x) = x\n1", CalculatorError.reservedName("km")),
+    ])
+    func functionErrors(document: String, error: CalculatorError) {
+        let lines = engine.evaluate(document: document)
+        #expect(lines.contains { $0.message == error.localizedDescription }, "\(lines.map(\.message))")
+    }
+
+    @Test("A global library with a reserved name ignores that line")
+    func libraryIgnoresReserved() {
+        let engine = CalculatorEngine(functionLibrary: "sqrt(x) = x\ndouble(x) = x * 2")
+        #expect(engine.evaluate(document: "sqrt(16)")[0].result?.amount == 4)
+        #expect(engine.evaluate(document: "double(4)")[0].result?.amount == 8)
+    }
+}
+
+struct TemplateAndExportTests {
+    @Test("All 13 built-in templates, filled with their example, evaluate without errors")
+    func builtInsEvaluate() {
+        let templates = TemplateStore.builtIns(in: .main)
+        #expect(templates.count == 13)
+        let engine = CalculatorEngine(functionLibrary: "")
+        for template in templates {
+            let example = template.example ?? [:]
+            #expect(Set(TemplateFiller.placeholders(in: template.text)) == Set(example.keys), "\(template.id)")
+            guard let filled = TemplateFiller.fill(template.text, with: example) else {
+                Issue.record("\(template.id) could not be filled")
+                continue
+            }
+            let lines = engine.evaluate(document: filled)
+            #expect(lines.allSatisfy { $0.message == nil }, "\(template.id): \(lines.compactMap { line in line.message.map { "\(line.source) → \($0)" } })")
+            #expect(lines.contains { $0.result != nil }, "\(template.id)")
+        }
+    }
+
+    @Test("Filling replaces repeated fields and refuses missing or blank ones")
+    func filling() {
+        let text = "a = {{Amount}}\nb = {{ Amount }} * {{People}}"
+        #expect(TemplateFiller.placeholders(in: text) == ["Amount", "People"])
+        #expect(TemplateFiller.fill(text, with: ["Amount": "5 EUR", "People": " 2 "]) == "a = 5 EUR\nb = 5 EUR * 2")
+        #expect(TemplateFiller.fill(text, with: ["Amount": "5"]) == nil)
+        #expect(TemplateFiller.fill(text, with: ["Amount": "5", "People": "  "]) == nil)
+        #expect(TemplateFiller.fill("no fields", with: [:]) == "no fields")
+    }
+
+    @Test("User templates are saved to templates.json and load again")
+    @MainActor
+    func userTemplatesPersist() {
+        let file = URL.temporaryDirectory.appending(path: "templates-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = TemplateStore(fileURL: file)
+        let saved = store.add(title: "Rent split", text: "Rent = {{Rent}}\nRent / 2")
+        let other = store.add(title: "Other", text: "1")
+        store.delete(other.id)
+        let reloaded = TemplateStore(fileURL: file)
+        #expect(reloaded.userTemplates == [saved])
+        #expect(reloaded.userTemplates.first?.isBuiltIn == false)
+    }
+
+    @Test("PDF export is a real PDF and long notes span several pages")
+    @MainActor
+    func pdfExport() throws {
+        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: (1...200).map { "\($0) * 2" }.joined(separator: "\n"))
+        let document = try #require(PDFDocument(data: NoteExport.pdf(lines: lines, precision: 2)))
+        #expect(document.pageCount > 1)
+        #expect(document.string?.contains("200 * 2") == true)
+    }
+
+    @Test("Markdown export keeps headings and turns lines into Expression | Result tables")
+    func markdown() {
+        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: "#Food\n10 EUR | x\n2 + 2\n\n\n## Notes\nplain words")
+        #expect(NoteExport.markdown(lines: lines, precision: 2) == """
+        # Food
+        | Expression | Result |
+        |---|---|
+        | `10 EUR \\| x` |  |
+        | `2 + 2` | 4 |
+
+        ## Notes
+        | Expression | Result |
+        |---|---|
+        | `plain words` |  |
+
+        """)
+    }
 }

@@ -35,10 +35,14 @@ enum SumlineSettings {
     static let errorHighlightKey = "errorHighlight"
     static let errorBarKey = "errorBar"
     static let animationsKey = "animations"
+    /// Functions every note can use, one `f(x) = …` per line.
+    static let functionLibraryKey = "functionLibrary"
 
     /// Read by the engine; never below 1, so a cleared field can't divide by zero.
     nonisolated static var emPixels: Double { max(1, UserDefaults.standard.object(forKey: emPixelsKey) as? Double ?? defaultEmPixels) }
     nonisolated static var ppi: Double { max(1, UserDefaults.standard.object(forKey: ppiKey) as? Double ?? defaultPPI) }
+
+    nonisolated static var functionLibrary: String { UserDefaults.standard.string(forKey: functionLibraryKey) ?? "" }
 
     /// Read outside SwiftUI views (the AI service); a missing value means the default, on.
     nonisolated static var isAIEnabled: Bool { UserDefaults.standard.object(forKey: aiEnabledKey) as? Bool ?? true }
@@ -69,7 +73,17 @@ private struct GeneralSettings: View {
     @AppStorage(SumlineSettings.appearanceKey) private var appearance = "system"
     @AppStorage(SumlineSettings.emPixelsKey) private var emPixels = SumlineSettings.defaultEmPixels
     @AppStorage(SumlineSettings.ppiKey) private var ppi = SumlineSettings.defaultPPI
+    @AppStorage(SumlineSettings.functionLibraryKey) private var functionLibrary = ""
     @Environment(CurrencyRateStore.self) private var rates
+
+    /// The library read as a note: reserved names and lines that aren't definitions are flagged.
+    private var libraryProblems: [String] {
+        CalculatorEngine(functionLibrary: "").evaluate(document: functionLibrary).compactMap { line in
+            let text = CalculatorEngine.calculableText(of: line.source)
+            if let message = line.message, UserFunction.definition(in: text) != nil { return "Line \(line.id + 1): \(message)" }
+            return text.isEmpty || UserFunction.definition(in: text) != nil ? nil : "Line \(line.id + 1) isn’t a definition like f(x) = …"
+        }
+    }
 
     var body: some View {
         Form {
@@ -83,6 +97,20 @@ private struct GeneralSettings: View {
             TextField("1 em in px", value: $emPixels, format: .number)
             TextField("Screen density (ppi)", value: $ppi, format: .number)
             LabeledContent("Exchange rates", value: rates.current.summary)
+            Section {
+                TextEditor(text: $functionLibrary)
+                    .font(.body.monospaced())
+                    .frame(height: 72)
+                    .accessibilityLabel("Functions for every note")
+                ForEach(libraryProblems, id: \.self) { problem in
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(SumlineAppearance.error)
+                }
+            } header: {
+                Text("Functions")
+            } footer: {
+                Text("One per line, like vat(x) = x * 1.22. Every note can use them; a note’s own definition wins.")
+            }
         }
         .settingsFormStyle()
         .onChange(of: appearance) { SumlineSettings.apply(appearance: appearance) }

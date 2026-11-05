@@ -32,8 +32,37 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(result.waitForExistence(timeout: 2))
         XCTAssertEqual(result.label, "Result: 4")
 
+        // The gallery opens with Blank selected, so Return still makes an empty note.
         app.buttons["newCalculation"].click()
+        XCTAssertTrue(app.buttons["chooseTemplate"].waitForExistence(timeout: 2))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertFalse(app.buttons["chooseTemplate"].waitForExistence(timeout: 1))
         XCTAssertEqual(editor.value as? String, "")
+    }
+
+    @MainActor
+    func testGalleryCreatesNoteFromTemplate() throws {
+        let app = launchApp()
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        app.typeKey("n", modifierFlags: .command)
+        let row = app.staticTexts["Tip and split the bill"]
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.click()
+        app.buttons["chooseTemplate"].click()
+        let create = app.buttons["createFromTemplate"]
+        XCTAssertTrue(create.waitForExistence(timeout: 2))
+        XCTAssertFalse(create.isEnabled)
+        for (name, value) in [("Bill", "84 EUR"), ("Tip %", "15"), ("People", "3")] {
+            let field = app.textFields["field-\(name)"]
+            XCTAssertTrue(field.waitForExistence(timeout: 2), name)
+            field.click()
+            field.typeText(value)
+        }
+        XCTAssertTrue(create.isEnabled)
+        create.click()
+        let filled = NSPredicate { _, _ in (editor.value as? String)?.contains("Bill = 84 EUR\nTip = 15%\nPeople = 3") == true }
+        wait(for: [expectation(for: filled, evaluatedWith: nil)], timeout: 3)
     }
 
     @MainActor
@@ -48,6 +77,22 @@ final class SumlineUITests: XCTestCase {
         NSPasteboard.general.clearContents()
         editor.typeKey("c", modifierFlags: [.command, .shift])
         let copied = expectation(for: NSPredicate { _, _ in NSPasteboard.general.string(forType: .string) == "42" }, evaluatedWith: nil)
+        wait(for: [copied], timeout: 3)
+    }
+
+    @MainActor
+    func testClickingResultCopiesValueWithUnit() throws {
+        let app = launchApp()
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("10 kg + 2.5 kg")
+        let result = app.descendants(matching: .any)["result-0"]
+        XCTAssertTrue(result.waitForExistence(timeout: 2))
+        NSPasteboard.general.clearContents()
+        result.click()
+        let copied = expectation(for: NSPredicate { _, _ in NSPasteboard.general.string(forType: .string) == "12.5 kg" }, evaluatedWith: nil)
         wait(for: [copied], timeout: 3)
     }
 
