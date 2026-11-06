@@ -2,10 +2,10 @@ import XCTest
 import AppKit
 
 final class SumlineUITests: XCTestCase {
-    private func launchApp() -> XCUIApplication {
+    private func launchApp(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Pin settings the tests rely on, whatever the user chose in Settings.
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", "closed"]
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", "closed"] + arguments
         app.launchEnvironment["SUMLINE_UI_TESTING"] = "1"
         app.launch()
         return app
@@ -164,5 +164,48 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(app.menuItems["Import Receipt or Document…"].waitForExistence(timeout: 2))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.descendants(matching: .any)["sumTools"].firstMatch.exists)
+    }
+
+    /// AppKit's completion list lives in its own panel that XCUI can't query, so these check what it does to the text.
+    @MainActor
+    private func typeWithCompletion(_ keys: [XCUIKeyboardKey], in app: XCUIApplication) -> String? {
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("hotel = 120\nhotpot = 3\nho")
+        Thread.sleep(forTimeInterval: 1) // the list opens after the typed letter
+        for key in keys { editor.typeKey(key, modifierFlags: []) }
+        Thread.sleep(forTimeInterval: 0.5)
+        return editor.value as? String
+    }
+
+    @MainActor
+    func testCompletionListAcceptsTheChosenNameWithTab() throws {
+        XCTAssertEqual(typeWithCompletion([.downArrow, .tab], in: launchApp()), "hotel = 120\nhotpot = 3\nhotel")
+    }
+
+    @MainActor
+    func testCompletionListChoosesAnotherNameWithArrows() throws {
+        XCTAssertEqual(typeWithCompletion([.downArrow, .downArrow, .return], in: launchApp()), "hotel = 120\nhotpot = 3\nhotpot")
+    }
+
+    @MainActor
+    func testEscapeClosesTheListAndKeepsWhatWasTyped() throws {
+        XCTAssertEqual(typeWithCompletion([.escape], in: launchApp()), "hotel = 120\nhotpot = 3\nho")
+    }
+
+    @MainActor
+    func testCompletionListStaysClosedWhenSwitchedOff() throws {
+        // Tab would pick a name if the list were open; with it off it is just a tab.
+        let value = typeWithCompletion([.downArrow, .tab], in: launchApp(arguments: ["-completionList", "NO"]))
+        XCTAssertFalse(value?.hasSuffix("hotel") == true)
+        XCTAssertTrue(value?.hasPrefix("hotel = 120\nhotpot = 3\nho") == true)
+    }
+
+    @MainActor
+    func testReturnWithNothingChosenOnlyClosesTheList() throws {
+        // Never completes `ho` behind the user's back (`sin` must not become `sinh`); the next Return is the line break.
+        XCTAssertEqual(typeWithCompletion([.return], in: launchApp()), "hotel = 120\nhotpot = 3\nho")
     }
 }

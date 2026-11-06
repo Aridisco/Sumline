@@ -269,20 +269,42 @@ nonisolated enum SumlinePredictionRules {
         return line.result != nil && line.message == nil && line.needsRewrite == false
     }
 
-    /// Without the model: finishes a name already in the note (`tot` → `al` for `total`), variables before units.
+    /// Without the model: finishes a name already in the note (`tot` → `al` for `total`).
     /// Only variables defined above the line count, since the engine reads top to bottom. Needs at least 2 typed letters.
     static func ruleCompletion(for line: String, in sources: [String], at index: Int) -> String? {
-        guard let match = line.firstMatch(of: /[A-Za-z_][A-Za-z0-9_]*$/), match.output.count >= 2 else { return nil }
-        let prefix = String(match.output).lowercased()
+        guard let prefix = completionPrefix(of: line), let candidate = completionCandidates(for: line, in: sources, at: index).first else { return nil }
+        return String(candidate.dropFirst(prefix.count))
+    }
+
+    /// The word the caret ends (`[A-Za-z_][A-Za-z0-9_]*`), at least 2 characters.
+    static func completionPrefix(of line: String) -> String? {
+        line.firstMatch(of: /[A-Za-z_][A-Za-z0-9_]*$/).map { String($0.output) }.flatMap { $0.count >= 2 ? $0 : nil }
+    }
+
+    /// Full names that continue the word at the end of `line`: variables first, then units already in the note,
+    /// then functions (the note's own `f(x) = …` above the line, the Settings library, the built-in ones).
+    /// Both the gray suggestion (the first one) and the completion list (all of them) read this.
+    static func completionCandidates(for line: String, in sources: [String], at index: Int, functionLibrary: String = SumlineSettings.functionLibrary) -> [String] {
+        guard let typed = completionPrefix(of: line) else { return [] }
+        let prefix = typed.lowercased()
         var variables: [String] = []
         var units: [String] = []
+        var functions: [String] = []
+        for source in functionLibrary.components(separatedBy: .newlines) {
+            if let definition = UserFunction.definition(in: CalculatorEngine.removingLabel(from: CalculatorEngine.calculableText(of: source))) { functions.append(definition.name) }
+        }
         for (offset, source) in sources.enumerated() where offset != index {
+            if offset < index, let definition = UserFunction.definition(in: CalculatorEngine.removingLabel(from: CalculatorEngine.calculableText(of: source))) {
+                functions.insert(definition.name, at: 0)
+            }
             if offset < index, let assignment = source.firstMatch(of: /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/) { variables.append(String(assignment.1)) }
             for token in Tokenizer.tokenize(CalculatorEngine.calculableText(of: source)) {
                 if case let .identifier(name) = token, UnitIdentifier.parse(name) != nil { units.append(name) }
             }
         }
-        let candidate = (variables + units).first { $0.count > prefix.count && $0.lowercased().hasPrefix(prefix) }
-        return candidate.map { String($0.dropFirst(prefix.count)) }
+        var seen = Set<String>()
+        return (variables + units + functions + MathFunction.names).filter { name in
+            name.count > prefix.count && name.lowercased().hasPrefix(prefix) && seen.insert(name.lowercased()).inserted
+        }
     }
 }

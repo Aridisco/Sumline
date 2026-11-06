@@ -14,7 +14,8 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
     }
 
     /// `precision` is the maximum number of decimals (trailing zeros are dropped).
-    func formattedResult(precision: Int) -> String? {
+    /// `notation` applies to plain decimal results; bases, dates and percentages keep their own form.
+    func formattedResult(precision: Int, notation: NumberNotation = SumlineSettings.notation) -> String? {
         guard let result else { return nil }
         let fraction = FloatingPointFormatStyle<Double>().precision(.fractionLength(0...max(0, precision)))
         if let date = result.date, let zone = result.timeZone {
@@ -36,8 +37,10 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
         }
         let value = if radix.0 != 10, let text = Self.radixText(result.amount, radix: radix.0, prefix: radix.1, precision: precision) {
             text
-        } else if result.format == .scientific {
-            Self.scientific(result.amount, precision: precision)
+        } else if result.format == .scientific || notation == .scientific {
+            Self.exponential(result.amount, precision: precision, step: 1)
+        } else if notation == .engineering {
+            Self.exponential(result.amount, precision: precision, step: 3)
         } else {
             result.amount.formatted(fraction)
         }
@@ -66,20 +69,28 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
     }
 
     /// `5.3 × 10³`, `-1.25 × 10⁻⁴`; the mantissa keeps `precision` decimals like any other result.
-    private static func scientific(_ amount: Double, precision: Int) -> String {
-        guard amount != 0 else { return "0" }
+    /// `step` 1 is scientific (1 ≤ mantissa < 10); 3 is engineering (exponent a multiple of 3, 1 ≤ mantissa < 1000).
+    private static func exponential(_ amount: Double, precision: Int, step: Int) -> String {
+        guard amount != 0, amount.isFinite else { return amount.isFinite ? "0" : amount.formatted() }
         let scale = Foundation.pow(10, Double(max(0, precision)))
-        var exponent = Int(Foundation.floor(Foundation.log10(Swift.abs(amount))))
+        let limit = Foundation.pow(10, Double(step))
+        let magnitude = Int(Foundation.floor(Foundation.log10(Swift.abs(amount))))
+        var exponent = Int(Foundation.floor(Double(magnitude) / Double(step))) * step
         var mantissa = (amount / Foundation.pow(10, Double(exponent)) * scale).rounded() / scale
-        // 9.99996 rounds up to 10: carry it into the exponent.
-        if Swift.abs(mantissa) >= 10 {
-            mantissa /= 10
-            exponent += 1
+        // 9.99996 rounds up to 10 (999.99996 to 1000): carry it into the exponent.
+        if Swift.abs(mantissa) >= limit {
+            mantissa /= limit
+            exponent += step
         }
         let superscripts = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
         let power = (exponent < 0 ? "⁻" : "") + String(exponent.magnitude).map { superscripts[$0.wholeNumberValue!] }
         return mantissa.formatted(.number.precision(.fractionLength(0...max(0, precision)))) + " × 10" + String(power)
     }
+}
+
+/// How plain decimal results are written (Settings › General).
+nonisolated enum NumberNotation: String, CaseIterable, Sendable {
+    case standard, scientific, engineering
 }
 
 extension CalculationLine {

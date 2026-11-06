@@ -33,7 +33,7 @@ nonisolated struct CalculatorEngine: Sendable {
                 return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
             }
 
-            let expression = removingLabel(from: line)
+            let expression = Self.removingLabel(from: line)
             if let definition = UserFunction.definition(in: expression) {
                 guard Self.isReserved(definition.name) == false else {
                     return CalculationLine(id: index, source: rawLine, result: nil, message: CalculatorError.reservedName(definition.name).localizedDescription)
@@ -94,13 +94,13 @@ nonisolated struct CalculatorEngine: Sendable {
     func explanationSteps(for line: CalculationLine, in document: [CalculationLine]) -> [String] {
         var assignments: [String: (name: String, result: String)] = [:]
         for candidate in document where candidate.id < line.id {
-            let expression = removingLabel(from: Self.calculableText(of: candidate.source))
+            let expression = Self.removingLabel(from: Self.calculableText(of: candidate.source))
             guard let assignment = assignment(in: expression),
                   let result = candidate.displayResult else { continue }
             assignments[assignment.name.lowercased()] = (assignment.name, result)
         }
 
-        let expression = removingLabel(from: Self.calculableText(of: line.source))
+        let expression = Self.removingLabel(from: Self.calculableText(of: line.source))
         let source = assignment(in: expression)?.expression ?? expression
         var seen = Set<String>()
         var steps: [String] = []
@@ -317,7 +317,7 @@ nonisolated struct CalculatorEngine: Sendable {
         line.contains { $0.isNumber || "+-*/^%=()$€£".contains($0) } == false
     }
 
-    private func removingLabel(from line: String) -> String {
+    static func removingLabel(from line: String) -> String {
         // "Label: value" needs a space after the colon, so clock times like 2:30 are not split.
         guard let colon = line.range(of: ": ")?.lowerBound ?? (line.hasSuffix(":") ? line.index(before: line.endIndex) : nil) else { return line }
         return String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)

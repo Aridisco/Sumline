@@ -16,6 +16,7 @@ struct CalculatorDocumentView: View {
     @State private var caretLine = 0
     @State private var copiedLine: Int?
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
+    @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @AppStorage(SumlineSettings.aiEnabledKey) private var aiEnabled = true
     @AppStorage(SumlineSettings.inlineSuggestionsKey) private var inlineSuggestions = true
@@ -151,7 +152,7 @@ struct CalculatorDocumentView: View {
     }
 
     private func copyResult(_ line: CalculationLine) {
-        guard let result = line.formattedResult(precision: precision) else { return }
+        guard let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) else { return }
         copy(result)
         copiedLine = line.id
         Task { @MainActor in
