@@ -4,6 +4,7 @@ import AppKit
 
 struct CalculatorWorkspaceView: View {
     let store: NoteStore
+    let templates: TemplateStore
     @Environment(SumlineCommandCenter.self) private var commandCenter
     @Environment(CurrencyRateStore.self) private var rates
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,7 +29,9 @@ struct CalculatorWorkspaceView: View {
     @State private var sumToolsAvailable = true
     @State private var sumToolsTask: Task<Void, Never>?
     @State private var showingImporter = false
-    @State private var showingExporter = false
+    @State private var exportFile: SumlineExportFile?
+    @State private var showingGallery = false
+    @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @State private var showingReceiptImporter = false
     @State private var receiptError: String?
     @State private var importError: String?
@@ -38,6 +41,26 @@ struct CalculatorWorkspaceView: View {
     @State private var sheet: WorkspaceSheet?
 
     var body: some View {
+        workspace
+            .fileExporter(
+                isPresented: Binding(get: { exportFile != nil }, set: { if $0 == false { exportFile = nil } }),
+                document: exportFile,
+                contentType: exportFile?.contentType ?? .sumlineNote,
+                defaultFilename: store.selectedNote?.title ?? "Calculation"
+            ) { result in
+                if case let .failure(error) = result { importError = error.localizedDescription }
+            }
+            .sheet(isPresented: $showingGallery) {
+                TemplateGalleryView(templates: templates) { text in
+                    if let text { store.importText(text, named: "") } else { store.createNote() }
+                    newNoteCount += 1
+                }
+            }
+            .alert("Templates", isPresented: Binding(get: { templates.saveError != nil }, set: { if !$0 { templates.saveError = nil } })) {
+            } message: { Text(templates.saveError ?? "") }
+    }
+
+    private var workspace: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             NotesSidebarView(store: store, onRename: startRename, onDelete: { deleting = $0 })
         } detail: {
@@ -61,11 +84,15 @@ struct CalculatorWorkspaceView: View {
         .focusedSceneValue(\.noteCommands, NoteCommands(
             newNote: newNote,
             importNote: { showingImporter = true },
-            exportNote: { showingExporter = true },
+            exportNote: { export(as: .sumlineNote) },
+            exportMarkdown: { export(as: .markdownText) },
+            exportPDF: { export(as: .pdf) },
+            printNote: printNote,
             openSumTools: openSumTools,
             renameNote: store.selectedNote.map { note in { startRename(note) } },
             duplicateNote: store.selectedNote.map { note in { store.duplicate(note.id) } },
-            deleteNote: store.selectedNote.map { note in { deleting = note } }
+            deleteNote: store.selectedNote.map { note in { deleting = note } },
+            saveAsTemplate: store.selectedNote.map { note in { saveAsTemplate(note) } }
         ))
         .alert("Rename Note", isPresented: Binding(get: { renaming != nil }, set: { if $0 == false { renaming = nil } })) {
             TextField("Title", text: $renameText)
@@ -106,14 +133,6 @@ struct CalculatorWorkspaceView: View {
         }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.sumlineNote, .numi, .plainText]) { result in
             importNote(from: result)
-        }
-        .fileExporter(
-            isPresented: $showingExporter,
-            document: SumlineTextDocument(text: store.selectedNote?.text ?? ""),
-            contentType: .sumlineNote,
-            defaultFilename: store.selectedNote?.title ?? "Calculation"
-        ) { result in
-            if case let .failure(error) = result { importError = error.localizedDescription }
         }
         .fileImporter(isPresented: $showingReceiptImporter, allowedContentTypes: [.image, .pdf]) { result in
             importReceipt(from: result)
@@ -188,7 +207,17 @@ struct CalculatorWorkspaceView: View {
             Menu("More", systemImage: "ellipsis") {
                 Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
                 Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
-                Button("Export Note…", systemImage: "square.and.arrow.up") { showingExporter = true }
+                Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
+                Button("Export as Markdown…", systemImage: "doc.richtext") { export(as: .markdownText) }
+                Button("Export as PDF…", systemImage: "doc") { export(as: .pdf) }
+                Button("Print…", systemImage: "printer", action: printNote)
+                if let note = store.selectedNote {
+                    ShareLink(item: NoteExport.markdown(lines: evaluate(note), precision: precision), subject: Text(note.title)) {
+                        Label("Share…", systemImage: "square.and.arrow.up.on.square")
+                    }
+                    Divider()
+                    Button("Save as Template", systemImage: "square.grid.2x2") { saveAsTemplate(note) }
+                }
             }
             .accessibilityIdentifier("moreActions")
         }
@@ -200,9 +229,34 @@ struct CalculatorWorkspaceView: View {
         }
     }
 
+    /// ⌘N and the toolbar button open the gallery; Blank is preselected, so Return still makes an empty note.
     private func newNote() {
-        store.createNote()
-        newNoteCount += 1
+        showingGallery = true
+    }
+
+    private func evaluate(_ note: Note) -> [CalculationLine] {
+        CalculatorEngine(rates: rates.current).evaluate(document: note.text)
+    }
+
+    private func export(as type: UTType) {
+        guard let note = store.selectedNote else { return }
+        let data = switch type {
+        case .pdf: NoteExport.pdf(lines: evaluate(note), precision: precision)
+        case .markdownText: Data(NoteExport.markdown(lines: evaluate(note), precision: precision).utf8)
+        default: Data(note.text.utf8)
+        }
+        exportFile = SumlineExportFile(data: data, contentType: type)
+    }
+
+    private func printNote() {
+        guard let note = store.selectedNote else { return }
+        NoteExport.print(lines: evaluate(note), precision: precision, title: note.title)
+    }
+
+    /// The note's `{{…}}` become the template's fields.
+    private func saveAsTemplate(_ note: Note) {
+        store.flush()
+        templates.add(title: note.title, text: store.selectedNote?.id == note.id ? store.selectedNote?.text ?? note.text : note.text)
     }
 
     private func importNote(from result: Result<URL, Error>) {

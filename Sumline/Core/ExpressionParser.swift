@@ -4,15 +4,21 @@ nonisolated struct ExpressionParser {
     private let tokens: [Token]
     private let variables: [String: CalculationValue]
     private let converter: UnitConverter
+    private let functions: [String: UserFunction]
+    /// Functions being evaluated, so `f(x) = f(x)` (or two that call each other) fails instead of looping.
+    private let callStack: Set<String>
     private var index = 0
     /// A unit written alone (`km` in `0.08 EUR/km`) counts as 1 of that unit, but only right after `*` or `/`,
     /// so prose like "pounds of flour" stays text.
     private var bareUnitAllowed = false
 
-    init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter()) {
+    init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter(),
+         functions: [String: UserFunction] = [:], callStack: Set<String> = []) {
         tokens = Tokenizer.tokenize(expression)
         self.variables = variables
         self.converter = converter
+        self.functions = functions
+        self.callStack = callStack
     }
 
     mutating func parse() throws -> CalculationValue {
@@ -169,6 +175,17 @@ nonisolated struct ExpressionParser {
                 value.format = .dateTime
                 return value
             }
+            if let function = functions[name.lowercased()], current == .leftParenthesis {
+                advance()
+                var arguments = [try parseExpression()]
+                while current == .comma {
+                    advance()
+                    arguments.append(try parseExpression())
+                }
+                guard current == .rightParenthesis else { throw unclosedParenthesisError }
+                advance()
+                return try call(name, function, with: arguments)
+            }
             if let function = MathFunction(name: name) {
                 // `sqrt(16)` or `sqrt 16`; without parentheses the argument binds like a power operand.
                 guard current == .leftParenthesis else { return try function.apply(parsePower()) }
@@ -204,6 +221,19 @@ nonisolated struct ExpressionParser {
             }
             throw CalculatorError.invalidExpression
         }
+    }
+
+    /// The body sees the note's variables, with the parameters on top.
+    private func call(_ name: String, _ function: UserFunction, with arguments: [CalculationValue]) throws -> CalculationValue {
+        let key = name.lowercased()
+        guard callStack.contains(key) == false else { throw CalculatorError.recursiveFunction(name) }
+        guard arguments.count == function.parameters.count else {
+            throw CalculatorError.wrongArgumentCount(name: name, expected: function.parameters.count)
+        }
+        var scope = variables
+        for (parameter, argument) in zip(function.parameters, arguments) { scope[parameter] = argument }
+        var parser = ExpressionParser(expression: function.body, variables: scope, converter: converter, functions: functions, callStack: callStack.union([key]))
+        return try parser.parse()
     }
 
     private var unclosedParenthesisError: CalculatorError {

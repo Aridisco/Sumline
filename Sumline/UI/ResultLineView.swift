@@ -10,6 +10,7 @@ struct ResultLineView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CurrencyRateStore.self) private var rates
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
+    @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
 
@@ -22,14 +23,19 @@ struct ResultLineView: View {
                     .foregroundStyle(SumlineAppearance.result)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)))
                     .accessibilityLabel("Result copied")
-            } else if let result = line.formattedResult(precision: precision) {
+            } else if let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) {
                 let dependsOnRates = line.result?.usedRates == true
                 // "≈" flags a currency conversion made with offline or outdated rates.
+                // One click copies the value with its unit; the context menu keeps the other actions.
                 Text(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result)
                     .foregroundStyle(SumlineAppearance.result)
+                    .onTapGesture { onCopy(line) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")
-                    .help(dependsOnRates ? rates.current.summary : "")
+                    .accessibilityHint("Copies the result")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onCopy(line) }
+                    .help(dependsOnRates ? "\(rates.current.summary) Click to copy." : "Click to copy")
                     .accessibilityIdentifier("result-\(line.id)")
                     .contentTransition(reduceMotion ? .opacity : .numericText())
                     .animation(animations == false ? nil : reduceMotion ? .linear(duration: 0.12) : .smooth(duration: 0.2), value: result)
@@ -62,7 +68,7 @@ struct ResultLineView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .contextMenu {
-            if let result = line.formattedResult(precision: precision) {
+            if let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) {
                 // Copy lives here: .textSelection on the Text swallows the right-click and hides this menu.
                 Button("Copy Result", systemImage: "doc.on.doc") { onCopy(line) }
                     .disabled(result.isEmpty)

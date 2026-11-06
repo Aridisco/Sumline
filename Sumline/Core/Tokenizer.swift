@@ -1,12 +1,18 @@
 import Foundation
 
 nonisolated enum Tokenizer {
-    static func tokenize(_ source: String) -> [Token] {
+    static func tokenize(_ source: String) -> [Token] { tokenizeWithRanges(source).map(\.token) }
+
+    /// Each token with the range of `Character` offsets it was read from (the editor colors by these).
+    static func tokenizeWithRanges(_ source: String) -> [(token: Token, range: Range<Int>)] {
         let characters = Array(source)
         var result: [Token] = []
+        var ranges: [Range<Int>] = []
         var index = 0
 
         while index < characters.count {
+            let start = index
+            defer { while ranges.count < result.count { ranges.append(start..<index) } }
             let character = characters[index]
             if character.isWhitespace {
                 index += 1
@@ -56,7 +62,8 @@ nonisolated enum Tokenizer {
         }
 
         result.append(.end)
-        return result
+        ranges.append(characters.count..<characters.count)
+        return Array(zip(result, ranges)).map { (token: $0, range: $1) }
     }
 
     /// `root(3, 27)`: a comma followed by a space (or the end) separates arguments; `1,000` and `3,5` stay numbers.

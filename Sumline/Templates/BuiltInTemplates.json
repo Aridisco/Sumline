@@ -1,0 +1,180 @@
+[
+  {
+    "id": "monthly-budget",
+    "category": "personalFinance",
+    "title": "Monthly budget",
+    "summary": "Income, fixed costs and the rest: what’s left at the end of the month.",
+    "text": "# Monthly budget\nIncome = {{Monthly income}}\n\n# Fixed costs\nRent = {{Rent}}\nBills = {{Bills}}\nGroceries = {{Groceries}}\nsubtotal\n\n# Everything else\nTransport = {{Transport}}\nGoing_out = {{Going out}}\nsubtotal\n\nSpent = total\nLeft = Income - Spent",
+    "example": {
+      "Monthly income": "3200 EUR",
+      "Rent": "950 EUR",
+      "Bills": "180 EUR",
+      "Groceries": "420 EUR",
+      "Transport": "90 EUR",
+      "Going out": "250 EUR"
+    }
+  },
+  {
+    "id": "loan-payment",
+    "category": "personalFinance",
+    "title": "Loan payment",
+    "summary": "Monthly payment, total paid and interest for a fixed-rate loan.",
+    "text": "# Loan payment\nLoan = {{Loan amount}}\nRate = {{Interest % per year}}%\nTerm = {{Years}}\n\nMonthly_rate = Rate / 12\nPayments = Term * 12\nMonthly = Loan * Monthly_rate / (1 - (1 + Monthly_rate)^-Payments)\nPaid = Monthly * Payments\nInterest = Paid - Loan",
+    "example": {
+      "Loan amount": "20000 EUR",
+      "Interest % per year": "5",
+      "Years": "5"
+    }
+  },
+  {
+    "id": "tip-split",
+    "category": "personalFinance",
+    "title": "Tip and split the bill",
+    "summary": "Add a tip and see what each person pays.",
+    "text": "# Tip and split\nBill = {{Bill}}\nTip = {{Tip %}}%\nPeople = {{People}}\n\nTip amount: Bill * Tip\nWith_tip = Bill + Tip\nEach pays: With_tip / People",
+    "example": {
+      "Bill": "84 EUR",
+      "Tip %": "15",
+      "People": "3"
+    }
+  },
+  {
+    "id": "quote-vat",
+    "category": "work",
+    "title": "Quote with VAT",
+    "summary": "Hours times your rate, with VAT on top.",
+    "text": "# Quote\nBilled = {{Hours}}\nRate = {{Hourly rate}}\nVAT = {{VAT %}}%\n\nNet = Billed * Rate\nTax: Net * VAT\nGross = Net + VAT",
+    "example": {
+      "Hours": "32",
+      "Hourly rate": "55 EUR",
+      "VAT %": "22"
+    }
+  },
+  {
+    "id": "hourly-rate",
+    "category": "work",
+    "title": "Hourly rate",
+    "summary": "The rate you need to reach a monthly income goal.",
+    "text": "# Hourly rate\nGoal = {{Monthly income goal}}\nWeekly = {{Billable hours per week}}\n\nMonthly_hours = Weekly * 52 / 12\nHourly = Goal / Monthly_hours\nDaily: Hourly * 8",
+    "example": {
+      "Monthly income goal": "4000 EUR",
+      "Billable hours per week": "30"
+    }
+  },
+  {
+    "id": "profit-margin",
+    "category": "work",
+    "title": "Profit margin",
+    "summary": "Profit, margin and markup from cost and price.",
+    "text": "# Profit margin\nCost = {{Cost}}\nPrice = {{Price}}\n\nProfit = Price - Cost\nMargin %: Profit / Price * 100\nMarkup %: Profit / Cost * 100",
+    "example": {
+      "Cost": "25 EUR",
+      "Price": "40 EUR"
+    }
+  },
+  {
+    "id": "trip-budget",
+    "category": "travel",
+    "title": "Trip budget manager",
+    "summary": "Flights, stay, food, transport and activities, with a buffer and a cost per person.",
+    "text": "# Trip budget\nTravelers = {{Travelers}}\nLength = {{Days}}\n\n# Costs\nFlights = {{Flight per person}} * Travelers\nStay = {{Price per night}} * {{Nights}}\nFood = {{Food per person per day}} * Travelers * Length\nTransport = {{Transport per day}} * Length\nActivities = {{Activities}}\nCosts = subtotal\n\n# Totals\nBuffer = {{Buffer %}}%\nTrip = Costs + Buffer\nPer person: Trip / Travelers",
+    "example": {
+      "Travelers": "2",
+      "Days": "7",
+      "Flight per person": "180 EUR",
+      "Price per night": "95 EUR",
+      "Nights": "6",
+      "Food per person per day": "35 EUR",
+      "Transport per day": "15 EUR",
+      "Activities": "200 EUR",
+      "Buffer %": "10"
+    }
+  },
+  {
+    "id": "fuel-cost",
+    "category": "travel",
+    "title": "Fuel cost",
+    "summary": "What a drive costs in fuel, one way and back.",
+    "text": "# Fuel cost\nDistance = {{Distance in km}}\nConsumption = {{Litres per 100 km}}\nPrice = {{Price per litre}}\n\nFuel = Distance / 100 * Consumption\nCost = Fuel * Price\nRound trip: Cost * 2",
+    "example": {
+      "Distance in km": "450",
+      "Litres per 100 km": "6.5",
+      "Price per litre": "1.85 EUR"
+    }
+  },
+  {
+    "id": "time-zones",
+    "category": "travel",
+    "title": "Time zones for a call",
+    "summary": "One time, shown in three cities.",
+    "text": "# Time zones for a call\n// Your time, in each city\n{{Your time}} in {{City 1}}\n{{Your time}} in {{City 2}}\n{{Your time}} in {{City 3}}",
+    "example": {
+      "Your time": "3:00 pm",
+      "City 1": "New York",
+      "City 2": "London",
+      "City 3": "Tokyo"
+    }
+  },
+  {
+    "id": "recipe-scaling",
+    "category": "everyday",
+    "title": "Recipe scaling",
+    "summary": "Scale ingredient amounts to the servings you need.",
+    "text": "# Recipe scaling\nOriginal = {{Original servings}}\nWanted = {{Servings you need}}\nScale = Wanted / Original\n\nIngredient 1: {{Amount 1}} * Scale\nIngredient 2: {{Amount 2}} * Scale\nIngredient 3: {{Amount 3}} * Scale\nIngredient 4: {{Amount 4}} * Scale",
+    "example": {
+      "Original servings": "4",
+      "Servings you need": "6",
+      "Amount 1": "500 g",
+      "Amount 2": "200 g",
+      "Amount 3": "250 ml",
+      "Amount 4": "3"
+    }
+  },
+  {
+    "id": "recipe-cost",
+    "category": "everyday",
+    "title": "Recipe",
+    "summary": "The cost of five ingredients: quantity times price.",
+    "text": "# Recipe cost\nIngredient 1: {{Quantity 1}} * {{Unit price 1}}\nIngredient 2: {{Quantity 2}} * {{Unit price 2}}\nIngredient 3: {{Quantity 3}} * {{Unit price 3}}\nIngredient 4: {{Quantity 4}} * {{Unit price 4}}\nIngredient 5: {{Quantity 5}} * {{Unit price 5}}\nTotal cost: sum",
+    "example": {
+      "Quantity 1": "0.5",
+      "Unit price 1": "1.20 EUR",
+      "Quantity 2": "2",
+      "Unit price 2": "0.90 EUR",
+      "Quantity 3": "0.25",
+      "Unit price 3": "8 EUR",
+      "Quantity 4": "6",
+      "Unit price 4": "0.35 EUR",
+      "Quantity 5": "1",
+      "Unit price 5": "2.50 EUR"
+    }
+  },
+  {
+    "id": "calories-macros",
+    "category": "everyday",
+    "title": "Calories and macros",
+    "summary": "Daily protein, fat and carbs in grams from your weight and calories.",
+    "text": "# Calories and macros\nWeight = {{Body weight in kg}}\nCalories = {{Daily calories}}\n\nProtein = Weight * 1.8 // grams\nFat = Calories * 25% / 9 // grams\nCarbs = (Calories - Protein * 4 - Fat * 9) / 4 // grams",
+    "example": {
+      "Body weight in kg": "70",
+      "Daily calories": "2200"
+    }
+  },
+  {
+    "id": "grade-average",
+    "category": "everyday",
+    "title": "Grade average",
+    "summary": "An average weighted by credits.",
+    "text": "# Grade average\nCourse 1: {{Grade 1}} * {{Credits 1}}\nCourse 2: {{Grade 2}} * {{Credits 2}}\nCourse 3: {{Grade 3}} * {{Credits 3}}\nCourse 4: {{Grade 4}} * {{Credits 4}}\nWeighted = sum\nCredits = {{Credits 1}} + {{Credits 2}} + {{Credits 3}} + {{Credits 4}}\nAverage = Weighted / Credits",
+    "example": {
+      "Grade 1": "28",
+      "Credits 1": "6",
+      "Grade 2": "30",
+      "Credits 2": "9",
+      "Grade 3": "25",
+      "Credits 3": "6",
+      "Grade 4": "27",
+      "Credits 4": "12"
+    }
+  }
+]

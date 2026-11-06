@@ -7,6 +7,8 @@ enum SumlineSettings {
     static let fontSizeKey = "fontSize"
     static let appearanceKey = "appearance"
     static let globalHotKeyKey = "globalHotKey"
+    /// "standard", "scientific" or "engineering" (`NumberNotation`).
+    static let notationKey = "notation"
     static let defaultPrecision = 4
     static let defaultFontSize = 13.0
     static let emPixelsKey = "emPixels"
@@ -32,13 +34,26 @@ enum SumlineSettings {
     static let sidebarAtLaunchKey = "sidebarAtLaunch"
     static let lastSidebarOpenKey = "lastSidebarOpen"
     static let menuBarIconKey = "menuBarIcon"
+    /// The list of names that opens while typing (F5 still opens it by hand).
+    static let completionListKey = "completionList"
     static let errorHighlightKey = "errorHighlight"
     static let errorBarKey = "errorBar"
     static let animationsKey = "animations"
+    /// Functions every note can use, one `f(x) = …` per line.
+    static let functionLibraryKey = "functionLibrary"
 
     /// Read by the engine; never below 1, so a cleared field can't divide by zero.
     nonisolated static var emPixels: Double { max(1, UserDefaults.standard.object(forKey: emPixelsKey) as? Double ?? defaultEmPixels) }
     nonisolated static var ppi: Double { max(1, UserDefaults.standard.object(forKey: ppiKey) as? Double ?? defaultPPI) }
+
+    nonisolated static var notation: NumberNotation { NumberNotation(rawValue: UserDefaults.standard.string(forKey: notationKey) ?? "") ?? .standard }
+
+    /// Missing means on; `bool(forKey:)` also reads a `-completionList NO` launch argument, which `object as? Bool` would not.
+    nonisolated static var isCompletionListOn: Bool {
+        UserDefaults.standard.object(forKey: completionListKey) == nil || UserDefaults.standard.bool(forKey: completionListKey)
+    }
+
+    nonisolated static var functionLibrary: String { UserDefaults.standard.string(forKey: functionLibraryKey) ?? "" }
 
     /// Read outside SwiftUI views (the AI service); a missing value means the default, on.
     nonisolated static var isAIEnabled: Bool { UserDefaults.standard.object(forKey: aiEnabledKey) as? Bool ?? true }
@@ -65,11 +80,22 @@ struct SumlineSettingsView: View {
 
 private struct GeneralSettings: View {
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
+    @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @AppStorage(SumlineSettings.appearanceKey) private var appearance = "system"
     @AppStorage(SumlineSettings.emPixelsKey) private var emPixels = SumlineSettings.defaultEmPixels
     @AppStorage(SumlineSettings.ppiKey) private var ppi = SumlineSettings.defaultPPI
+    @AppStorage(SumlineSettings.functionLibraryKey) private var functionLibrary = ""
     @Environment(CurrencyRateStore.self) private var rates
+
+    /// The library read as a note: reserved names and lines that aren't definitions are flagged.
+    private var libraryProblems: [String] {
+        CalculatorEngine(functionLibrary: "").evaluate(document: functionLibrary).compactMap { line in
+            let text = CalculatorEngine.calculableText(of: line.source)
+            if let message = line.message, UserFunction.definition(in: text) != nil { return "Line \(line.id + 1): \(message)" }
+            return text.isEmpty || UserFunction.definition(in: text) != nil ? nil : "Line \(line.id + 1) isn’t a definition like f(x) = …"
+        }
+    }
 
     var body: some View {
         Form {
@@ -79,10 +105,29 @@ private struct GeneralSettings: View {
                 Text("Dark").tag("dark")
             }
             Stepper("Decimal places: \(precision)", value: $precision, in: 0...10)
+            Picker("Number notation", selection: $notation) {
+                Text("Standard").tag(NumberNotation.standard.rawValue)
+                Text("Scientific").tag(NumberNotation.scientific.rawValue)
+                Text("Engineering").tag(NumberNotation.engineering.rawValue)
+            }
             Stepper("Font size: \(Int(fontSize)) pt", value: $fontSize, in: 10...24)
             TextField("1 em in px", value: $emPixels, format: .number)
             TextField("Screen density (ppi)", value: $ppi, format: .number)
             LabeledContent("Exchange rates", value: rates.current.summary)
+            Section {
+                TextEditor(text: $functionLibrary)
+                    .font(.body.monospaced())
+                    .frame(height: 72)
+                    .accessibilityLabel("Functions for every note")
+                ForEach(libraryProblems, id: \.self) { problem in
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(SumlineAppearance.error)
+                }
+            } header: {
+                Text("Functions")
+            } footer: {
+                Text("One per line, like vat(x) = x * 1.22. Every note can use them; a note’s own definition wins.")
+            }
         }
         .settingsFormStyle()
         .onChange(of: appearance) { SumlineSettings.apply(appearance: appearance) }
@@ -153,6 +198,7 @@ private struct BehaviorSettings: View {
     @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
     @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
+    @AppStorage(SumlineSettings.completionListKey) private var completionList = true
     @AppStorage(SumlineSettings.errorHighlightKey) private var errorHighlight = true
     @AppStorage(SumlineSettings.errorBarKey) private var errorBar = true
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
@@ -167,6 +213,13 @@ private struct BehaviorSettings: View {
                 }
                 Toggle("Show Sumline in the menu bar", isOn: $menuBarIcon)
                 Toggle("Open Sumline with ⌃⌥N from anywhere", isOn: $globalHotKey)
+            }
+            Section {
+                Toggle("Suggest names while typing", isOn: $completionList)
+            } header: {
+                Text("Editor")
+            } footer: {
+                Text("A list of variables, units and functions. Press F5 to open it yourself. While it shows, gray suggestions wait.")
             }
             Section("Errors") {
                 Toggle("Tint lines that have an error", isOn: $errorHighlight)

@@ -181,6 +181,43 @@ actor SumlineAIService: SumlineAIProviding {
         return SumlinePrediction(continuation: completion, source: .onDevice)
     }
 
+    /// nil when nothing the model wrote calculates. Requires Apple Intelligence; the gallery hides the field without it.
+    func generateTemplate(description: String) async throws -> SumlineTemplate? {
+        guard availability() == .available else { return nil }
+        try Task.checkCancellation()
+        let session = LanguageModelSession(
+            model: .default,
+            instructions: "You write templates for Sumline, a deterministic calculator. Each line is one Sumline calculation, heading or // comment. Never state calculated results. Keep units and currencies explicit, in English."
+        )
+        let response = try await session.respond(to: description, generating: SumlineGeneratedTemplate.self)
+        try Task.checkCancellation()
+        let example = Dictionary(response.content.fields.map { ($0.name.trimmingCharacters(in: .whitespaces), $0.example) }) { first, _ in first }
+        let lines = Self.validTemplateLines(response.content.lines, example: example)
+        guard lines.contains(where: { $0.hasPrefix("#") == false && $0.hasPrefix("//") == false && $0.isEmpty == false }) else { return nil }
+        let text = lines.joined(separator: "\n")
+        let used = Set(TemplateFiller.placeholders(in: text))
+        return SumlineTemplate(id: UUID().uuidString, title: response.content.title, summary: response.content.summary,
+                               category: .mine, text: text, example: example.filter { used.contains($0.key) })
+    }
+
+    /// Like `validate`: a template line is kept only if, filled with the example, it calculates after the lines kept so far.
+    nonisolated static func validTemplateLines(_ lines: [String], example: [String: String]) -> [String] {
+        let engine = CalculatorEngine()
+        var kept: [String] = []
+        var filled: [String] = []
+        for raw in lines where raw.contains(where: \.isNewline) == false {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard let filledLine = TemplateFiller.fill(line, with: example) else { continue }
+            let keep = line.isEmpty || line.hasPrefix("#") || line.hasPrefix("//")
+                || engine.evaluate(document: (filled + [filledLine]).joined(separator: "\n")).last?.result != nil
+            if keep {
+                kept.append(line)
+                filled.append(filledLine)
+            }
+        }
+        return kept
+    }
+
     nonisolated static func validate(_ proposal: SumlineProposal, against existingDocument: String = "") -> SumlineProposal {
         let engine = CalculatorEngine()
         let lines = proposal.lines.compactMap { raw -> String? in
@@ -232,20 +269,42 @@ nonisolated enum SumlinePredictionRules {
         return line.result != nil && line.message == nil && line.needsRewrite == false
     }
 
-    /// Without the model: finishes a name already in the note (`tot` → `al` for `total`), variables before units.
+    /// Without the model: finishes a name already in the note (`tot` → `al` for `total`).
     /// Only variables defined above the line count, since the engine reads top to bottom. Needs at least 2 typed letters.
     static func ruleCompletion(for line: String, in sources: [String], at index: Int) -> String? {
-        guard let match = line.firstMatch(of: /[A-Za-z_][A-Za-z0-9_]*$/), match.output.count >= 2 else { return nil }
-        let prefix = String(match.output).lowercased()
+        guard let prefix = completionPrefix(of: line), let candidate = completionCandidates(for: line, in: sources, at: index).first else { return nil }
+        return String(candidate.dropFirst(prefix.count))
+    }
+
+    /// The word the caret ends (`[A-Za-z_][A-Za-z0-9_]*`), at least 2 characters.
+    static func completionPrefix(of line: String) -> String? {
+        line.firstMatch(of: /[A-Za-z_][A-Za-z0-9_]*$/).map { String($0.output) }.flatMap { $0.count >= 2 ? $0 : nil }
+    }
+
+    /// Full names that continue the word at the end of `line`: variables first, then units already in the note,
+    /// then functions (the note's own `f(x) = …` above the line, the Settings library, the built-in ones).
+    /// Both the gray suggestion (the first one) and the completion list (all of them) read this.
+    static func completionCandidates(for line: String, in sources: [String], at index: Int, functionLibrary: String = SumlineSettings.functionLibrary) -> [String] {
+        guard let typed = completionPrefix(of: line) else { return [] }
+        let prefix = typed.lowercased()
         var variables: [String] = []
         var units: [String] = []
+        var functions: [String] = []
+        for source in functionLibrary.components(separatedBy: .newlines) {
+            if let definition = UserFunction.definition(in: CalculatorEngine.removingLabel(from: CalculatorEngine.calculableText(of: source))) { functions.append(definition.name) }
+        }
         for (offset, source) in sources.enumerated() where offset != index {
+            if offset < index, let definition = UserFunction.definition(in: CalculatorEngine.removingLabel(from: CalculatorEngine.calculableText(of: source))) {
+                functions.insert(definition.name, at: 0)
+            }
             if offset < index, let assignment = source.firstMatch(of: /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/) { variables.append(String(assignment.1)) }
             for token in Tokenizer.tokenize(CalculatorEngine.calculableText(of: source)) {
                 if case let .identifier(name) = token, UnitIdentifier.parse(name) != nil { units.append(name) }
             }
         }
-        let candidate = (variables + units).first { $0.count > prefix.count && $0.lowercased().hasPrefix(prefix) }
-        return candidate.map { String($0.dropFirst(prefix.count)) }
+        var seen = Set<String>()
+        return (variables + units + functions + MathFunction.names).filter { name in
+            name.count > prefix.count && name.lowercased().hasPrefix(prefix) && seen.insert(name.lowercased()).inserted
+        }
     }
 }

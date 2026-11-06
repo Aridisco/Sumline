@@ -2,31 +2,45 @@ import Foundation
 
 nonisolated struct CalculatorEngine: Sendable {
     private let converter: UnitConverter
+    /// The global library from Settings; a note's own `f(x) = …` lines override these.
+    private let globalFunctions: [String: UserFunction]
 
-    init(rates: CurrencyRates = .builtIn, emPixels: Double = SumlineSettings.emPixels, ppi: Double = SumlineSettings.ppi) {
+    init(rates: CurrencyRates = .builtIn, emPixels: Double = SumlineSettings.emPixels, ppi: Double = SumlineSettings.ppi,
+         functionLibrary: String = SumlineSettings.functionLibrary) {
         converter = UnitConverter(rates: rates, emPixels: emPixels, ppi: ppi)
+        globalFunctions = UserFunction.library(from: functionLibrary).filter { Self.isReserved($0.key) == false }
     }
 
     func evaluate(document: String, now: Date = .now) -> [CalculationLine] {
         let sourceLines = document.components(separatedBy: .newlines)
         var variables: [String: CalculationValue] = [:]
         var previous: CalculationValue?
-        var blockValues: [CalculationValue] = []
+        var aggregates = Aggregates()
+        var functions = globalFunctions
         // Variables whose assignment failed, with their 1-based line, so later lines can point at the cause.
         var failed: [String: Int] = [:]
 
         return sourceLines.enumerated().map { index, rawLine in
             // Only a truly blank line ends a sum/average block; comment-only lines do not.
             guard rawLine.trimmingCharacters(in: .whitespaces).isEmpty == false else {
-                blockValues.removeAll()
+                aggregates.block.removeAll()
                 return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
             }
             let line = Self.calculableText(of: rawLine)
+            // A heading starts a new subtotal section; blank lines don't.
+            if line.hasPrefix("#") { aggregates.section.removeAll() }
             guard line.isEmpty == false, line.hasPrefix("#") == false else {
                 return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
             }
 
-            let expression = removingLabel(from: line)
+            let expression = Self.removingLabel(from: line)
+            if let definition = UserFunction.definition(in: expression) {
+                guard Self.isReserved(definition.name) == false else {
+                    return CalculationLine(id: index, source: rawLine, result: nil, message: CalculatorError.reservedName(definition.name).localizedDescription)
+                }
+                functions[definition.name.lowercased()] = definition.function
+                return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
+            }
             let assigned = assignment(in: expression)
             // A failed assignment must not leave an older value behind for later lines to use silently.
             func markFailed(_ name: String) {
@@ -36,17 +50,29 @@ nonisolated struct CalculatorEngine: Sendable {
             do {
                 let evaluated: CalculationValue
                 if let assignment = assigned {
-                    guard isReserved(assignment.name) == false else { throw CalculatorError.reservedName(assignment.name) }
-                    let value = try evaluateExpression(assignment.expression, variables: variables, previous: previous, blockValues: blockValues, now: now)
+                    guard Self.isReserved(assignment.name) == false else { throw CalculatorError.reservedName(assignment.name) }
+                    let value = try evaluateExpression(assignment.expression, variables: variables, functions: functions, previous: previous, aggregates: aggregates, now: now)
                     variables[assignment.name.lowercased()] = value
                     failed[assignment.name.lowercased()] = nil
                     evaluated = value
                 } else {
                     if let name = Self.multiWordAssignmentName(in: expression) { throw CalculatorError.invalidVariableName(name) }
-                    evaluated = try evaluateExpression(expression, variables: variables, previous: previous, blockValues: blockValues, now: now)
+                    evaluated = try evaluateExpression(expression, variables: variables, functions: functions, previous: previous, aggregates: aggregates, now: now)
                 }
                 previous = evaluated
-                blockValues.append(evaluated)
+                switch (assigned?.expression ?? expression).lowercased() {
+                case "subtotal":
+                    // A subtotal closes its section and feeds `total`; `sum` doesn't count it again.
+                    aggregates.section.removeAll()
+                    aggregates.subtotals.append(evaluated)
+                case "total" where aggregates.subtotals.isEmpty == false:
+                    aggregates.subtotals.removeAll()
+                    aggregates.block.append(evaluated)
+                    aggregates.section.append(evaluated)
+                default:
+                    aggregates.block.append(evaluated)
+                    aggregates.section.append(evaluated)
+                }
                 return CalculationLine(id: index, source: rawLine, result: evaluated, message: nil)
             } catch let error as CalculatorError {
                 var error = error
@@ -68,13 +94,13 @@ nonisolated struct CalculatorEngine: Sendable {
     func explanationSteps(for line: CalculationLine, in document: [CalculationLine]) -> [String] {
         var assignments: [String: (name: String, result: String)] = [:]
         for candidate in document where candidate.id < line.id {
-            let expression = removingLabel(from: Self.calculableText(of: candidate.source))
+            let expression = Self.removingLabel(from: Self.calculableText(of: candidate.source))
             guard let assignment = assignment(in: expression),
                   let result = candidate.displayResult else { continue }
             assignments[assignment.name.lowercased()] = (assignment.name, result)
         }
 
-        let expression = removingLabel(from: Self.calculableText(of: line.source))
+        let expression = Self.removingLabel(from: Self.calculableText(of: line.source))
         let source = assignment(in: expression)?.expression ?? expression
         var seen = Set<String>()
         var steps: [String] = []
@@ -94,7 +120,15 @@ nonisolated struct CalculatorEngine: Sendable {
         return steps
     }
 
-    private func evaluateExpression(_ original: String, variables: [String: CalculationValue], previous: CalculationValue?, blockValues: [CalculationValue], now: Date) throws -> CalculationValue {
+    /// Values the aggregate keywords read: `sum`/`avg` the block since a blank line, `subtotal` the section since a heading
+    /// or the last subtotal, `total` the subtotals (or, with none, the block, as `sum`).
+    private struct Aggregates {
+        var block: [CalculationValue] = []
+        var section: [CalculationValue] = []
+        var subtotals: [CalculationValue] = []
+    }
+
+    private func evaluateExpression(_ original: String, variables: [String: CalculationValue], functions: [String: UserFunction], previous: CalculationValue?, aggregates: Aggregates, now: Date) throws -> CalculationValue {
         // Keywords match case-insensitively, but the parser gets the original case: `2M` is a million, `2m` metres.
         let source = original.replacingOccurrences(of: " per person", with: "", options: .caseInsensitive)
         let expression = source.lowercased()
@@ -102,21 +136,27 @@ nonisolated struct CalculatorEngine: Sendable {
             guard let previous else { throw CalculatorError.invalidExpression }
             return previous
         }
+        if expression == "subtotal" {
+            return try aggregate(aggregates.section, averaging: false)
+        }
+        if expression == "total", aggregates.subtotals.isEmpty == false {
+            return try aggregate(aggregates.subtotals, averaging: false)
+        }
         if expression == "sum" || expression == "total" {
-            return try aggregate(blockValues, averaging: false)
+            return try aggregate(aggregates.block, averaging: false)
         }
         if expression == "avg" || expression == "average" {
-            return try aggregate(blockValues, averaging: true)
+            return try aggregate(aggregates.block, averaging: true)
         }
         if let match = source.wholeMatch(of: /(?i)(.+?)\s+in\s+(bin|binary|oct|octal|hex|hexadecimal|sci|scientific)/),
            let format = DisplayFormat(name: String(match.2)) {
-            var value = try evaluateExpression(String(match.1), variables: variables, previous: previous, blockValues: blockValues, now: now)
+            var value = try evaluateExpression(String(match.1), variables: variables, functions: functions, previous: previous, aggregates: aggregates, now: now)
             guard value.date == nil, value.isPercent == false else { throw CalculatorError.invalidExpression }
             value.format = format
             return value
         }
         if expression.hasPrefix("sum in ") {
-            return try convertedSum(expression, values: blockValues)
+            return try convertedSum(expression, values: aggregates.block)
         }
         if let base = Self.dateBases.first(where: { expression == $0 || expression.hasPrefix($0 + " ") }) {
             return try relativeDate(from: base, offset: String(expression.dropFirst(base.count)), now: now)
@@ -124,14 +164,14 @@ nonisolated struct CalculatorEngine: Sendable {
         if let time = try clockTime(expression, now: now) {
             return time
         }
-        if let percent = try percentExpression(source, variables: variables) {
+        if let percent = try percentExpression(source, variables: variables, functions: functions) {
             return percent
         }
         if let conversion = splitConversion(source) {
-            var parser = ExpressionParser(expression: conversion.left, variables: variables, converter: converter)
+            var parser = ExpressionParser(expression: conversion.left, variables: variables, converter: converter, functions: functions)
             return try converter.converted(parser.parse(), to: conversion.destination)
         }
-        var parser = ExpressionParser(expression: source, variables: variables, converter: converter)
+        var parser = ExpressionParser(expression: source, variables: variables, converter: converter, functions: functions)
         return try parser.parse()
     }
 
@@ -149,7 +189,7 @@ nonisolated struct CalculatorEngine: Sendable {
         return result
     }
 
-    private func percentExpression(_ expression: String, variables: [String: CalculationValue]) throws -> CalculationValue? {
+    private func percentExpression(_ expression: String, variables: [String: CalculationValue], functions: [String: UserFunction]) throws -> CalculationValue? {
         let tokens = expression.split(separator: " ").map(String.init)
         guard tokens.count >= 3,
               let percentage = Double(tokens[0].replacingOccurrences(of: "%", with: "")),
@@ -157,21 +197,21 @@ nonisolated struct CalculatorEngine: Sendable {
         let words = tokens.map { $0.lowercased() }
         if tokens.count >= 5, words[1] == "of", words[2] == "what", words[3] == "is" {
             guard percentage != 0 else { throw CalculatorError.divisionByZero }
-            var parser = ExpressionParser(expression: tokens.dropFirst(4).joined(separator: " "), variables: variables, converter: converter)
+            var parser = ExpressionParser(expression: tokens.dropFirst(4).joined(separator: " "), variables: variables, converter: converter, functions: functions)
             var value = try parser.parse()
             value.amount /= percentage / 100
             guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
             return value
         }
         if words[1] == "off" || words[1] == "on" {
-            var parser = ExpressionParser(expression: tokens.dropFirst(2).joined(separator: " "), variables: variables, converter: converter)
+            var parser = ExpressionParser(expression: tokens.dropFirst(2).joined(separator: " "), variables: variables, converter: converter, functions: functions)
             var value = try parser.parse()
             value.amount *= words[1] == "off" ? 1 - percentage / 100 : 1 + percentage / 100
             guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
             return value
         }
         if words[1] == "of", tokens.count >= 3 {
-            var parser = ExpressionParser(expression: tokens.dropFirst(2).joined(separator: " "), variables: variables, converter: converter)
+            var parser = ExpressionParser(expression: tokens.dropFirst(2).joined(separator: " "), variables: variables, converter: converter, functions: functions)
             var value = try parser.parse()
             value.amount *= percentage / 100
             guard value.amount.isFinite else { throw CalculatorError.nonFiniteResult }
@@ -186,8 +226,8 @@ nonisolated struct CalculatorEngine: Sendable {
     private static let reservedWords = Set(["pi", "e", "next", "in", "of", "on", "off", "per", "by", "now", "time", "fromunix"] + dateBases)
 
     /// Constants, keywords, operator words and unit names cannot be variables: `e = 5` or `m = 3` would be shadowed or ambiguous.
-    private func isReserved(_ name: String) -> Bool {
-        Self.reservedWords.contains(name.lowercased())
+    private static func isReserved(_ name: String) -> Bool {
+        reservedWords.contains(name.lowercased())
             || UnitIdentifier.parse(name) != nil
             || MathFunction(name: name) != nil
             || Tokenizer.tokenize(name).first != .identifier(name)
@@ -277,7 +317,7 @@ nonisolated struct CalculatorEngine: Sendable {
         line.contains { $0.isNumber || "+-*/^%=()$€£".contains($0) } == false
     }
 
-    private func removingLabel(from line: String) -> String {
+    static func removingLabel(from line: String) -> String {
         // "Label: value" needs a space after the colon, so clock times like 2:30 are not split.
         guard let colon = line.range(of: ": ")?.lowerBound ?? (line.hasSuffix(":") ? line.index(before: line.endIndex) : nil) else { return line }
         return String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)

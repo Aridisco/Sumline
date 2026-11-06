@@ -137,6 +137,15 @@ struct GhostTextEditor: NSViewRepresentable {
         return frames
     }
 
+    /// The names the lines of `range` define, to tell whether an edit changes how later lines are colored.
+    static func definitions(in range: NSRange, of text: NSString) -> SyntaxScope {
+        var scope = SyntaxScope()
+        text.enumerateSubstrings(in: range, options: [.byLines, .substringNotRequired]) { _, lineRange, _, _ in
+            scope.define(from: text.substring(with: lineRange))
+        }
+        return scope
+    }
+
     static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
         coordinator.cancelPendingPrediction()
     }
@@ -150,6 +159,10 @@ struct GhostTextEditor: NSViewRepresentable {
         private var reportedFrames: [CGRect] = []
         private var layoutObservers: [NSObjectProtocol] = []
         fileprivate var appliedToken = 0
+        /// The edit in flight is one typed letter, digit or `_`: the only kind that opens the completion list.
+        private var isTypingWordCharacter = false
+        /// The edit in flight: where its new text sits, and which names the replaced lines defined (to know if later lines recolor).
+        private var pendingEdit: (range: NSRange, definitionsBefore: SyntaxScope)?
         /// The preview just applied, so a late update that still carries it doesn't show it again.
         fileprivate var appliedPreview: SumToolsPreview?
 
@@ -190,11 +203,25 @@ struct GhostTextEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? PredictiveTextView else { return }
             guard isApplyingExternalText == false else { return }
-            textView.styleHeadings()
+            if let edit = pendingEdit {
+                let text = textView.string as NSString
+                let range = NSRange(location: min(edit.range.location, text.length), length: min(edit.range.length, text.length - min(edit.range.location, text.length)))
+                let after = GhostTextEditor.definitions(in: text.paragraphRange(for: range), of: text)
+                textView.styleHeadings(dirty: range, definitionsChanged: after != edit.definitionsBefore)
+            } else {
+                textView.styleHeadings()
+            }
+            pendingEdit = nil
             parent.onTextChanged(textView.string)
             reportLineFrames()
             textView.ghostText = nil
-            schedulePrediction(for: textView)
+            if isTypingWordCharacter, SumlineSettings.isCompletionListOn, textView.hasCompletions {
+                // The list and the gray suggestion are exclusive: while the word has completions, only the list shows.
+                cancelPendingPrediction()
+                DispatchQueue.main.async { [weak textView] in textView?.showCompletions() }
+            } else {
+                schedulePrediction(for: textView)
+            }
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
@@ -212,6 +239,14 @@ struct GhostTextEditor: NSViewRepresentable {
 
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange, replacementString: String?) -> Bool {
             guard let predictive = textView as? PredictiveTextView else { return true }
+            let old = textView.string as NSString
+            if affectedCharRange.location <= old.length, NSMaxRange(affectedCharRange) <= old.length {
+                pendingEdit = (NSRange(location: affectedCharRange.location, length: (replacementString as NSString?)?.length ?? 0),
+                               GhostTextEditor.definitions(in: old.paragraphRange(for: affectedCharRange), of: old))
+            } else {
+                pendingEdit = nil
+            }
+            isTypingWordCharacter = replacementString.map { $0.count == 1 && ($0.first!.isLetter || $0.first!.isNumber || $0 == "_") } ?? false
             predictive.ghostText = nil
             parent.onGhostDismissed()
             cancelPendingPrediction()
@@ -253,7 +288,7 @@ struct GhostTextEditor: NSViewRepresentable {
 
         private func schedulePrediction(for textView: PredictiveTextView) {
             cancelPendingPrediction()
-            guard textView.isEligibleForPrediction else { return }
+            guard textView.isEligibleForPrediction, SumlineSettings.isCompletionListOn == false || textView.hasCompletions == false else { return }
             let document = textView.string
             pauseTask = Task { @MainActor [weak self, weak textView] in
                 do {
@@ -271,7 +306,7 @@ struct GhostTextEditor: NSViewRepresentable {
     }
 }
 
-fileprivate final class PredictiveTextView: NSTextView {
+final class PredictiveTextView: NSTextView {
     var onAcceptGhost: (() -> Void)?
     var onDismissGhost: (() -> Void)?
     var onApplyPreview: (() -> Void)?
@@ -322,6 +357,61 @@ fileprivate final class PredictiveTextView: NSTextView {
         var start = 0, contentsEnd = 0
         text.getLineStart(&start, end: nil, contentsEnd: &contentsEnd, for: NSRange(location: min(selectedRange().location, text.length), length: 0))
         return NSRange(location: start, length: contentsEnd - start)
+    }
+
+    // MARK: Completion list (AppKit's own: arrow keys, Tab/Return to accept, Esc to close, and VoiceOver come with it)
+
+    /// The text of the caret's line up to the caret, all the lines, and the caret's line number.
+    private var completionContext: (line: String, sources: [String], index: Int)? {
+        let text = string as NSString
+        let caret = selectedRange().location
+        guard selectedRange().length == 0, caret <= text.length else { return nil }
+        let before = text.substring(to: caret)
+        let lineStart = (before as NSString).lineRange(for: NSRange(location: caret, length: 0)).location
+        var sources = string.components(separatedBy: .newlines)
+        let index = before.components(separatedBy: .newlines).count - 1
+        guard sources.indices.contains(index) else { return nil }
+        let line = text.substring(with: NSRange(location: lineStart, length: caret - lineStart))
+        sources[index] = line
+        return (line, sources, index)
+    }
+
+    private var completionCandidates: [String] {
+        completionContext.map { SumlinePredictionRules.completionCandidates(for: $0.line, in: $0.sources, at: $0.index) } ?? []
+    }
+
+    var hasCompletions: Bool { rangeForUserCompletion.location != NSNotFound && completionCandidates.isEmpty == false }
+    private var isCompleting = false
+
+    /// The word the caret ends; none when the caret is inside a word, so a mid-word edit never offers a replacement.
+    override var rangeForUserCompletion: NSRange {
+        let text = string as NSString
+        let caret = selectedRange().location
+        if caret < text.length, let next = Unicode.Scalar(text.character(at: caret)), next.properties.isAlphabetic || next == "_" || ("0"..."9").contains(Character(next)) {
+            return NSRange(location: NSNotFound, length: 0)
+        }
+        guard let word = completionContext.flatMap({ SumlinePredictionRules.completionPrefix(of: $0.line) }) else {
+            return NSRange(location: NSNotFound, length: 0)
+        }
+        let length = (word as NSString).length
+        return NSRange(location: caret - length, length: length)
+    }
+
+    override func completions(forPartialWordRange charRange: NSRange, indexOfSelectedItem index: UnsafeMutablePointer<Int>) -> [String]? {
+        index.pointee = -1 // nothing preselected, so Return still ends the line
+        return completionCandidates
+    }
+
+    override func complete(_ sender: Any?) {
+        isCompleting = true
+        defer { isCompleting = false }
+        super.complete(sender)
+    }
+
+    func showCompletions() {
+        // Not while a list is already tracking (its own edits would reopen it), and only for the word that was typed.
+        guard isCompleting == false, isEditable, hasMarkedText() == false, window?.firstResponder === self, hasCompletions else { return }
+        complete(nil)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -404,7 +494,7 @@ fileprivate final class PredictiveTextView: NSTextView {
         paragraph.lineSpacing = 6
         let attributes: [NSAttributedString.Key: Any] = [
             .font: SumlineAppearance.editorFont(size: baseFontSize),
-            .foregroundColor: textColor ?? SumlineAppearance.inkColor,
+            .foregroundColor: SumlineAppearance.inkColor,
             .paragraphStyle: paragraph
         ]
         textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
@@ -412,18 +502,35 @@ fileprivate final class PredictiveTextView: NSTextView {
         styleHeadings()
     }
 
-    /// `#` lines (skipped by the engine) render as serif headings; every other line gets the editor font back.
-    func styleHeadings() {
+    /// `#` lines (skipped by the engine) render as serif headings; every other line gets the editor font back and its tokens colored.
+    /// With `dirty` (the range just edited) only its lines are restyled, or everything from there down when
+    /// `definitionsChanged`, since a new `x = …` recolors the lines that use `x`. Without it, the whole note.
+    func styleHeadings(dirty: NSRange? = nil, definitionsChanged: Bool = true) {
         guard let textStorage else { return }
         let text = string as NSString
         let body = SumlineAppearance.editorFont(size: baseFontSize)
         let heading = SumlineAppearance.headingFont(size: baseFontSize)
+        var region = NSRange(location: 0, length: text.length)
+        var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
+        if let dirty, previewRanges == nil, NSMaxRange(dirty) <= text.length {
+            let paragraphs = text.paragraphRange(for: dirty)
+            let end = definitionsChanged ? text.length : NSMaxRange(paragraphs)
+            region = NSRange(location: paragraphs.location, length: end - paragraphs.location)
+            text.enumerateSubstrings(in: NSRange(location: 0, length: paragraphs.location), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+                scope.define(from: text.substring(with: range))
+            }
+        }
         textStorage.beginEditing()
         let isHeading = { (range: NSRange) in text.substring(with: range).trimmingCharacters(in: .whitespaces).hasPrefix("#") }
-        let ink = textColor ?? SumlineAppearance.inkColor
-        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, enclosing, _ in
+        // Not `textColor`: it reports the colors the tokens have now, not the base ink.
+        let ink = SumlineAppearance.inkColor
+        text.enumerateSubstrings(in: region, options: [.byLines, .substringNotRequired]) { _, range, enclosing, _ in
             textStorage.addAttribute(.font, value: isHeading(range) ? heading : body, range: enclosing)
             textStorage.addAttribute(.foregroundColor, value: ink, range: enclosing)
+            for span in SyntaxHighlighter.spans(in: text.substring(with: range), scope: &scope) {
+                textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.syntaxColor(for: span.role),
+                                         range: NSRange(location: range.location + span.range.location, length: span.range.length))
+            }
         }
         for range in previewRanges ?? [] where NSMaxRange(range) <= text.length {
             textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.previewColor, range: range)

@@ -15,6 +15,8 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
     case missingParenthesis
     case bitwiseNeedsWholeNumbers
     case bitwiseOverflow
+    case recursiveFunction(String)
+    case wrongArgumentCount(name: String, expected: Int)
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +35,8 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
         case .missingParenthesis: "Missing a closing parenthesis."
         case .bitwiseNeedsWholeNumbers: "Bitwise operators need whole numbers without units."
         case .bitwiseOverflow: "This doesn’t fit in 64 bits."
+        case let .recursiveFunction(name): "\(name) can’t call itself."
+        case let .wrongArgumentCount(name, expected): "\(name) takes \(expected) \(expected == 1 ? "argument" : "arguments")."
         }
     }
 }

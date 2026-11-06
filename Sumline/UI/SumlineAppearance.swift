@@ -36,9 +36,29 @@ enum SumlineAppearance {
         return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
     }
 
-    private static func dynamic(light: Int, dark: Int) -> NSColor {
+    // Editor token colors, all at least 4.5:1 on the canvas (7:1 with Increased Contrast).
+    private static let numberColor = dynamic(light: 0x2A5C8C, dark: 0x8FBCE8, contrastLight: 0x1B4468, contrastDark: 0xB5D6F5)
+    private static let unitColor = dynamic(light: 0x1D6A64, dark: 0x7CC7BF, contrastLight: 0x0F4F4A, contrastDark: 0xA6E0D9)
+    private static let variableColor = dynamic(light: 0x8A3F78, dark: 0xD9A0CB, contrastLight: 0x6E2A5E, contrastDark: 0xEBC2E0)
+    private static let functionColor = dynamic(light: 0x7A5A12, dark: 0xD8B45E, contrastLight: 0x5C4208, contrastDark: 0xEACB86)
+    private static let mutedColor = dynamic(light: 0x6B6A64, dark: 0xB0AEA5, contrastLight: 0x45443F, contrastDark: 0xD0CEC4)
+
+    static func syntaxColor(for role: SyntaxRole) -> NSColor {
+        switch role {
+        case .number: numberColor
+        case .unit: unitColor
+        case .variable: variableColor
+        case .function: functionColor
+        case .label, .comment: mutedColor
+        }
+    }
+
+    private static func dynamic(light: Int, dark: Int, contrastLight: Int? = nil, contrastDark: Int? = nil) -> NSColor {
         NSColor(name: nil) { appearance in
-            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+            let isDark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
+            let isContrast = match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
+            let rgb = isDark ? (isContrast ? contrastDark : nil) ?? dark : (isContrast ? contrastLight : nil) ?? light
             return NSColor(srgbRed: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
                            blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
         }

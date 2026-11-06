@@ -4,6 +4,10 @@ nonisolated enum MathFunction: Sendable {
     case sqrt, cbrt, abs, round, ceil, floor, log, ln
     case sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, factorial
 
+    /// One spelling each, for the completion list.
+    static let names = ["sqrt", "cbrt", "abs", "round", "ceil", "floor", "log", "ln", "sin", "cos", "tan",
+                        "asin", "acos", "atan", "sinh", "cosh", "tanh", "fact"]
+
     init?(name: String) {
         switch name.lowercased() {
         case "sqrt", "root": self = .sqrt
