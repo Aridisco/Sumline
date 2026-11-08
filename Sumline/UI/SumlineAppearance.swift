@@ -36,11 +36,12 @@ enum SumlineAppearance {
         return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 0) } ?? base
     }
 
-    // Editor token colors, all at least 4.5:1 on the canvas (7:1 with Increased Contrast).
-    private static let numberColor = dynamic(light: 0x2A5C8C, dark: 0x8FBCE8, contrastLight: 0x1B4468, contrastDark: 0xB5D6F5)
-    private static let unitColor = dynamic(light: 0x1D6A64, dark: 0x7CC7BF, contrastLight: 0x0F4F4A, contrastDark: 0xA6E0D9)
-    private static let variableColor = dynamic(light: 0x8A3F78, dark: 0xD9A0CB, contrastLight: 0x6E2A5E, contrastDark: 0xEBC2E0)
-    private static let functionColor = dynamic(light: 0x7A5A12, dark: 0xD8B45E, contrastLight: 0x5C4208, contrastDark: 0xEACB86)
+    // Editor token colors, all at least 4.5:1 on the canvas and the sidebar (7:1 with Increased Contrast).
+    // They are the warm palette's companions: sky, cactus, fig and kraft, each toned down to sit next to the clay results.
+    private static let numberColor = dynamic(light: 0x426C96, dark: 0x7FAAD6, contrastLight: 0x2E4F72, contrastDark: 0xB0CCEA)
+    private static let unitColor = dynamic(light: 0x3F7261, dark: 0x8DBFAA, contrastLight: 0x245043, contrastDark: 0xB3D9C9)
+    private static let variableColor = dynamic(light: 0x9B4D70, dark: 0xD58DAB, contrastLight: 0x74304F, contrastDark: 0xEBBCD0)
+    private static let functionColor = dynamic(light: 0x8A5F2B, dark: 0xD4A27F, contrastLight: 0x633F14, contrastDark: 0xE6C3A8)
     private static let mutedColor = dynamic(light: 0x6B6A64, dark: 0xB0AEA5, contrastLight: 0x45443F, contrastDark: 0xD0CEC4)
 
     static func syntaxColor(for role: SyntaxRole) -> NSColor {

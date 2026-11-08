@@ -166,7 +166,7 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["sumTools"].firstMatch.exists)
     }
 
-    /// AppKit's completion list lives in its own panel that XCUI can't query, so these check what it does to the text.
+    /// The glass list lives in its own panel that XCUI can't query, so these check what it does to the text.
     @MainActor
     private func typeWithCompletion(_ keys: [XCUIKeyboardKey], in app: XCUIApplication) -> String? {
         let editor = app.textViews["Calculation editor"]
@@ -182,12 +182,12 @@ final class SumlineUITests: XCTestCase {
 
     @MainActor
     func testCompletionListAcceptsTheChosenNameWithTab() throws {
-        XCTAssertEqual(typeWithCompletion([.downArrow, .tab], in: launchApp()), "hotel = 120\nhotpot = 3\nhotel")
+        XCTAssertEqual(typeWithCompletion([.tab], in: launchApp()), "hotel = 120\nhotpot = 3\nhotel")
     }
 
     @MainActor
     func testCompletionListChoosesAnotherNameWithArrows() throws {
-        XCTAssertEqual(typeWithCompletion([.downArrow, .downArrow, .return], in: launchApp()), "hotel = 120\nhotpot = 3\nhotpot")
+        XCTAssertEqual(typeWithCompletion([.downArrow, .return], in: launchApp()), "hotel = 120\nhotpot = 3\nhotpot")
     }
 
     @MainActor

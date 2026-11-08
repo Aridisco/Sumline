@@ -14,6 +14,16 @@ nonisolated struct SumlineTemplate: Codable, Identifiable, Equatable, Sendable {
             case .mine: "My Templates"
             }
         }
+
+        var symbol: String {
+            switch self {
+            case .personalFinance: "banknote"
+            case .work: "briefcase"
+            case .travel: "airplane"
+            case .everyday: "fork.knife"
+            case .mine: "star"
+            }
+        }
     }
 
     var id: String

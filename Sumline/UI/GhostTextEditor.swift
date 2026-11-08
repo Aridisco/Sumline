@@ -220,6 +220,7 @@ struct GhostTextEditor: NSViewRepresentable {
                 cancelPendingPrediction()
                 DispatchQueue.main.async { [weak textView] in textView?.showCompletions() }
             } else {
+                textView.hideCompletions()
                 schedulePrediction(for: textView)
             }
         }
@@ -381,7 +382,14 @@ final class PredictiveTextView: NSTextView {
     }
 
     var hasCompletions: Bool { rangeForUserCompletion.location != NSNotFound && completionCandidates.isEmpty == false }
-    private var isCompleting = false
+
+    private lazy var completionPopup: CompletionPopup = {
+        let popup = CompletionPopup()
+        popup.onPick = { [weak self] in self?.acceptCompletion($0) }
+        return popup
+    }()
+
+    var isShowingCompletions: Bool { completionPopup.isVisible }
 
     /// The word the caret ends; none when the caret is inside a word, so a mid-word edit never offers a replacement.
     override var rangeForUserCompletion: NSRange {
@@ -397,21 +405,27 @@ final class PredictiveTextView: NSTextView {
         return NSRange(location: caret - length, length: length)
     }
 
-    override func completions(forPartialWordRange charRange: NSRange, indexOfSelectedItem index: UnsafeMutablePointer<Int>) -> [String]? {
-        index.pointee = -1 // nothing preselected, so Return still ends the line
-        return completionCandidates
-    }
+    /// Esc and F5 reach here through `cancelOperation:`, so they still open the list on demand.
+    override func complete(_ sender: Any?) { showCompletions() }
 
-    override func complete(_ sender: Any?) {
-        isCompleting = true
-        defer { isCompleting = false }
-        super.complete(sender)
-    }
-
+    /// Opens the list under the word before the caret, or refreshes it; the first name is preselected, so Tab takes it.
     func showCompletions() {
-        // Not while a list is already tracking (its own edits would reopen it), and only for the word that was typed.
-        guard isCompleting == false, isEditable, hasMarkedText() == false, window?.firstResponder === self, hasCompletions else { return }
-        complete(nil)
+        guard isEditable, hasMarkedText() == false, let window, window.firstResponder === self, hasCompletions else {
+            return hideCompletions()
+        }
+        let range = rangeForUserCompletion
+        completionPopup.show(completionCandidates, typed: (string as NSString).substring(with: range),
+                             anchor: firstRect(forCharacterRange: NSRange(location: range.location, length: 0), actualRange: nil),
+                             in: window, font: SumlineAppearance.editorFont(size: max(baseFontSize - 1, 11)), appearance: effectiveAppearance)
+    }
+
+    func hideCompletions() { completionPopup.hide() }
+
+    private func acceptCompletion(_ candidate: String) {
+        let range = rangeForUserCompletion
+        hideCompletions()
+        guard range.location != NSNotFound else { return }
+        insertText(candidate, replacementRange: range)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -424,6 +438,22 @@ final class PredictiveTextView: NSTextView {
                 if event.modifierFlags.contains(.command) { super.keyDown(with: event) } else { NSSound.beep() }
             }
             return
+        }
+        if completionPopup.isVisible {
+            switch event.keyCode {
+            case 48: // Tab
+                if let name = completionPopup.selection { acceptCompletion(name) }
+                return
+            case 125: completionPopup.move(by: 1); return // down
+            case 126: completionPopup.move(by: -1); return // up
+            case 36, 76: // Return: picks only a name the arrows chose, never `sin` → `sinh` behind the user's back
+                let chosen = completionPopup.hasNavigated ? completionPopup.selection : nil
+                if let chosen { acceptCompletion(chosen) } else { hideCompletions() } // the next Return is the line break
+                return
+            case 53: hideCompletions(); return // Escape
+            case 123, 124, 115, 119: hideCompletions() // caret moves: left, right, home, end
+            default: break
+            }
         }
         if ghostText != nil, isEligibleForPrediction {
             switch event.keyCode {
@@ -446,11 +476,13 @@ final class PredictiveTextView: NSTextView {
 
     override func mouseDown(with event: NSEvent) {
         ghostText = nil
+        hideCompletions()
         onDismissGhost?()
         super.mouseDown(with: event)
     }
 
     override func resignFirstResponder() -> Bool {
+        hideCompletions()
         ghostText = nil
         onDismissGhost?()
         return super.resignFirstResponder()
