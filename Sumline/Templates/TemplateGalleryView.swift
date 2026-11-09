@@ -25,18 +25,18 @@ struct TemplateGalleryView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 sidebar
-                    .frame(width: 260)
+                    .frame(width: 248)
                     .background(SumlineAppearance.sidebar)
                 Rectangle().fill(SumlineAppearance.hairline).frame(width: 1)
                 preview
             }
             Rectangle().fill(SumlineAppearance.hairline).frame(height: 1)
             footer
-                .padding(12)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 .background(SumlineAppearance.canvas)
         }
         .frame(minWidth: 760, idealWidth: 820, minHeight: 520, idealHeight: 580)
-        .foregroundStyle(SumlineAppearance.ink)
         .onAppear { aiAvailable = SumlineAIService().availability() == .available }
         .onDisappear { generating?.cancel() }
     }
@@ -49,7 +49,10 @@ struct TemplateGalleryView: View {
             TemplateFieldsView(template: filling, values: $values) { self.filling = nil }
         } else {
             VStack(spacing: 0) {
-                searchField.padding(12)
+                searchField
+                    .padding(.horizontal, 12)
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
                 chooser
             }
         }
@@ -57,7 +60,7 @@ struct TemplateGalleryView: View {
 
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(SumlineAppearance.inkSecondary).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("Search templates", text: $query)
                 .textFieldStyle(.plain)
                 .onSubmit { if let selection { choose(selection) } }
@@ -66,10 +69,16 @@ struct TemplateGalleryView: View {
                     return .handled
                 }
                 .accessibilityIdentifier("templateSearch")
+            if query.isEmpty == false {
+                Button("Clear Search", systemImage: "xmark.circle.fill") { query = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tertiary)
+            }
         }
-        .padding(8)
-        .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SumlineAppearance.hairline))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var filtered: [SumlineTemplate] {
@@ -83,7 +92,7 @@ struct TemplateGalleryView: View {
     private var chooser: some View {
         let items = filtered
         return List(selection: $selection) {
-            if query.isEmpty { row("Blank", symbol: "doc").tag(Self.blankID) }
+            if query.isEmpty { row("Blank", symbol: "square.and.pencil").tag(Self.blankID) }
             ForEach(SumlineTemplate.Category.allCases, id: \.self) { category in
                 section(category, in: items)
             }
@@ -115,22 +124,17 @@ struct TemplateGalleryView: View {
         if inCategory.isEmpty == false {
             Section(category.title) {
                 ForEach(inCategory) { (template: SumlineTemplate) in
-                    row(LocalizedStringKey(template.title), symbol: category.symbol).tag(template.id)
+                    row(LocalizedStringKey(template.title), symbol: template.symbol).tag(template.id)
                 }
             }
         }
     }
 
+    /// A system sidebar row: the list tints the glyph with the clay accent and turns it white when selected.
     private func row(_ title: LocalizedStringKey, symbol: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol)
-                .font(.callout)
-                .foregroundStyle(SumlineAppearance.accent)
-                .frame(width: 28, height: 28)
-                .background(SumlineAppearance.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
-                .accessibilityHidden(true)
-            Text(title).lineLimit(2)
-        }
+        Label(title, systemImage: symbol)
+            .lineLimit(1)
+            .padding(.vertical, 2)
     }
 
     // MARK: Right pane
@@ -140,20 +144,11 @@ struct TemplateGalleryView: View {
         return TemplatePreviewView(
             title: template?.title ?? String(localized: "Blank"),
             summary: template?.summary ?? String(localized: "An empty note."),
-            badges: badges(for: template),
+            category: template?.category,
+            fields: template.map { TemplateFiller.placeholders(in: $0.text) } ?? [],
+            filled: filling == nil ? [] : Set(values.filter { $0.value.trimmingCharacters(in: .whitespaces).isEmpty == false }.keys),
             text: previewText(for: template)
         )
-    }
-
-    private func badges(for template: SumlineTemplate?) -> [String] {
-        guard let template else { return [] }
-        let count = TemplateFiller.placeholders(in: template.text).count
-        let fields = switch count {
-        case 0: String(localized: "Ready to use")
-        case 1: String(localized: "1 field")
-        default: String(localized: "\(count) fields")
-        }
-        return [template.category.title, fields]
     }
 
     /// While filling, typed values replace the example's one by one, so the preview fills in as you type.
@@ -169,7 +164,7 @@ struct TemplateGalleryView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if filling == nil, aiAvailable {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: "sparkles").foregroundStyle(SumlineAppearance.accent).accessibilityHidden(true)
                     TextField("Describe a template to generate", text: $request)
                         .textFieldStyle(.plain)
@@ -177,21 +172,33 @@ struct TemplateGalleryView: View {
                         .disabled(generating != nil)
                     if generating != nil {
                         ProgressView().controlSize(.small).accessibilityLabel("Generating a template")
-                    } else if request.trimmingCharacters(in: .whitespaces).isEmpty == false {
-                        Button("Generate", action: generate).buttonStyle(.link)
+                    } else {
+                        let isEmpty = request.trimmingCharacters(in: .whitespaces).isEmpty
+                        Button("Generate", systemImage: "arrow.up.circle.fill", action: generate)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.plain)
+                            .font(.title3)
+                            .foregroundStyle(isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(SumlineAppearance.accent))
+                            .disabled(isEmpty)
+                            .help("Generate")
                     }
                 }
-                .padding(8)
-                .frame(maxWidth: 340)
-                .background(SumlineAppearance.sidebar, in: Capsule())
+                .padding(.leading, 10)
+                .padding(.trailing, 6)
+                .frame(width: 340, height: 32)
+                .background(.quaternary.opacity(0.6), in: Capsule())
             } else if filling != nil {
-                Text("The preview uses example values until you fill the fields.")
-                    .font(.caption)
-                    .foregroundStyle(SumlineAppearance.inkSecondary)
+                Label("Example values fill in until you type your own.", systemImage: "info.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
-            if let message { Text(message).font(.caption).foregroundStyle(SumlineAppearance.inkSecondary).lineLimit(2) }
+            if let message {
+                Text(message).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            }
             Spacer()
             Button("Cancel", role: .cancel) { dismiss() }
+                .buttonStyle(.glass)
+                .controlSize(.large)
                 .keyboardShortcut(.cancelAction)
             if let filling {
                 Button("Create") { create(filling) }

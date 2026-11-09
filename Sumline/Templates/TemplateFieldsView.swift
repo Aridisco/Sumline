@@ -9,35 +9,49 @@ struct TemplateFieldsView: View {
 
     private var names: [String] { TemplateFiller.placeholders(in: template.text) }
 
+    private var progress: String {
+        let done = names.filter { values[$0]?.trimmingCharacters(in: .whitespaces).isEmpty == false }.count
+        return String(localized: "\(done) of \(names.count) filled")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onBack) {
                 Label("Templates", systemImage: "chevron.backward")
+                    .font(.callout.weight(.medium))
             }
             .buttonStyle(.plain)
             .foregroundStyle(SumlineAppearance.accent)
-            .padding([.horizontal, .top], 16)
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
             .accessibilityIdentifier("backToTemplates")
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(template.title)
-                        .font(.system(.title3, design: .serif).weight(.semibold))
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(template.title)
+                            .font(.system(.title3, design: .serif).weight(.semibold))
+                        Text(progress)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
+                    }
                     ForEach(names, id: \.self) { name in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(name).font(.subheadline).foregroundStyle(SumlineAppearance.inkSecondary)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                             TextField(name, text: Binding(get: { values[name, default: ""] }, set: { values[name] = $0 }),
                                       prompt: Text(template.example?[name] ?? ""))
                                 .labelsHidden()
                                 .textFieldStyle(.roundedBorder)
+                                .controlSize(.large)
                                 .focused($focused, equals: name)
                                 .accessibilityLabel(name)
                                 .accessibilityIdentifier("field-\(name)")
                         }
                     }
-                    Text("Write a unit or currency with its number when it has one, like 950 EUR.")
+                    Label("Write a unit or currency with its number, like 950 EUR.", systemImage: "lightbulb")
                         .font(.caption)
-                        .foregroundStyle(SumlineAppearance.inkSecondary)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(16)
             }

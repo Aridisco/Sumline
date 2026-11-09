@@ -37,6 +37,16 @@ nonisolated struct SumlineTemplate: Codable, Identifiable, Equatable, Sendable {
     /// Built-in templates come from the bundle; the user's own are always under My Templates.
     var isBuiltIn: Bool { category != .mine }
 
+    /// Its own glyph in the gallery, so a category doesn't read as a column of identical icons.
+    var symbol: String {
+        let symbols = ["monthly-budget": "chart.pie", "loan-payment": "building.columns", "tip-split": "person.2",
+                       "quote-vat": "doc.text", "hourly-rate": "clock", "profit-margin": "chart.line.uptrend.xyaxis",
+                       "trip-budget": "suitcase", "fuel-cost": "fuelpump", "time-zones": "globe",
+                       "recipe-scaling": "scalemass", "recipe-cost": "cart", "calories-macros": "flame",
+                       "grade-average": "graduationcap"]
+        return symbols[id] ?? category.symbol
+    }
+
     /// What the gallery previews: the example filled in, or the raw text when there is none.
     var previewText: String {
         example.flatMap { TemplateFiller.fill(text, with: $0) } ?? text
