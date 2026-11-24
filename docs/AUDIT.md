@@ -1,0 +1,60 @@
+# Audit findings
+
+Initial baseline audit by Claude on 2026-11-24 at `c5016cf`. Light pass: build, unit tests and targeted code reading, not a full line-by-line review. **Confirmed** = reproduced or read in code; **Suspected** = needs a test to confirm.
+
+Severity: Critical · High · Medium · Low.
+
+| ID | Severity | Status | Area | Finding |
+|---|---|---|---|---|
+| A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
+| A-002 | Medium | Suspected | Robustness | No nesting-depth limit in the recursive parser |
+| A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only; Xcode 27 on runner unverified |
+| A-004 | Medium | Open | Accessibility | Manual accessibility checks never done |
+| A-005 | Low | Confirmed | Localization | Italian string in the UI; UI test checks an Italian label |
+| A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
+| A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
+| A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
+
+## A-001 · Swift concurrency warnings
+- **Evidence:** unit-test build on 2026-11-24: `SumlineSettings.swift:46,47,49,53,56,59` (main actor–isolated static keys used from a nonisolated context) and `WaveSampleView.swift:34` (main actor–isolated `init(textView:)` called from a nonisolated context).
+- **Impact:** Errors under Swift 6 language mode; PRD Done criteria require no new Swift 6 warnings.
+- **Remediation:** Mark the keys `nonisolated static let` (they are constants) and make the `WaveSampleView` call site main-actor isolated. Codex, small task.
+
+## A-002 · Parser recursion depth
+- **Evidence:** `Core/ExpressionParser.swift` parses parentheses and function arguments recursively (`parseExpression()` at lines 25, 180–213) with no depth guard; user-function recursion is guarded (line 229), nesting is not.
+- **Impact:** A pasted or imported note with thousands of nested parentheses might overflow the stack and crash. The PRD requires huge or malicious input not to crash.
+- **Confirm:** unit test evaluating `String(repeating: "(", count: 10_000) + "1" + String(repeating: ")", count: 10_000)`.
+- **Remediation if confirmed:** depth counter with a clear `CalculatorError`.
+
+## A-003 · CI coverage
+- **Evidence:** `.github/workflows/ci.yml` runs `-only-testing:SumlineTests` on `macos-latest` and picks the newest Xcode on the runner. The project needs Xcode 27. The 13 UI tests never run in CI. CI status on GitHub not checked.
+- **Remediation:** Verify a run on GitHub; pin a runner image with Xcode 27; try UI tests in CI and document the outcome.
+
+## A-004 · Manual accessibility verification
+- **Evidence:** Planning notes and the 2026-11-03 UI audit list VoiceOver, Increase Contrast, Reduce Motion, 24 pt editor and 100+ line notes as not verified.
+- **Remediation:** Claude runs the checklist in DESIGN_SYSTEM.md on a build; findings become tasks.
+
+## A-005 · Italian text in an English-only app
+- **Evidence:** `UI/CalculatorWorkspaceView.swift:412` fallback message "Nessun risultato deterministico disponibile."; `SumlineUITests/SumlineUITests.swift:19` asserts an element named "Input rapido" does not exist, which can never fail and tests nothing.
+- **Remediation:** English string in the String Catalog; replace or remove the assertion. Engine error messages are also not in `Localizable.xcstrings` (from planning notes; not re-checked).
+
+## A-006 · Old internal name in tests
+- **Evidence:** `SumlineTests/SumlineTests.swift:598` uses `numa-unreadable-…` as a temp file name.
+- **Remediation:** Rename to `sumline-unreadable-…`.
+
+## A-007 · Error bar font
+- **Evidence:** `UI/CalculatorDocumentView.swift:85` uses `.font(.callout)`; the editor size comes from Settings, so the bar does not follow it (noted in the 2026-11-03 UI audit).
+- **Remediation:** Decide with the maintainer whether the bar should follow the editor size.
+
+## A-008 · README gaps
+- **Evidence:** README Features stop at the 2026-11-04 state (templates, subtotal, exports, user functions, syntax colors and completion are missing); no screenshots; no links to contribution or security docs (added in this initialization).
+- **Remediation:** Feature list updated in this initialization; screenshots need the maintainer (light and dark).
+
+## Checked, no finding
+
+- No secrets, certificates or profiles tracked; `build/` and `dist/` ignored. Release script reads credentials only from environment variables and a keychain notary profile.
+- Only HTTPS endpoints in code (ECB feed; CoinGecko).
+- App Sandbox and hardened runtime enabled; network limited to outgoing; files limited to user-selected.
+- Privacy manifest and `PRIVACY.md` describe the same two network requests.
+- No third-party dependencies.
+- One `fatalError` (`CompletionPopup.swift:123`, unused `init(coder:)`) and one force cast (`NoteExport.swift:86`, `NSPrintInfo.copy()`) — both safe in practice.
