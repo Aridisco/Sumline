@@ -2,6 +2,12 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-015 · Release build from a clean clone
+- **Branch / commit:** `claude/sum-015-release-build`, stacked on SUM-012. Reassigned from Codex by the maintainer.
+- **Run:** `git clone` of `f72d79b` into a temp directory, then `scripts/release.sh` without `DEVELOPER_ID` → `dist/Sumline-1.0.zip` (2.8 MB) in 18 s; 0 compiler warnings; `codesign --verify --deep --strict` OK; signature ad-hoc, arm64, `LSMinimumSystemVersion` 27.0, version 1.0 (1). Bundle contains the binary, icon, assets, `BuiltInTemplates.json` and `PrivacyInfo.xcprivacy`, nothing else.
+- **Finding A-009 (Confirmed, fixed):** the zip carried `._*` AppleDouble entries from `com.apple.provenance`; extracting with `unzip` made `codesign` fail. `ditto` now runs with `--norsrc --noextattr` in both zip steps. Re-run from a clean clone: no `._` entries; `ditto -x -k` and `unzip` extractions both verify.
+- **Not verified:** launching the app (it would open on the maintainer's screen), the Developer ID / notarization path (no certificate, D-017), a tagged build and a clean-account install (SUM-016, SUM-019).
+
 ## 2026-12-02 · SUM-012 · Issue and pull request templates
 - **Branch / commit:** `claude/sum-012-github-templates`, stacked on SUM-009. Reassigned from Codex by the maintainer.
 - **What changed:** `.github/ISSUE_TEMPLATE/bug_report.md`, `feature_request.md`, `config.yml` (points security reports to the repository's security policy), `.github/pull_request_template.md` (checklist mirrors CONTRIBUTING and the Definition of Done); CONTRIBUTING.md links all three. The bug template asks reporters to remove private content from note lines.

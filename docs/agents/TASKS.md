@@ -32,7 +32,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-012 | Issue and pull request templates | Claude | P2 | IN_REVIEW | M4 |
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
-| SUM-015 | Reproducible release build from a clean clone | Codex | P1 | BACKLOG | M5 |
+| SUM-015 | Reproducible release build from a clean clone | Claude | P1 | IN_REVIEW | M5 |
 | SUM-016 | Versioning, tag and release notes plan | Claude | P1 | BACKLOG | M5 |
 | SUM-017 | Announcement drafts and issue-triage process | Claude | P2 | BACKLOG | M6 |
 | SUM-018 | Final security and UX review before release | Claude | P1 | BACKLOG | M5 |
@@ -138,6 +138,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-004, SUM-005, SUM-006, SUM-007, SUM-008
 - **Description:** Verify `scripts/release.sh` produces a working ad-hoc signed zip from a clean clone.
 - **Acceptance:** Zip from a tagged commit installs and runs on a clean Mac account (Gatekeeper right-click, Open).
+- **2026-12-02 (Claude) · IN_REVIEW (partial):** From a clean clone the script builds `dist/Sumline-1.0.zip` (ad-hoc, arm64, macOS 27.0 minimum, version 1.0 build 1, 0 warnings). Found and fixed A-009 (zip broke the signature with `unzip`). Remaining for the maintainer: a tag (SUM-016) and the clean-account install, which is SUM-019. Branch `claude/sum-015-release-build`.
 
 ### SUM-016 · Versioning, tag and release-notes plan
 - **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-015
