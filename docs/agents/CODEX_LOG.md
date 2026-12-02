@@ -29,5 +29,7 @@ Largest gaps (unit tests only, so UI files are partly exercised by UI tests, not
 
 **Caveats:** unit tests only; UI tests (SUM-001) not included. The "Core" figure is the sum of the nine files in `Sumline/Core`, computed by hand from the xccov per-file lines. `Models/` (engine values and units) is outside that figure; its files range 81–100%.
 
+- **Update, same day, tree with the parser depth cap at 32 and the new `SyntaxGoldenTests`:** full scheme (unit + UI) `** TEST SUCCEEDED **`, 147 passed, 0 failed, 2 expected failures (documented `Syntax.md` gaps, SUM-006). Coverage: `Sumline/Core` 98.65% (1243/1260), whole app 68.67% (5359/7804). Earlier runs on `0475f9a` (cap at 100) crashed the test runner on deep nesting and in 2 performance tests; the cap change fixed them. The depth change and golden tests were committed by Claude after Codex's session ended.
+
 **Open:** none.
 

@@ -13,7 +13,7 @@ Maintained by Claude. Last updated: 2026-11-24.
 | Unit tests | **119 passed** (2026-11-24, ad-hoc signing) |
 | UI tests | **13 passed** (2026-11-24, full scheme, 98.2 s; SUM-001) |
 | Warnings | 10 Swift concurrency warnings (A-001), re-confirmed 2026-11-24 |
-| Coverage | Unit tests only, 2026-12-02 at `d456fb4`: `Sumline/Core` 98.72% (1230/1246), whole app 50.50% (3934/7790). Details in `CODEX_LOG.md`. |
+| Coverage | 2026-12-02, unit + UI, branch `codex/sum-004-concurrency-warnings`: `Sumline/Core` 98.65% (1243/1260), whole app 68.67% (5359/7804). Unit tests alone at `d456fb4`: Core 98.72%, app 50.50%. Details in `CODEX_LOG.md`. |
 | CI | **Never ran**: both runs (2026-11-04, 2026-11-24) failed because no hosted macOS runner picked up the job (A-003) |
 | Release | None. No tags. Ad-hoc signing only; not notarized |
 
