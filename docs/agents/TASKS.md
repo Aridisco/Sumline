@@ -29,7 +29,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
 | SUM-011 | UI tests in CI | Codex | P2 | BACKLOG | M4 |
-| SUM-012 | Issue and pull request templates | Codex | P2 | BACKLOG | M4 |
+| SUM-012 | Issue and pull request templates | Claude | P2 | IN_REVIEW | M4 |
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
 | SUM-015 | Reproducible release build from a clean clone | Codex | P1 | BACKLOG | M5 |
@@ -122,6 +122,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Codex · **Reviewer:** Claude
 - **Description:** Add `.github/ISSUE_TEMPLATE/` (bug report, feature request) and `.github/pull_request_template.md`, linked from CONTRIBUTING.md.
 - **Acceptance:** Templates present and referenced.
+- **2026-12-02 (Claude) · IN_REVIEW:** Added bug report, feature request, `config.yml` (security link) and PR checklist; linked from CONTRIBUTING.md. YAML parsed locally; rendering on GitHub is only visible after a push. Branch `claude/sum-012-github-templates`.
 
 ### SUM-013 · Secret scanning and push protection
 - **Owner:** Maintainer · **Reviewer:** Claude

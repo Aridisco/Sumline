@@ -2,6 +2,12 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-012 · Issue and pull request templates
+- **Branch / commit:** `claude/sum-012-github-templates`, stacked on SUM-009. Reassigned from Codex by the maintainer.
+- **What changed:** `.github/ISSUE_TEMPLATE/bug_report.md`, `feature_request.md`, `config.yml` (points security reports to the repository's security policy), `.github/pull_request_template.md` (checklist mirrors CONTRIBUTING and the Definition of Done); CONTRIBUTING.md links all three. The bug template asks reporters to remove private content from note lines.
+- **Tests:** front matter and `config.yml` parse as YAML; every link in CONTRIBUTING.md resolves. No source changed.
+- **Not verified:** how GitHub renders the templates and whether the `bug` / `enhancement` labels exist (GitHub defaults); visible only after a push.
+
 ## 2026-12-02 · SUM-009 · Close the "high value" plan
 - **Branch / commit:** `claude/sum-009-high-value-plan`, stacked on SUM-008. Docs only.
 - **Source:** the original plan is not in the repository (private planning repo); the four open questions listed in TASKS.md were answered from code, tests, `docs/Syntax.md` and commit `7d98bd0`.
