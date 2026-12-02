@@ -31,7 +31,7 @@ struct WaveSampleView: NSViewRepresentable {
     final class Coordinator {
         var token = 0
         weak var textView: NSTextView? {
-            didSet { wave = textView.map(TextWaveController.init) }
+            didSet { wave = textView.map { TextWaveController(textView: $0) } }
         }
         private var wave: TextWaveController?
         private var pending: Task<Void, Never>?
