@@ -28,13 +28,14 @@ else
 fi
 
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" "$zip"
+# No resource forks or xattrs: AppleDouble ._ files break the signature when unzipped with `unzip`.
+ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"
 
 if [[ -n "${DEVELOPER_ID:-}" && -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$app"
   rm "$zip"
-  ditto -c -k --keepParent "$app" "$zip"   # re-zip so the download carries the stapled ticket
+  ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"   # re-zip so the download carries the stapled ticket
   spctl --assess --type execute --verbose "$app"
 fi
 

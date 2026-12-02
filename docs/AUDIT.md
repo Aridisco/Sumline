@@ -14,6 +14,7 @@ Severity: Critical · High · Medium · Low.
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
 | A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
+| A-009 | Medium | Confirmed (fixed in SUM-015, in review) | Release | Release zip carried AppleDouble `._` files that break the signature when extracted with `unzip` |
 
 ## A-001 · Swift concurrency warnings
 - **Evidence:** unit-test build on 2026-11-24: `SumlineSettings.swift:46,47,49,53,56,59` (main actor–isolated static keys used from a nonisolated context) and `WaveSampleView.swift:34` (main actor–isolated `init(textView:)` called from a nonisolated context).
@@ -61,3 +62,8 @@ Severity: Critical · High · Medium · Low.
 - Privacy manifest and `PRIVACY.md` describe the same two network requests.
 - No third-party dependencies.
 - One `fatalError` (`CompletionPopup.swift:123`, unused `init(coder:)`) and one force cast (`NoteExport.swift:86`, `NSPrintInfo.copy()`) — both safe in practice.
+
+## A-009 · Release zip breaks the signature with some unzip tools
+- **Evidence (2026-12-02, clean clone at `f72d79b`):** `scripts/release.sh` zipped with `ditto -c -k --keepParent`, which stores the `com.apple.provenance` extended attribute of 13 bundle files as `._*` entries. Extracted with `ditto -x -k` (Archive Utility) → `codesign --verify --deep --strict` OK; extracted with `unzip` → `a sealed resource is missing or invalid`.
+- **Impact:** users who unpack with `unzip` or a third-party archiver get an app that macOS treats as damaged.
+- **Remediation:** zip with `--norsrc --noextattr` (SUM-015). After the change both extraction methods verify and the zip has no `._` entries.
