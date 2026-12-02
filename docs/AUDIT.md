@@ -9,11 +9,15 @@ Severity: Critical · High · Medium · Low.
 | A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
 | A-002 | Medium | Confirmed | Robustness | No nesting-depth limit in the recursive parser |
 | A-003 | Medium | Resolved on a branch (merge pending) | CI/Release | CI had never run: no hosted macOS runner picked up the job |
-| A-004 | Medium | Open | Accessibility | Manual accessibility checks never done |
+| A-004 | Medium | Open (automated part done 2026-12-02) | Accessibility | Manual accessibility checks never done; VoiceOver and keyboard-only still open |
 | A-005 | Low | Confirmed | Localization | Italian string in the UI; UI test checks an Italian label |
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
 | A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
+| A-010 | Low | Confirmed | Accessibility | Two template gallery text fields have no accessibility description |
+| A-011 | Low | Confirmed | Accessibility | Accent text in light mode is 4.01:1, below WCAG AA; accent/result/error have no Increase Contrast variant |
+| A-012 | Low | Suspected | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
+| A-013 | Low | Suspected | UI | Template gallery list looks clipped at the left edge in a window screenshot |
 | A-009 | Medium | Confirmed (fixed in SUM-015, in review) | Release | Release zip carried AppleDouble `._` files that break the signature when extracted with `unzip` |
 
 ## A-001 · Swift concurrency warnings
@@ -36,6 +40,15 @@ Severity: Critical · High · Medium · Low.
 ## A-004 · Manual accessibility verification
 - **Evidence:** Planning notes and the 2026-11-03 UI audit list VoiceOver, Increase Contrast, Reduce Motion, 24 pt editor and 100+ line notes as not verified.
 - **Remediation:** Claude runs the checklist in DESIGN_SYSTEM.md on a build; findings become tasks.
+- **Update 2026-12-02 (SUM-010, automated pass on `c597024`):** XCUI `performAccessibilityAudit(for: .all)` on the workspace (light, dark, 24 pt, 120-line note) and the template gallery; window-only screenshots (`workspace-light`, `workspace-dark`, `workspace-24pt`, `long-note-120-lines`, `gallery-light`, published to the Tutti project on 2026-12-02). Results:
+  - Contrast audit: **0 issues** in light and dark.
+  - 120-line note pasted at once: all results shown, `result-119` present after 1.6 s; scrolling and colors fine.
+  - 24 pt: editor and results scale; the results column truncates long errors (`Unknown v…`), the full text stays in the error bar, which does not scale (A-007).
+  - Reduce Motion (read in code): honored in `CalculatorDocumentView.swift:99`, `CalculatorWorkspaceView.swift:226`, `ResultLineView.swift:24,40-41`, `TextWaveController.swift:58`. Not toggled live (system setting).
+  - Increase Contrast (read in code): only syntax colors have high-contrast variants (`SumlineAppearance.swift:41-45`); see A-011.
+  - Audit noise ignored: system "emoji & symbols" popup and Touch Bar elements.
+  - New findings: A-010, A-011 (Confirmed, task SUM-032), A-012, A-013 (Suspected).
+- **Still manual (maintainer, ~10 min):** (1) VoiceOver on: move through toolbar, editor, results column; each result reads "Result: …", errors read with their message, `moreActions` announces a name. (2) Keyboard only with Full Keyboard Access: reach every toolbar button, open and close the gallery, sidebar and SumTools. (3) Increase Contrast on: check accent, result and error text stay readable. (4) Reduce Motion on: new note and results appear without scale/bounce.
 
 ## A-005 · Italian text in an English-only app
 - **Evidence:** `UI/CalculatorWorkspaceView.swift:412` fallback message "Nessun risultato deterministico disponibile."; `SumlineUITests/SumlineUITests.swift:19` asserts an element named "Input rapido" does not exist, which can never fail and tests nothing.
@@ -68,3 +81,20 @@ Severity: Critical · High · Medium · Low.
 - **Evidence (2026-12-02, clean clone at `f72d79b`):** `scripts/release.sh` zipped with `ditto -c -k --keepParent`, which stores the `com.apple.provenance` extended attribute of 13 bundle files as `._*` entries. Extracted with `ditto -x -k` (Archive Utility) → `codesign --verify --deep --strict` OK; extracted with `unzip` → `a sealed resource is missing or invalid`.
 - **Impact:** users who unpack with `unzip` or a third-party archiver get an app that macOS treats as damaged.
 - **Remediation:** zip with `--norsrc --noextattr` (SUM-015). After the change both extraction methods verify and the zip has no `._` entries.
+
+## A-010 · Gallery text fields without accessibility description
+- **Evidence (2026-12-02):** XCUI audit, type `sufficientElementDescription`: `templateSearch` TextField and "Describe a template to generate" TextField (`Templates/TemplateGalleryView.swift:64,169`) are "missing useful accessibility information".
+- **Remediation:** `.accessibilityLabel` on both fields (SUM-032).
+
+## A-011 · Accent color on text below WCAG AA in light mode
+- **Evidence (2026-12-02, computed with the WCAG formula):** `accentColor` light `#C15F3C` is 4.01:1 on `canvas` and 3.64:1 on `sidebar`. It colors text in `Templates/TemplateFieldsView.swift:24` (Templates back button) and `Templates/TemplatePreviewView.swift:65` (category label). The other text colors pass: result 5.14, error 5.49, secondary ink 5.15, preview 5.13 on light canvas. The XCUI contrast audit did not flag these views (it did not run on the fields view; the preview sits on the sheet background, not measured).
+- **Also:** accent, result, error, secondary ink and preview have no Increase Contrast variant, unlike syntax colors.
+- **Remediation:** SUM-032; color change needs maintainer approval.
+
+## A-012 · Unlabeled groups and menu action (Suspected)
+- **Evidence:** audit reports Groups without description (workspace container 721×512; three 232×19 groups and the 760×520 container in the gallery), a Parent/Child mismatch with no element, and `moreActions` (SwiftUI `Menu` in the toolbar) "missing action equivalent to click".
+- **How to confirm:** VoiceOver: does `moreActions` open with VO-Space and announce "More"? Do the gallery groups announce anything useless? SwiftUI menus usually expose `AXShowMenu`, not `AXPress`, so this may be a false positive.
+
+## A-013 · Gallery list clipped at the left (Suspected)
+- **Evidence:** `gallery-light` screenshot shows section headers cut ("ersonal finance", "Vork and freelance") and icons touching the left edge.
+- **How to confirm:** open ⌘N and look; it may be how `windows.firstMatch` crops the sheet, not the real layout.

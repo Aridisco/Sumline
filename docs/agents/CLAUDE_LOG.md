@@ -2,6 +2,13 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-010 · Accessibility walkthrough (automated part)
+- **Branch / commit:** `claude/sum-010-a11y-walkthrough`, stacked on SUM-011. Docs only.
+- **Method:** a temporary UI test (not committed: it has no assertions, it only records) ran `performAccessibilityAudit(for: .all)` and took window-only screenshots in light (`-appearance light`), dark, 24 pt (`-fontSize 24`) and with a 120-line note pasted via the pasteboard (restored afterwards), plus the template gallery. Contrast ratios computed from `SumlineAppearance` hex values. Reduce Motion and Increase Contrast read in code; system settings were not changed.
+- **Results:** see AUDIT A-004 update. Contrast audit clean; long note fine (1.6 s); new A-010, A-011 (Confirmed → Tutti task SUM-032), A-012, A-013 (Suspected).
+- **Evidence:** 5 screenshots published to the Tutti project; local copies and the walkthrough test in `build/sum010-shots/` (ignored).
+- **Left for the maintainer:** the 4-step manual checklist in A-004.
+
 ## 2026-12-02 · SUM-011 · UI tests in CI (and full UI run for the stack)
 - **Full UI run:** `xcodebuild … -only-testing:SumlineUITests test` on `714e742` (tip of the stack, includes SUM-007/008) → 13/13 passed in 97.4 s, `** TEST SUCCEEDED **`. Confirms the renamed `testLaunchShowsCalculationWorkspace` (SUM-008).
 - **CI state:** public API shows PR run 46916719435 (2026-12-02, `codex/sum-003-ci-xcode-27`, `runs-on: xcode-27`) succeeded; unit tests step 1 min 36 s. First CI run ever that executed. A-003, STATUS and SUM-003 notes updated.

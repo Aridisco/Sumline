@@ -27,7 +27,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | IN_REVIEW | M2 |
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
-| SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
+| SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | IN_REVIEW | M1/M3 |
 | SUM-011 | UI tests in CI | Claude | P2 | IN_REVIEW | M4 |
 | SUM-012 | Issue and pull request templates | Claude | P2 | IN_REVIEW | M4 |
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
@@ -43,6 +43,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-023 | Long-term roadmap proposal | Claude | P3 | BACKLOG | M6 |
 | SUM-030 | Decide and implement error-bar text scaling | Claude/Codex | P3 | BACKLOG | M3 |
 | SUM-031 | Differentiation review versus Numi | Claude | P2 | BACKLOG | M3 |
+| SUM-032 | Fix confirmed accessibility findings A-010, A-011 | Claude/Codex | P2 | READY | M3 |
 
 ## Details
 
@@ -113,6 +114,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Claude · **Reviewer:** Maintainer · **Finding:** A-004
 - **Description:** VoiceOver, keyboard only, Increase Contrast, Reduce Motion, 24 pt, 100+ line note, light/dark. Screenshots as evidence.
 - **Acceptance:** Findings in AUDIT.md with severity; tasks created for confirmed issues.
+- **2026-12-02 (Claude) · IN_REVIEW (partial):** Automated audit, screenshots, 24 pt and 120-line checks done; see A-004 update. Confirmed findings A-010/A-011 → SUM-032; A-012/A-013 Suspected. VoiceOver listening, keyboard-only, live Increase Contrast and Reduce Motion are left to the maintainer (checklist in A-004); system settings were not changed.
 
 ### SUM-011 · UI tests in CI
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-003
@@ -192,3 +194,8 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Claude · **Reviewer:** Maintainer
 - **Description:** Short, verifiable write-up of what Sumline does that Numi does not (templates, SumTools, compound units, engine-validated on-device AI), to inform README positioning.
 - **Acceptance:** Written summary with concrete examples, no unverified marketing claims; reviewed by the maintainer.
+
+### SUM-032 · Fix confirmed accessibility findings
+- **Owner:** Claude or Codex · **Reviewer:** Maintainer · **Findings:** A-010, A-011
+- **Description:** Accessibility labels for the two gallery text fields; accent-colored text to at least 4.5:1 (color choice approved by the maintainer first).
+- **Acceptance:** Audit reports no description issue for the fields; every accent text ≥ 4.5:1; tests pass.
