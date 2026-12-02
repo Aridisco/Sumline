@@ -11,6 +11,9 @@ nonisolated struct ExpressionParser {
     /// A unit written alone (`km` in `0.08 EUR/km`) counts as 1 of that unit, but only right after `*` or `/`,
     /// so prose like "pounds of flour" stays text.
     private var bareUnitAllowed = false
+    /// Open parentheses and chained unary minuses, capped so pasted junk can't overflow the stack.
+    private var depth = 0
+    private static let maxDepth = 100
 
     init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter(),
          functions: [String: UserFunction] = [:], callStack: Set<String> = []) {
@@ -39,6 +42,16 @@ nonisolated struct ExpressionParser {
 
     private mutating func parseExpression(level: Int = 0) throws -> CalculationValue {
         guard level < Self.bitwiseLevels.count else { return try parseAddition() }
+        if level == 0 {
+            depth += 1
+            defer { depth -= 1 }
+            guard depth <= Self.maxDepth else { throw CalculatorError.tooDeeplyNested }
+            return try parseBitwise(level: 0)
+        }
+        return try parseBitwise(level: level)
+    }
+
+    private mutating func parseBitwise(level: Int) throws -> CalculationValue {
         var value = try parseExpression(level: level + 1)
         while Self.bitwiseLevels[level].contains(current) {
             let operation = current
@@ -103,6 +116,9 @@ nonisolated struct ExpressionParser {
     private mutating func parseUnary() throws -> CalculationValue {
         guard current == .minus else { return try parsePower() }
         advance()
+        depth += 1
+        defer { depth -= 1 }
+        guard depth <= Self.maxDepth else { throw CalculatorError.tooDeeplyNested }
         var value = try parseUnary()
         value.amount *= -1
         return value

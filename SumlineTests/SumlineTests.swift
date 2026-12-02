@@ -16,6 +16,14 @@ struct SumlineTests {
         #expect(lines[2].result == CalculationValue(amount: 24, unit: nil))
     }
 
+    @Test("Deeply nested parentheses return an error instead of crashing")
+    func guardsNestingDepth() {
+        let deep = String(repeating: "(", count: 10_000) + "1" + String(repeating: ")", count: 10_000)
+        #expect(engine.evaluate(document: deep)[0].message == CalculatorError.tooDeeplyNested.localizedDescription)
+        #expect(engine.evaluate(document: String(repeating: "-", count: 10_000) + "1")[0].message == CalculatorError.tooDeeplyNested.localizedDescription)
+        #expect(engine.evaluate(document: "((((2 + 3)) * 4))")[0].result == CalculationValue(amount: 20, unit: nil))
+    }
+
     @Test("Converts compatible length units")
     func convertsLength() {
         let line = engine.evaluate(document: "4 cm in inches")[0]
