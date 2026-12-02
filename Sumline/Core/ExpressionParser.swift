@@ -13,7 +13,7 @@ nonisolated struct ExpressionParser {
     private var bareUnitAllowed = false
     /// Open parentheses and chained unary minuses, capped so pasted junk can't overflow the stack.
     private var depth = 0
-    private static let maxDepth = 100
+    private static let maxDepth = 32
 
     init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter(),
          functions: [String: UserFunction] = [:], callStack: Set<String> = []) {
