@@ -26,7 +26,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | DONE | M2 |
 | SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | IN_REVIEW | M2 |
-| SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | READY | M1 |
+| SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
 | SUM-011 | UI tests in CI | Codex | P2 | BACKLOG | M4 |
 | SUM-012 | Issue and pull request templates | Codex | P2 | BACKLOG | M4 |
@@ -106,6 +106,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Claude · **Reviewer:** Maintainer
 - **Description:** Compare subtotal, exports, user functions and templates in code with the plan's open questions (`total` without `subtotal`, Markdown format, multi-argument functions, note vs global precedence). The 13 built-in templates exist in `BuiltInTemplates.json`; check each evaluates without errors.
 - **Acceptance:** Each question answered from code or raised to the maintainer; DECISIONS updated.
+- **2026-12-02 (Claude) · IN_REVIEW:** All four answered from code and existing tests, recorded as D-019. Templates already covered by `builtInsEvaluate` (passes). One question raised to the maintainer: plain lines in the Markdown export. Docs only; branch `claude/sum-009-high-value-plan`.
 
 ### SUM-010 · Manual UX and accessibility walkthrough
 - **Owner:** Claude · **Reviewer:** Maintainer · **Finding:** A-004

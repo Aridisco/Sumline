@@ -2,6 +2,13 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-009 · Close the "high value" plan
+- **Branch / commit:** `claude/sum-009-high-value-plan`, stacked on SUM-008. Docs only.
+- **Source:** the original plan is not in the repository (private planning repo); the four open questions listed in TASKS.md were answered from code, tests, `docs/Syntax.md` and commit `7d98bd0`.
+- **Result:** D-019 in DECISIONS.md. Every behavior already has a unit test and a Syntax.md paragraph; no gap found. The 13 built-in templates are tested by `builtInsEvaluate`.
+- **Tests:** covered by the SUM-008 run on the same code (136 passed, 0 warnings); no source changed.
+- **Raised to the maintainer:** should plain text lines appear as empty-result table rows in the Markdown export?
+
 ## 2026-12-02 · SUM-008 · Test hygiene
 - **Branch / commit:** `claude/sum-008-test-hygiene`, stacked on `claude/sum-007-italian-string`. Committed under the maintainer's 2026-12-02 authorization.
 - **What changed:** `SumlineUITests.swift`: removed `XCTAssertFalse(app.textFields["Input rapido"].exists)`, which could never fail (no element ever had that name), and renamed the test `testLaunchShowsCalculationWorkspace`. `SumlineTests.swift`: temp file `numa-unreadable-…` → `sumline-unreadable-…`. A-005 and A-006 status updated.
