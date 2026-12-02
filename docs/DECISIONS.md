@@ -81,7 +81,7 @@ Significant technical and product decisions. Earlier entries are reconstructed f
 
 ### D-017 · No paid Apple Developer program for now
 - **Date:** 2026-11-04 · **Status:** Accepted
-- **Consequences:** Ad-hoc signed releases (users must right-click › Open), no notarization, no iCloud sync, App Group/widget feasibility unverified.
+- **Consequences:** Ad-hoc signed releases (users must allow the first launch in Privacy & Security › Open Anyway; Control-click › Open no longer works since macOS 15), no notarization, no iCloud sync, App Group/widget feasibility unverified.
 
 ### D-018 · Agent collaboration through repository docs
 - **Date:** 2026-11-24 · **Status:** Accepted

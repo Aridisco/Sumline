@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds Sumline (Release) and packages dist/Sumline-<version>.zip.
 #
-# Without credentials: an ad-hoc signed build. It runs, but Gatekeeper asks users to
-# right-click > Open the first time (or run `xattr -dr com.apple.quarantine Sumline.app`).
+# Without credentials: an ad-hoc signed build. Gatekeeper blocks the first launch; users allow it in
+# System Settings > Privacy & Security > Open Anyway (or run `xattr -dr com.apple.quarantine Sumline.app`).
 #
 # Maintainers with a Developer ID certificate can sign, notarize and staple:
 #   xcrun notarytool store-credentials sumline-notary   # once; prompts for Apple ID / app-specific password

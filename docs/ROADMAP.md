@@ -44,7 +44,7 @@ Remaining:
 
 - Reproducible release build from a clean clone via `scripts/release.sh` (SUM-015).
 - Version and tag plan, release notes from CHANGELOG (SUM-016).
-- Install instructions for an ad-hoc signed app (Gatekeeper right-click › Open).
+- Install instructions for an ad-hoc signed app (Gatekeeper: Privacy & Security › Open Anyway; see `docs/RELEASE_PLAN.md`).
 - Final security and UX review by Claude; real-world testing by the maintainer.
 
 **Done when:** a zip built from a tagged commit installs and runs on a clean Mac account; the maintainer approves publication. Never claim signing or notarization that has not been verified.

@@ -29,8 +29,16 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
 | SUM-015 | Reproducible release build from a clean clone | Claude | P1 | IN_REVIEW | M5 |
-| SUM-016 | Versioning, tag and release notes plan | Claude | P1 | BACKLOG | M5 |
-| SUM-017 | Feedback and issue-triage process | Claude | P2 | BACKLOG | M6 |
+| SUM-016 | Versioning, tag and release notes plan | Claude | P1 | IN_REVIEW | M5 |
+| SUM-017 | Announcement drafts and issue-triage process | Claude | P2 | BACKLOG | M6 |
+| SUM-018 | Final security and UX review before release | Claude | P1 | BACKLOG | M5 |
+| SUM-019 | Real-world testing on a clean Mac account | Maintainer | P1 | BACKLOG | M5 |
+| SUM-020 | Public release approval and publication | Maintainer | P0 | BACKLOG | M5 |
+| SUM-021 | Publish announcement and engage with early community | Maintainer | P2 | BACKLOG | M6 |
+| SUM-022 | Fix confirmed user-reported bugs with regression tests | Codex | P2 | BACKLOG | M6 |
+| SUM-023 | Long-term roadmap proposal | Claude | P3 | BACKLOG | M6 |
+| SUM-030 | Decide and implement error-bar text scaling | Claude/Codex | P3 | BACKLOG | M3 |
+| SUM-031 | Differentiation review versus Numi | Claude | P2 | BACKLOG | M3 |
 
 ## Details
 
@@ -124,13 +132,14 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 ### SUM-015 · Reproducible release build from a clean clone
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-004, SUM-005, SUM-006, SUM-007, SUM-008
 - **Description:** Verify `scripts/release.sh` produces a working ad-hoc signed zip from a clean clone.
-- **Acceptance:** Zip from a tagged commit installs and runs on a clean Mac account (Gatekeeper right-click, Open).
+- **Acceptance:** Zip from a tagged commit installs and runs on a clean Mac account (Gatekeeper: Privacy & Security › Open Anyway).
 - **2026-12-02 (Claude) · IN_REVIEW (partial):** From a clean clone the script builds `dist/Sumline-1.0.zip` (ad-hoc, arm64, macOS 27.0 minimum, version 1.0 build 1, 0 warnings). Found and fixed A-009 (zip broke the signature with `unzip`). Remaining for the maintainer: a tag (SUM-016) and the clean-account install, which is SUM-019. Branch `claude/sum-015-release-build`.
 
 ### SUM-016 · Versioning, tag and release-notes plan
 - **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-015
 - **Description:** Version/tag scheme, release notes from CHANGELOG.md, ad-hoc install instructions (no notarization, D-017).
 - **Acceptance:** Plan approved by the maintainer; no unverified signing/notarization claims.
+- **2026-12-02 (Claude) · IN_REVIEW:** Proposal in `docs/RELEASE_PLAN.md`. Decision needed: first version `0.1.0` (recommended) or `1.0.0`. Corrected the outdated "right-click › Open" install advice (removed in macOS 15). Branch `claude/sum-016-release-plan`.
 
 ### SUM-017 · Announcement drafts and issue-triage process
 - **Owner:** Claude (drafts) / Maintainer (approves, posts) · **Reviewer:** Maintainer · **Depends on:** SUM-020
