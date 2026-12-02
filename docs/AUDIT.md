@@ -8,7 +8,7 @@ Severity: Critical · High · Medium · Low.
 |---|---|---|---|---|
 | A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
 | A-002 | Medium | Confirmed | Robustness | No nesting-depth limit in the recursive parser |
-| A-003 | Medium | Confirmed | CI/Release | CI has never run: no hosted macOS runner picked up the job |
+| A-003 | Medium | Resolved on a branch (merge pending) | CI/Release | CI had never run: no hosted macOS runner picked up the job |
 | A-004 | Medium | Open | Accessibility | Manual accessibility checks never done |
 | A-005 | Low | Confirmed | Localization | Italian string in the UI; UI test checks an Italian label |
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
@@ -30,6 +30,7 @@ Severity: Critical · High · Medium · Low.
 ## A-003 · CI coverage
 - **Evidence:** `.github/workflows/ci.yml` runs `-only-testing:SumlineTests` on `macos-latest` and picks the newest Xcode on the runner. The project needs Xcode 27. The 13 UI tests never run in CI.
 - **Update 2026-11-24:** Both CI runs so far (2026-11-04, run 41863120319; 2026-11-24, run 45420757981) failed after 15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts" and GitHub warnings about macOS arm64 capacity. No step ran: **CI has never built or tested the project**, so whether the hosted image has Xcode 27 is still unknown.
+- **Update 2026-12-02:** With `runs-on: xcode-27` (SUM-003, `11aa9b8`), PR run 46916719435 on `codex/sum-003-ci-xcode-27` succeeded: job picked up in 38 s, unit tests step 1 min 36 s (public API). Fixed once that branch is merged. UI tests are added to CI in SUM-011, not yet run there.
 - **Remediation options (maintainer decides):** re-run later to see if capacity recovers; target a specific hosted image instead of `macos-latest` once one with Xcode 27 is confirmed; or a self-hosted runner on the maintainer's Mac (on a public repo, restrict it so pull requests from forks cannot run on it). Until CI runs, keep local test runs as the gate and do not add a CI badge.
 
 ## A-004 · Manual accessibility verification

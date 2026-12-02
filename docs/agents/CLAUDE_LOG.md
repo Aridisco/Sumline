@@ -2,6 +2,12 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-011 · UI tests in CI (and full UI run for the stack)
+- **Full UI run:** `xcodebuild … -only-testing:SumlineUITests test` on `714e742` (tip of the stack, includes SUM-007/008) → 13/13 passed in 97.4 s, `** TEST SUCCEEDED **`. Confirms the renamed `testLaunchShowsCalculationWorkspace` (SUM-008).
+- **CI state:** public API shows PR run 46916719435 (2026-12-02, `codex/sum-003-ci-xcode-27`, `runs-on: xcode-27`) succeeded; unit tests step 1 min 36 s. First CI run ever that executed. A-003, STATUS and SUM-003 notes updated.
+- **What changed:** `.github/workflows/ci.yml` adds `UI tests` (same command as above, with `-resultBundlePath`) and uploads the xcresult on failure. Branch `claude/sum-011-ui-tests-ci`, stacked on SUM-016. YAML parses.
+- **Not verified:** whether hosted runners allow XCUITest (Accessibility/TCC) and whether the 2–3 s waits hold there. The workflow only runs on pull requests and on `main`, so checking needs a push and a PR — waiting for maintainer approval.
+
 ## 2026-12-02 · SUM-016 · Versioning, tag and release-notes plan
 - **Branch / commit:** `claude/sum-016-release-plan`, stacked on SUM-015. Docs and one script comment.
 - **What changed:** new `docs/RELEASE_PLAN.md` (SemVer tags, version/build rules, release steps, notes template with install steps, wording limits). Replaced "right-click › Open" in `scripts/release.sh`, DECISIONS D-017, ROADMAP and SUM-015's acceptance: Apple removed that Gatekeeper override in macOS 15 (https://developer.apple.com/news/?id=saqachfa).

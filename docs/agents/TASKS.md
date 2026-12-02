@@ -28,7 +28,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | IN_REVIEW | M2 |
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
-| SUM-011 | UI tests in CI | Codex | P2 | BACKLOG | M4 |
+| SUM-011 | UI tests in CI | Claude | P2 | IN_REVIEW | M4 |
 | SUM-012 | Issue and pull request templates | Claude | P2 | IN_REVIEW | M4 |
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
@@ -73,6 +73,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Files:** `.github/workflows/ci.yml`.
 - **Acceptance:** CI state documented; any workflow change green on a branch before merge.
 - **2026-11-24 (Claude):** Both runs ever made failed before any step: no hosted macOS runner acquired the job (runs 41863120319, 45420757981). Blocked on a maintainer decision about the runner (see AUDIT A-003).
+- **2026-12-02 (Claude):** PR run 46916719435 with `runs-on: xcode-27` succeeded (unit tests 1 min 36 s). Acceptance met; waiting for merge. Tutti status left to Codex/maintainer.
 - **2026-12-02 (Claude) · still BLOCKED, proposal ready:** No new runs since 2026-11-24 (public API: 2 runs, both failed before any step). `gh` token invalid, so only the public API was readable. `actions/runner-images` README now lists an Xcode 27 arm64 image with labels `xcode-27` / `xcode-27-xlarge` (macOS 27.0.1, Xcode 27 GA announced). `macos-latest` still maps to macOS 26, so the current `ci.yml` would not build even with capacity. Proposed change: `runs-on: xcode-27` and drop the `xcode-select` step (Xcode 27 is the image's Xcode). To verify: push a `codex/sum-003-ci-xcode-27` branch and watch the run; needs maintainer approval to push. Unknown: whether `xcode-27` is free for this repo/plan and whether capacity is better than `macos-latest`.
 
 ### SUM-004 · Fix Swift concurrency warnings
@@ -117,6 +118,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-003
 - **Description:** Once a runner is confirmed, extend `.github/workflows/ci.yml` to also run the 13 `SumlineUITests` (offline, `SUMLINE_UI_TESTING=1`, temporary notes file).
 - **Acceptance:** CI green on a branch for both unit and UI tests before merge.
+- **2026-12-02 (Claude) · IN_REVIEW (CI run pending):** `ci.yml` gets a `UI tests` step (`-only-testing:SumlineUITests`, result bundle uploaded on failure). The same command passes locally: 13/13 in 97 s. Acceptance needs a push and a pull request, which need maintainer approval. Branch `claude/sum-011-ui-tests-ci`.
 
 ### SUM-012 · Issue and pull request templates
 - **Owner:** Codex · **Reviewer:** Claude

@@ -14,7 +14,7 @@ Maintained by Claude. Last updated: 2026-11-24.
 | UI tests | **13 passed** (2026-11-24, full scheme, 98.2 s; SUM-001) |
 | Warnings | 10 Swift concurrency warnings (A-001), re-confirmed 2026-11-24 |
 | Coverage | 2026-12-02, unit + UI, branch `codex/sum-004-concurrency-warnings`: `Sumline/Core` 98.65% (1243/1260), whole app 68.67% (5359/7804). Unit tests alone at `d456fb4`: Core 98.72%, app 50.50%. Details in `CODEX_LOG.md`. |
-| CI | **Never ran**: both runs (2026-11-04, 2026-11-24) failed because no hosted macOS runner picked up the job (A-003) |
+| CI | Unit tests **green** on the `xcode-27` hosted image (PR run 46916719435, 2026-12-02, branch `codex/sum-003-ci-xcode-27`, not merged). `main` still has the old workflow. UI tests in CI: SUM-011, not run yet |
 | Release | None. No tags. Ad-hoc signing only; not notarized |
 
 ## Active milestone
@@ -24,7 +24,7 @@ Maintained by Claude. Last updated: 2026-11-24.
 ## Blockers
 
 - No Apple Developer ID certificate: notarized releases are not possible (D-017).
-- CI cannot run until a macOS runner picks up the job (decision needed, see A-003).
+- CI on `main` works only after the SUM-003 branch is merged (A-003).
 - Any release needs maintainer approval.
 
 ## Known problems
