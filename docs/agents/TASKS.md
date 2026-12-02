@@ -25,7 +25,7 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
 | SUM-011 | UI tests in CI | Codex | P2 | BACKLOG | M4 |
-| SUM-012 | Issue and pull request templates | Codex | P2 | BACKLOG | M4 |
+| SUM-012 | Issue and pull request templates | Claude | P2 | IN_REVIEW | M4 |
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
 | SUM-015 | Reproducible release build from a clean clone | Codex | P1 | BACKLOG | M5 |
@@ -100,5 +100,78 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 - **Description:** VoiceOver, keyboard only, Increase Contrast, Reduce Motion, 24 pt, 100+ line note, light/dark. Screenshots as evidence.
 - **Acceptance:** Findings in AUDIT.md with severity; tasks created for confirmed issues.
 
-### SUM-011 … SUM-017
-Backlog; specs will be written when their milestone starts (see ROADMAP).
+### SUM-011 · UI tests in CI
+- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-003
+- **Description:** Once a runner is confirmed, extend `.github/workflows/ci.yml` to also run the 13 `SumlineUITests` (offline, `SUMLINE_UI_TESTING=1`, temporary notes file).
+- **Acceptance:** CI green on a branch for both unit and UI tests before merge.
+
+### SUM-012 · Issue and pull request templates
+- **Owner:** Codex · **Reviewer:** Claude
+- **Description:** Add `.github/ISSUE_TEMPLATE/` (bug report, feature request) and `.github/pull_request_template.md`, linked from CONTRIBUTING.md.
+- **Acceptance:** Templates present and referenced.
+- **2026-12-02 (Claude) · IN_REVIEW:** Added bug report, feature request, `config.yml` (security link) and PR checklist; linked from CONTRIBUTING.md. YAML parsed locally; rendering on GitHub is only visible after a push. Branch `claude/sum-012-github-templates`.
+
+### SUM-013 · Secret scanning and push protection
+- **Owner:** Maintainer · **Reviewer:** Claude
+- **Description:** Enable GitHub secret scanning and push protection in repository settings.
+- **Acceptance:** Both shown enabled in repository security settings; STATUS.md updated.
+
+### SUM-014 · README screenshots (light and dark)
+- **Owner:** Maintainer · **Reviewer:** Claude
+- **Description:** Capture and add light/dark screenshots of the current app to README.md.
+- **Acceptance:** At least one light and one dark screenshot of a real build committed and shown in README.
+
+### SUM-015 · Reproducible release build from a clean clone
+- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-004, SUM-005, SUM-006, SUM-007, SUM-008
+- **Description:** Verify `scripts/release.sh` produces a working ad-hoc signed zip from a clean clone.
+- **Acceptance:** Zip from a tagged commit installs and runs on a clean Mac account (Gatekeeper right-click, Open).
+
+### SUM-016 · Versioning, tag and release-notes plan
+- **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-015
+- **Description:** Version/tag scheme, release notes from CHANGELOG.md, ad-hoc install instructions (no notarization, D-017).
+- **Acceptance:** Plan approved by the maintainer; no unverified signing/notarization claims.
+
+### SUM-017 · Announcement drafts and issue-triage process
+- **Owner:** Claude (drafts) / Maintainer (approves, posts) · **Reviewer:** Maintainer · **Depends on:** SUM-020
+- **Description:** Draft announcement text and a written issue-triage process (labels, response-time expectations).
+- **Acceptance:** Draft and process approved by the maintainer before any public posting.
+
+### SUM-018 · Final security and UX review before release
+- **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-010, SUM-004, SUM-005, SUM-015
+- **Description:** Combine AUDIT.md and SUM-010 findings against the release candidate; confirm no open Critical/High findings without an accepted risk note.
+- **Acceptance:** AUDIT.md clean of unacknowledged Critical/High findings; go/no-go summary for the maintainer.
+
+### SUM-019 · Real-world testing on a clean Mac account
+- **Owner:** Maintainer · **Reviewer:** Claude · **Depends on:** SUM-015
+- **Description:** Install the release-candidate zip on a clean account and use the app for real day-to-day work.
+- **Acceptance:** No data loss or crash; PRD acceptance scenarios pass; bugs filed as new tasks.
+
+### SUM-020 · Public release approval and publication
+- **Owner:** Maintainer · **Depends on:** SUM-016, SUM-018, SUM-019
+- **Description:** Go/no-go decision, tag, publish the GitHub release with notes and the signed zip, confirm an external install.
+- **Acceptance:** Tag pushed, release published, install verified outside the maintainer's main dev Mac.
+
+### SUM-021 · Publish announcement and engage with early community
+- **Owner:** Maintainer · **Reviewer:** Claude · **Depends on:** SUM-017, SUM-020
+- **Description:** Post the approved announcement, respond to feedback, track real (never fabricated) adoption signals.
+- **Acceptance:** Announcement posted; triage process followed; STATUS.md reflects only verified numbers.
+
+### SUM-022 · Fix confirmed user-reported bugs with regression tests
+- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-021
+- **Description:** Ongoing: fix each maintainer/Claude-confirmed bug report with a regression test.
+- **Acceptance:** Each fix references the report and includes a regression test.
+
+### SUM-023 · Long-term roadmap proposal
+- **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-020, real usage from SUM-021/SUM-022
+- **Description:** Proposal drawing on ROADMAP.md "Later" section (notes folders/tags/trash/versions, Spotlight/widget, diagnostics, localization, iCloud only with a paid account).
+- **Acceptance:** Phased proposal with open questions, reviewed by the maintainer; no roadmap commitment without approval.
+
+### SUM-030 · Decide and implement error-bar text scaling
+- **Owner:** Claude (decision) / Codex (implementation) · **Reviewer:** Maintainer · **Finding:** A-007
+- **Description:** `UI/CalculatorDocumentView.swift:85` uses a fixed `.callout` font that does not follow the editor size setting; decide whether it should, consistent with DESIGN_SYSTEM.md.
+- **Acceptance:** Either the bar scales with the editor size, or the decision to keep it fixed is recorded with a rationale.
+
+### SUM-031 · Differentiation review versus Numi
+- **Owner:** Claude · **Reviewer:** Maintainer
+- **Description:** Short, verifiable write-up of what Sumline does that Numi does not (templates, SumTools, compound units, engine-validated on-device AI), to inform README positioning.
+- **Acceptance:** Written summary with concrete examples, no unverified marketing claims; reviewed by the maintainer.

@@ -4,8 +4,8 @@ Thanks for helping. Sumline is small and maintained by one person with AI coding
 
 ## Before you start
 
-- For bugs, open an issue with the note text (or a minimal line) that reproduces it, what you expected and your macOS version.
-- For features or visual changes, open an issue first so we can agree on the approach.
+- For bugs, open an issue with the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md): the minimal lines that reproduce it (nothing private), what you expected and your macOS version.
+- For features or visual changes, open an issue with the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md) first so we can agree on the approach.
 
 ## Setup
 
@@ -37,7 +37,7 @@ Drop `-only-testing:SumlineTests` to also run the UI tests, which take control o
 ## Pull requests
 
 1. Branch from `main`.
-2. Keep one topic per pull request, with a clear description and screenshots for UI changes.
+2. Keep one topic per pull request, with a clear description and screenshots for UI changes. The [pull request template](.github/pull_request_template.md) has the checklist.
 3. Make sure unit tests pass and no new compiler warnings appear.
 4. Add a line under `Unreleased` in `CHANGELOG.md` for user-facing changes.
 5. A maintainer reviews and merges.
