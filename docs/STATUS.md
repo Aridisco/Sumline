@@ -12,8 +12,8 @@ Maintained by Claude. Last updated: 2026-12-17.
 | Unit tests | **180 passed** in 12 suites, 2 known issues (2026-12-17 local, `main` at `a782dd7`) |
 | UI tests | Full suite last green before the final two redesign commits (2026-12-13). The 2026-12-17 run did not start: macOS timed out enabling automation mode, which needs local authorization |
 | Warnings | 3 deprecations of `Text + Text` in `CalculatorDocumentView.swift`; no concurrency warnings |
-| Coverage | Not measured |
-| CI | Green on `main` since 2026-12-04: `runs-on: xcode-27` (Xcode 27.1, PR #1). Before that, `macos-latest` (macOS 26, Xcode 26.6) either never got a runner or could not read the Xcode 27 project. Unit tests only |
+| Coverage | 2026-12-02, unit + UI, branch `codex/sum-004-concurrency-warnings`: `Sumline/Core` 98.65% (1243/1260), whole app 68.67% (5359/7804). Unit tests alone at `d456fb4`: Core 98.72%, app 50.50%. Details in `CODEX_LOG.md`. |
+| CI | Green on `main` since 2026-12-04: `runs-on: xcode-27` (Xcode 27.1, PR #1). Before that, `macos-latest` (macOS 26, Xcode 26.6) either never got a runner or could not read the Xcode 27 project. Unit tests only on `main`; the UI test job from SUM-011 has not run on GitHub yet |
 | Release | None. No tags. Ad-hoc signing only; not notarized |
 
 ## Active milestone
@@ -23,6 +23,7 @@ Maintained by Claude. Last updated: 2026-12-17.
 ## Blockers
 
 - No Apple Developer ID certificate: notarized releases are not possible (D-017).
+- Any release needs maintainer approval.
 
 ## Known problems
 

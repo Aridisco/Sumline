@@ -7,8 +7,8 @@ Severity: Critical · High · Medium · Low.
 | ID | Severity | Status | Area | Finding |
 |---|---|---|---|---|
 | A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
-| A-002 | Medium | Suspected | Robustness | No nesting-depth limit in the recursive parser |
-| A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only (Xcode 27 runner fixed on 2026-12-04) |
+| A-002 | Medium | Resolved | Robustness | No nesting-depth limit in the recursive parser (guarded by SUM-005, merged) |
+| A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only (Xcode 27 runner fixed on 2026-12-04); UI test job added by SUM-011, not yet run on GitHub |
 | A-004 | Medium | Open | Accessibility | Manual accessibility checks never done |
 | A-005 | Low | Confirmed | Localization | Italian string in the UI; UI test checks an Italian label |
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
