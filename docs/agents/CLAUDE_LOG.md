@@ -2,6 +2,12 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-016 · Versioning, tag and release-notes plan
+- **Branch / commit:** `claude/sum-016-release-plan`, stacked on SUM-015. Docs and one script comment.
+- **What changed:** new `docs/RELEASE_PLAN.md` (SemVer tags, version/build rules, release steps, notes template with install steps, wording limits). Replaced "right-click › Open" in `scripts/release.sh`, DECISIONS D-017, ROADMAP and SUM-015's acceptance: Apple removed that Gatekeeper override in macOS 15 (https://developer.apple.com/news/?id=saqachfa).
+- **Decision for the maintainer:** first public version `0.1.0` (recommended) or `1.0.0`.
+- **Not verified:** the exact Gatekeeper dialog on macOS 27 (check in SUM-019). `bash -n scripts/release.sh` passes.
+
 ## 2026-12-02 · SUM-015 · Release build from a clean clone
 - **Branch / commit:** `claude/sum-015-release-build`, stacked on SUM-012. Reassigned from Codex by the maintainer.
 - **Run:** `git clone` of `f72d79b` into a temp directory, then `scripts/release.sh` without `DEVELOPER_ID` → `dist/Sumline-1.0.zip` (2.8 MB) in 18 s; 0 compiler warnings; `codesign --verify --deep --strict` OK; signature ad-hoc, arm64, `LSMinimumSystemVersion` 27.0, version 1.0 (1). Bundle contains the binary, icon, assets, `BuiltInTemplates.json` and `PrivacyInfo.xcprivacy`, nothing else.
