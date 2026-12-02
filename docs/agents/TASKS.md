@@ -25,7 +25,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | DONE | M2 |
 | SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | DONE | M2 |
 | SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
-| SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Codex | P3 | READY | M2 |
+| SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | IN_REVIEW | M2 |
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | READY | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
 | SUM-011 | UI tests in CI | Codex | P2 | BACKLOG | M4 |
@@ -97,9 +97,10 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Branch:** `claude/sum-007-italian-string` (worktree `../Sumline-SUM-007`), stacked on `codex/sum-004-concurrency-warnings` (SUM-004…006, not in `main` yet).
 
 ### SUM-008 · Test hygiene
-- **Owner:** Codex · **Reviewer:** Claude · **Findings:** A-005, A-006
+- **Owner:** Claude (reassigned by the maintainer on 2026-12-02) · **Reviewer:** Maintainer · **Findings:** A-005, A-006
 - **Files:** `SumlineUITests/SumlineUITests.swift:19`, `SumlineTests/SumlineTests.swift:598`.
 - **Acceptance:** No assertion that cannot fail; no `numa` names in tests.
+- **2026-12-02 (Claude) · IN_REVIEW:** Dead assertion removed and the test renamed `testLaunchShowsCalculationWorkspace`; temp file renamed `sumline-unreadable-…`. Branch `claude/sum-008-test-hygiene`, stacked on SUM-007. UI test compiled, not run.
 
 ### SUM-009 · Close the "high value" plan
 - **Owner:** Claude · **Reviewer:** Maintainer

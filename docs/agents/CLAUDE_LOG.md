@@ -2,6 +2,14 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-02 · SUM-008 · Test hygiene
+- **Branch / commit:** `claude/sum-008-test-hygiene`, stacked on `claude/sum-007-italian-string`. Committed under the maintainer's 2026-12-02 authorization.
+- **What changed:** `SumlineUITests.swift`: removed `XCTAssertFalse(app.textFields["Input rapido"].exists)`, which could never fail (no element ever had that name), and renamed the test `testLaunchShowsCalculationWorkspace`. `SumlineTests.swift`: temp file `numa-unreadable-…` → `sumline-unreadable-…`. A-005 and A-006 status updated.
+- **Why remove instead of replace:** a failable replacement ("no text field in the window at launch") could trip on the sidebar's `.searchable` field and cannot be checked without running UI tests. The command bar removal is better covered by `testContextualActionsReplaceTheRemovedCommandBar`.
+- **Tests:** `build-for-testing` (app, unit and UI targets) succeeded; `-only-testing:SumlineTests test` → 136 passed (2 known issues from SUM-006), 0 compiler warnings. `grep numa\|Input rapido` over sources and tests: no matches.
+- **Not verified:** UI tests not run (the maintainer is using the Mac). Run them before merging.
+- **Next:** maintainer review; full UI run when the Mac is free.
+
 ## 2026-12-02 · SUM-007 · Remove Italian UI string
 - **Branch / commit:** `claude/sum-007-italian-string` worktree `../Sumline-SUM-007`, rebased onto `codex/sum-004-concurrency-warnings` at `9c9152d` (SUM-004…006 not in `main` yet; merge that branch first). Committed under the maintainer's 2026-12-02 authorization to commit verified tasks. Task reassigned from Codex to Claude by the maintainer.
 - **What changed:** `UI/CalculatorWorkspaceView.swift:412` fallback message is now `String(localized: "No calculation result is available.")`; key added to `Localizable.xcstrings`. A-005 status updated in `docs/AUDIT.md`.
