@@ -668,6 +668,9 @@
     "New note" : {
 
     },
+    "No calculation result is available." : {
+
+    },
     "No calculated results." : {
       "comment" : "Shown on the note receipt when no line produced a result."
     },

@@ -9,16 +9,18 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 
 ## Summary
 
+SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth and golden tests with the Colonna redesign merge `a782dd7`).
+
 | ID | Title | Owner | Prio | Status | Milestone |
 |---|---|---|---|---|---|
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
 | SUM-001 | Run UI tests and record results | Claude | P1 | DONE | M1 |
-| SUM-002 | Measure test coverage | Codex | P2 | READY | M1 |
+| SUM-002 | Measure test coverage | Codex | P2 | DONE | M1 |
 | SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | DONE | M1/M4 |
-| SUM-004 | Fix Swift concurrency warnings | Codex | P1 | READY | M2 |
-| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | READY | M2 |
-| SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | BACKLOG | M2 |
-| SUM-007 | Remove Italian UI string | Codex | P2 | READY | M2 |
+| SUM-004 | Fix Swift concurrency warnings | Codex | P1 | DONE | M2 |
+| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | DONE | M2 |
+| SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | DONE | M2 |
+| SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Codex | P3 | READY | M2 |
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | READY | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
@@ -76,9 +78,10 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 - **Acceptance:** Each example has an expected result or is listed as a documented gap.
 
 ### SUM-007 · Remove Italian UI string
-- **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-005
+- **Owner:** Claude (reassigned by the maintainer on 2026-12-02) · **Reviewer:** Codex or maintainer · **Finding:** A-005
 - **Files:** `Sumline/UI/CalculatorWorkspaceView.swift:412`, `Localizable.xcstrings`.
 - **Acceptance:** English message in the String Catalog; no Italian strings in app sources (`grep` check).
+- **Branch:** `claude/sum-007-italian-string` (worktree `../Sumline-SUM-007`), stacked on `codex/sum-004-concurrency-warnings` (SUM-004…006, not in `main` yet).
 
 ### SUM-008 · Test hygiene
 - **Owner:** Codex · **Reviewer:** Claude · **Findings:** A-005, A-006

@@ -60,6 +60,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Keep the editor usable when the notes window is resized, and show long titles and their captions in the right order.
 - Keep the template preview and creation action in sync with search and categories. Adapt the gallery to narrow windows and keep keyboard navigation in view. Show receipt results for calculations that refer to template fields directly.
 - Keep note titles and totals readable in the compact sidebar.
+- The clipboard Explain fallback message was in Italian; it is now in English (2026-12-02).
 
 ## Initial version — 2026-11-02
 
