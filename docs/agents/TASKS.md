@@ -7,16 +7,20 @@ Priorities: P0 (blocks release or loses data) · P1 (this milestone) · P2 (soon
 
 The maintainer approved the development phase on 2026-11-24. READY tasks can start once their owner claims them in their log.
 
+## Tutti Task Board
+
+This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-c37cc5b499d6`, Project `b406b3a4-c02a-4de8-826e-8199f2ec7a0c`, "SumLine"), initialized 2026-11-24 by Claude Code acting as PM/coordinator. Tutti is the operational interface; this file remains the persistent memory — keep both in sync. Tutti cannot assign Agents as task assignees (only human Room members), so "Owner" below is recorded in each Tutti card's description instead of the native assignee field, which is used only for Human-maintainer tasks. Native Tutti priority maps P0→urgent, P1→high, P2→medium, P3→low. Labels used: Engineering, Architecture, Security, Bug, Testing, Performance, UI/UX, Accessibility, Documentation, CI/CD, Release, Community, Review, plus milestone labels M1–M6.
+
 ## Summary
 
 | ID | Title | Owner | Prio | Status | Milestone |
 |---|---|---|---|---|---|
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
-| SUM-001 | Run UI tests and record results | Codex | P1 | READY | M1 |
-| SUM-002 | Measure test coverage | Codex | P2 | READY | M1 |
-| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | READY | M1/M4 |
+| SUM-001 | Run UI tests and record results | Claude | P1 | DONE | M1 |
+| SUM-002 | Measure test coverage | Codex | P2 | IN_REVIEW | M1 |
+| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | BLOCKED | M1/M4 |
 | SUM-004 | Fix Swift concurrency warnings | Codex | P1 | READY | M2 |
-| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | READY | M2 |
+| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | IN_REVIEW | M2 |
 | SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | BACKLOG | M2 |
 | SUM-007 | Remove Italian UI string | Codex | P2 | READY | M2 |
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Codex | P3 | READY | M2 |
@@ -28,7 +32,15 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
 | SUM-015 | Reproducible release build from a clean clone | Codex | P1 | BACKLOG | M5 |
 | SUM-016 | Versioning, tag and release notes plan | Claude | P1 | BACKLOG | M5 |
-| SUM-017 | Feedback and issue-triage process | Claude | P2 | BACKLOG | M6 |
+| SUM-017 | Announcement drafts and issue-triage process | Claude | P2 | BACKLOG | M6 |
+| SUM-018 | Final security and UX review before release | Claude | P1 | BACKLOG | M5 |
+| SUM-019 | Real-world testing on a clean Mac account | Maintainer | P1 | BACKLOG | M5 |
+| SUM-020 | Public release approval and publication | Maintainer | P0 | BACKLOG | M5 |
+| SUM-021 | Publish announcement and engage with early community | Maintainer | P2 | BACKLOG | M6 |
+| SUM-022 | Fix confirmed user-reported bugs with regression tests | Codex | P2 | BACKLOG | M6 |
+| SUM-023 | Long-term roadmap proposal | Claude | P3 | BACKLOG | M6 |
+| SUM-030 | Decide and implement error-bar text scaling | Claude/Codex | P3 | BACKLOG | M3 |
+| SUM-031 | Differentiation review versus Numi | Claude | P2 | BACKLOG | M3 |
 
 ## Details
 
@@ -41,21 +53,25 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 - **Tests/review:** Unit tests run for the baseline (119 passed). Approved by the maintainer on 2026-11-24.
 
 ### SUM-001 · Run UI tests and record results
-- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** —
+- **Owner:** Claude (reassigned from Codex, run on 2026-11-24) · **Reviewer:** Maintainer · **Depends on:** —
 - **Description:** Run the full scheme (`xcodebuild … test` without `-only-testing`) when the Mac is free; record pass/fail per test.
-- **Files:** none (results in `CODEX_LOG.md`).
+- **Files:** none (results in `CLAUDE_LOG.md`).
 - **Acceptance:** Results logged with date and commit; failures turned into tasks.
+- **2026-11-24 (Claude) · DONE:** Full scheme run on `main` at `d456fb4`, macOS 27.2.1 / Xcode 27.0. `** TEST SUCCEEDED **`: 132 tests, 0 failures, 0 skipped (119 unit + 13 UI; UI suite 98.2 s). No failures, so no new tasks. Warnings unchanged at 10 (A-001). Per-test results and the exact command are in `CLAUDE_LOG.md`.
 
 ### SUM-002 · Measure test coverage
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** —
 - **Description:** Run unit tests with `-enableCodeCoverage YES`; report line coverage for `Sumline/Core` and overall via `xcrun xccov`.
 - **Acceptance:** Numbers recorded in `CODEX_LOG.md` and STATUS; no invented figures.
+- **2026-12-02 (Claude, for Codex) · IN_REVIEW:** 119 unit tests pass. Line coverage: `Sumline/Core` 98.72% (1230/1246), whole app 50.50% (3934/7790). Command and per-file gaps in `CODEX_LOG.md`.
 
 ### SUM-003 · Verify CI on GitHub with Xcode 27
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** maintainer approval to push or read Actions
 - **Description:** Check the latest Actions run; if the runner lacks Xcode 27, propose a pinned image.
 - **Files:** `.github/workflows/ci.yml`.
 - **Acceptance:** CI state documented; any workflow change green on a branch before merge.
+- **2026-11-24 (Claude):** Both runs ever made failed before any step: no hosted macOS runner acquired the job (runs 41863120319, 45420757981). Blocked on a maintainer decision about the runner (see AUDIT A-003).
+- **2026-12-02 (Claude) · still BLOCKED, proposal ready:** No new runs since 2026-11-24 (public API: 2 runs, both failed before any step). `gh` token invalid, so only the public API was readable. `actions/runner-images` README now lists an Xcode 27 arm64 image with labels `xcode-27` / `xcode-27-xlarge` (macOS 27.0.1, Xcode 27 GA announced). `macos-latest` still maps to macOS 26, so the current `ci.yml` would not build even with capacity. Proposed change: `runs-on: xcode-27` and drop the `xcode-select` step (Xcode 27 is the image's Xcode). To verify: push a `codex/sum-003-ci-xcode-27` branch and watch the run; needs maintainer approval to push. Unknown: whether `xcode-27` is free for this repo/plan and whether capacity is better than `macos-latest`.
 
 ### SUM-004 · Fix Swift concurrency warnings
 - **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-001
@@ -92,5 +108,77 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 - **Description:** VoiceOver, keyboard only, Increase Contrast, Reduce Motion, 24 pt, 100+ line note, light/dark. Screenshots as evidence.
 - **Acceptance:** Findings in AUDIT.md with severity; tasks created for confirmed issues.
 
-### SUM-011 … SUM-017
-Backlog; specs will be written when their milestone starts (see ROADMAP).
+### SUM-011 · UI tests in CI
+- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-003
+- **Description:** Once a runner is confirmed, extend `.github/workflows/ci.yml` to also run the 13 `SumlineUITests` (offline, `SUMLINE_UI_TESTING=1`, temporary notes file).
+- **Acceptance:** CI green on a branch for both unit and UI tests before merge.
+
+### SUM-012 · Issue and pull request templates
+- **Owner:** Codex · **Reviewer:** Claude
+- **Description:** Add `.github/ISSUE_TEMPLATE/` (bug report, feature request) and `.github/pull_request_template.md`, linked from CONTRIBUTING.md.
+- **Acceptance:** Templates present and referenced.
+
+### SUM-013 · Secret scanning and push protection
+- **Owner:** Maintainer · **Reviewer:** Claude
+- **Description:** Enable GitHub secret scanning and push protection in repository settings.
+- **Acceptance:** Both shown enabled in repository security settings; STATUS.md updated.
+
+### SUM-014 · README screenshots (light and dark)
+- **Owner:** Maintainer · **Reviewer:** Claude
+- **Description:** Capture and add light/dark screenshots of the current app to README.md.
+- **Acceptance:** At least one light and one dark screenshot of a real build committed and shown in README.
+
+### SUM-015 · Reproducible release build from a clean clone
+- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-004, SUM-005, SUM-006, SUM-007, SUM-008
+- **Description:** Verify `scripts/release.sh` produces a working ad-hoc signed zip from a clean clone.
+- **Acceptance:** Zip from a tagged commit installs and runs on a clean Mac account (Gatekeeper right-click, Open).
+
+### SUM-016 · Versioning, tag and release-notes plan
+- **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-015
+- **Description:** Version/tag scheme, release notes from CHANGELOG.md, ad-hoc install instructions (no notarization, D-017).
+- **Acceptance:** Plan approved by the maintainer; no unverified signing/notarization claims.
+
+### SUM-017 · Announcement drafts and issue-triage process
+- **Owner:** Claude (drafts) / Maintainer (approves, posts) · **Reviewer:** Maintainer · **Depends on:** SUM-020
+- **Description:** Draft announcement text and a written issue-triage process (labels, response-time expectations).
+- **Acceptance:** Draft and process approved by the maintainer before any public posting.
+
+### SUM-018 · Final security and UX review before release
+- **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-010, SUM-004, SUM-005, SUM-015
+- **Description:** Combine AUDIT.md and SUM-010 findings against the release candidate; confirm no open Critical/High findings without an accepted risk note.
+- **Acceptance:** AUDIT.md clean of unacknowledged Critical/High findings; go/no-go summary for the maintainer.
+
+### SUM-019 · Real-world testing on a clean Mac account
+- **Owner:** Maintainer · **Reviewer:** Claude · **Depends on:** SUM-015
+- **Description:** Install the release-candidate zip on a clean account and use the app for real day-to-day work.
+- **Acceptance:** No data loss or crash; PRD acceptance scenarios pass; bugs filed as new tasks.
+
+### SUM-020 · Public release approval and publication
+- **Owner:** Maintainer · **Depends on:** SUM-016, SUM-018, SUM-019
+- **Description:** Go/no-go decision, tag, publish the GitHub release with notes and the signed zip, confirm an external install.
+- **Acceptance:** Tag pushed, release published, install verified outside the maintainer's main dev Mac.
+
+### SUM-021 · Publish announcement and engage with early community
+- **Owner:** Maintainer · **Reviewer:** Claude · **Depends on:** SUM-017, SUM-020
+- **Description:** Post the approved announcement, respond to feedback, track real (never fabricated) adoption signals.
+- **Acceptance:** Announcement posted; triage process followed; STATUS.md reflects only verified numbers.
+
+### SUM-022 · Fix confirmed user-reported bugs with regression tests
+- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** SUM-021
+- **Description:** Ongoing: fix each maintainer/Claude-confirmed bug report with a regression test.
+- **Acceptance:** Each fix references the report and includes a regression test.
+
+### SUM-023 · Long-term roadmap proposal
+- **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-020, real usage from SUM-021/SUM-022
+- **Description:** Proposal drawing on ROADMAP.md "Later" section (notes folders/tags/trash/versions, Spotlight/widget, diagnostics, localization, iCloud only with a paid account).
+- **Acceptance:** Phased proposal with open questions, reviewed by the maintainer; no roadmap commitment without approval.
+
+### SUM-030 · Decide and implement error-bar text scaling
+- **Owner:** Claude (decision) / Codex (implementation) · **Reviewer:** Maintainer · **Finding:** A-007
+- **Description:** `UI/CalculatorDocumentView.swift:85` uses a fixed `.callout` font that does not follow the editor size setting; decide whether it should, consistent with DESIGN_SYSTEM.md.
+- **Acceptance:** Either the bar scales with the editor size, or the decision to keep it fixed is recorded with a rationale.
+
+### SUM-031 · Differentiation review versus Numi
+- **Owner:** Claude · **Reviewer:** Maintainer
+- **Description:** Short, verifiable write-up of what Sumline does that Numi does not (templates, SumTools, compound units, engine-validated on-device AI), to inform README positioning.
+- **Acceptance:** Written summary with concrete examples, no unverified marketing claims; reviewed by the maintainer.

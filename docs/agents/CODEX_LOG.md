@@ -2,4 +2,32 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
-_No entries yet. First tasks: SUM-001, SUM-002, SUM-004 (see [TASKS.md](TASKS.md)), after the maintainer approves the development phase._
+## 2026-12-02 · SUM-006 · Golden tests for Syntax.md and PRD examples · IN_REVIEW
+
+- **Changes:** new `SumlineTests/Core/SyntaxGoldenTests.swift` (15 tests, parameterized): arithmetic, bases, bitwise, scales, percentages, blocks, subtotal/total example, units and prefixes, currency symbols/names, BGN fixed rate, functions, user functions, relative dates, Unix time, time zones. PRD §17 stays covered by `SumlineTests.prdAcceptancePrototype`.
+- **Verification:** `-only-testing:SumlineTests/SyntaxGoldenTests` passes (known issues below recorded with `withKnownIssue`). Build needed `-derivedDataPath build/dd` and an unsandboxed run.
+- **Documented gaps (engine differs from Syntax.md wording):** (1) `prev` works only as a whole line; `prev * 2` gives "Unknown variable: prev". (2) A bare clock time (`2:30`, `2:30 pm`) is not a calculation; only `9:00 in New York` works. `withKnownIssue` fails when a gap is fixed, so the test must then be updated.
+- **Not covered:** Templates, Keyboard and click-to-copy sections (not engine); crypto and live ECB conversions (need rates); `sum in USD - 4%` (already covered by `convertsAndDiscountsSum`).
+- **Open (resolved):** the full unit run crashed the test host (3-5 restarts, unrelated tests failing). Cause: `guardsNestingDepth` overflowed the stack of a parallel test thread with `maxDepth = 100` (debug frames in `parseBitwise`/`parseExpression`). Fixed by `maxDepth = 32` in `ExpressionParser.swift` (uncommitted, SUM-005 follow-up). Full run now: 136 tests passed, 0 restarts, 2 known issues (the gaps above).
+
+## 2026-12-02 · SUM-002 · Measure test coverage · IN_REVIEW
+
+Run by Claude on the maintainer's request (task owner: Codex). No source changes.
+
+- **Base:** `main` at `d456fb4`, Xcode 27.0, macOS 27.2.
+- **Command:** `xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS' -only-testing:SumlineTests -enableCodeCoverage YES -derivedDataPath /tmp/sum002-cov/dd -resultBundlePath /tmp/sum002-cov/r.xcresult test CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=`, then `xcrun xccov view --report`.
+- **Result:** `** TEST SUCCEEDED **`, 119 unit tests, 0 failures.
+
+| Scope | Line coverage |
+|---|---|
+| `Sumline/Core` (9 files) | **98.72%** (1230/1246) |
+| `Sumline.app` overall (52 files) | **50.50%** (3934/7790) |
+
+Core per file: CalculatorEngine 97.74%, ExpressionParser 99.33%, Tokenizer 99.39%, UnitConverter 97.03%; MathFunction, SyntaxHighlighter, TimeZoneResolver, UserFunction, CalculatorError 100%.
+
+Largest gaps (unit tests only, so UI files are partly exercised by UI tests, not counted here): `UI/SumToolsPanel` 0% (0/349), `Templates/TemplateGalleryView` 0% (0/420), `Templates/TemplatePreviewView` 0% (0/277), `Templates/TemplateFieldsView` 0% (0/194), `UI/CompletionPopup` 0% (0/132), `UI/SumlineSettings` 3% (14/461), `AI/SumlineReceiptService` 10% (11/108), `UI/TextWaveController` 12% (33/276), `UI/GhostTextEditor` 38% (217/574), `UI/CalculatorWorkspaceView` 43% (326/762).
+
+**Caveats:** unit tests only; UI tests (SUM-001) not included. The "Core" figure is the sum of the nine files in `Sumline/Core`, computed by hand from the xccov per-file lines. `Models/` (engine values and units) is outside that figure; its files range 81–100%.
+
+**Open:** none.
+

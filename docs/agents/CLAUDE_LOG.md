@@ -1,6 +1,30 @@
 # Claude log
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
+## 2026-11-24 · SUM-001 · Full test suite (unit + UI) run and recorded
+- **Commit / branch:** `main` at `d456fb4` (working tree with uncommitted docs changes only; no source modified).
+- **Command:** `xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS' -derivedDataPath /tmp/sumline-dd-sum001 -resultBundlePath /tmp/sumline-sum001.xcresult test CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=` (no `-only-testing`).
+- **Environment:** MacBook Pro, Apple silicon (arm64), macOS 27.2.1 (26B131), Xcode 27.0 (27A266a). Run at 18:56–18:58 local time with the Mac otherwise idle.
+- **Result:** `** TEST SUCCEEDED **`. 132 tests, **0 failures, 0 skipped, 0 expected failures**. Parameterized Swift Testing cases expand to 329 test runs (29 tests with dynamic parameters → 226 runs). Unit suite `SumlineTests`: 119 tests, all passed. UI suite `SumlineUITests`: 13 tests, all passed in 98.2 s.
+- **UI tests (all passed):** testLaunchShowsCalculationWorkspaceWithoutCommandBar 3.3 s · testClipboardKeyboardActionUpdatesOpenEditor 4.4 s · testClickingResultCopiesValueWithUnit 7.2 s · testCompletionListStaysClosedWhenSwitchedOff 6.2 s · testCompletionListAcceptsTheChosenNameWithTab 6.5 s · testCopyLineResultShortcutCopiesCurrentResult 6.5 s · testEscapeClosesTheListAndKeepsWhatWasTyped 6.7 s · testReturnWithNothingChosenOnlyClosesTheList 6.8 s · testCompletionListChoosesAnotherNameWithArrows 6.9 s · testCalculationUpdatesResultAndNewNoteClearsEditor 9.0 s · testSidebarCanOpenSearchAndClose 9.2 s · testContextualActionsReplaceTheRemovedCommandBar 10.9 s · testGalleryCreatesNoteFromTemplate 14.8 s.
+- **Warnings:** the same **10** main-actor isolation warnings as the baseline, all in `Sumline/UI/SumlineSettings.swift` (9, lines 46–59) and `Sumline/UI/WaveSampleView.swift:34` (1). Confirms AUDIT A-001 is unchanged; no new warnings from the UI-test targets.
+- **Runtime warnings (new observation, non-blocking):** the result bundle records 9 priority-inversion runtime warnings ("Thread running at User-interactive QoS waiting on a lower QoS thread"), all flagged `[Internal]` by Xcode. Not reproduced in app code and not attributed to a Sumline symbol; noted here rather than filed as a task.
+- **Failures turned into tasks:** none — nothing failed.
+- **Notes:** the UI tests honor `SUMLINE_UI_TESTING=1` (offline, temporary notes file); the real notes file was not touched. No network request was made. Derived data and the result bundle were written outside the repository (`/tmp`).
+
+
+## 2026-11-24 · PM coordination · Tutti Task Board initialization
+- **What changed:** Populated the Tutti Task Board (Room `384b6165-c553-498d-865e-c37cc5b499d6`, Project "SumLine" `b406b3a4-c02a-4de8-826e-8199f2ec7a0c`) from the existing docs (AGENTS.md, CLAUDE.md, PROJECT_CONTEXT.md, ROADMAP.md, STATUS.md, AUDIT.md, DECISIONS.md, TASKS.md, CODEX_LOG.md, CLAUDE_LOG.md) and repository/Git state. Created 13 category labels (Engineering, Architecture, Security, Bug, Testing, Performance, UI/UX, Accessibility, Documentation, CI/CD, Release, Community, Review) plus 6 milestone labels (M1–M6). Created 26 task cards: SUM-000 (closed, already done) and SUM-001 through SUM-023, plus two new M3 tasks (SUM-030 error-bar scaling, SUM-031 differentiation review) surfaced from AUDIT A-007 and the roadmap that had no prior ID. Added 5 new M5/M6 IDs (SUM-018…SUM-023) for roadmap items that existed only as prose ("final security/UX review", "real-world testing", "release approval", "community engagement", "long-term roadmap") so every actionable item now has a card and an ID.
+- **Limitation found:** Tutti Tasks cannot have an Agent as the native assignee ("Agents execute Tasks through Sessions and cannot be assignees") — only the human Room member (Ariele Fumagalli) can be set there. Codex/Claude ownership is therefore recorded in each card's description ("Assigned agent: …") rather than the native assignee field; the native assignee was used only for the Maintainer-owned cards (SUM-013, SUM-014, SUM-019, SUM-020, SUM-021). Native "done" status could not be set by this agent session (task status only accepts todo/in_progress/in_review/blocked); SUM-000 was marked via `task close` instead, since it is already complete and approved.
+- **Not changed:** No application source code touched; no task implementation started; no commits made (docs/agents/TASKS.md updated in the working tree only, not committed).
+- **Next:** docs/agents/TASKS.md Summary table and per-task details synchronized with the board; maintainer should decide whether/when to commit this docs update.
+
+## 2026-11-24 · SUM-003 · CI analysis
+- **Commit:** `main` at `d456fb4`, pushed with maintainer approval.
+- **Finding:** CI has never executed. Runs 41863120319 (2026-11-04) and 45420757981 (2026-11-24) both ended after ~15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts" and macOS arm64 capacity warnings. No checkout, build or test step ran.
+- **Changed:** AUDIT A-003, STATUS (baseline, CI, blockers), TASKS SUM-003 → BLOCKED.
+- **Not verified:** whether any hosted image has Xcode 27.
+- **Next:** maintainer chooses: re-run later, pin another hosted image, or a self-hosted runner restricted from fork pull requests.
 
 ## 2026-11-24 · SUM-000 · Agent documentation initialization
 - **Branch / commit:** branch `docs/agent-setup` from `main` at `c5016cf`; approved by the maintainer and committed on 2026-11-24.
