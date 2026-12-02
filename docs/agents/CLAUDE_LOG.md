@@ -1,6 +1,24 @@
 # Claude log
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
+
+## 2026-12-02 · SUM-007 · Remove Italian UI string
+- **Branch / commit:** `claude/sum-007-italian-string` worktree `../Sumline-SUM-007`, rebased onto `codex/sum-004-concurrency-warnings` at `9c9152d` (SUM-004…006 not in `main` yet; merge that branch first). Committed under the maintainer's 2026-12-02 authorization to commit verified tasks. Task reassigned from Codex to Claude by the maintainer.
+- **What changed:** `UI/CalculatorWorkspaceView.swift:412` fallback message is now `String(localized: "No calculation result is available.")`; key added to `Localizable.xcstrings`. A-005 status updated in `docs/AUDIT.md`.
+- **Tests:** `xcodebuild … -only-testing:SumlineTests test` with ad-hoc signing → 136 passed (2 known issues are SUM-006's documented gaps), 0 compiler warnings on the rebased branch. The key is extracted into `CalculatorWorkspaceView.stringsdata`. `grep` for Italian words in `Sumline/`: no matches; the only remaining hit is `"Input rapido"` in `SumlineUITests.swift:19` (SUM-008).
+- **Finding:** engine error messages are confirmed not in the String Catalog; deliberately unchanged (see A-005 status).
+- **Not verified:** UI tests not run; the fallback is unreachable today (`CalculatorEngine.evaluate` maps `components(separatedBy: .newlines)`, which always has at least one element), so the message cannot be checked on screen. Kept as a defensive fallback, as the task asked, instead of a force unwrap.
+- **Next:** independent review (Codex is away; maintainer), then merge with maintainer approval.
+
+## 2026-11-24 · SUM-000 · Agent documentation initialization
+- **Branch / commit:** branch `docs/agent-setup` from `main` at `c5016cf`; approved by the maintainer and committed on 2026-11-24.
+- **What changed:** Added `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/PROJECT_CONTEXT.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/STATUS.md`, `docs/AUDIT.md`, `docs/agents/*`. Updated the README feature list and links. No source code changed.
+- **Tests:** `xcodebuild … -only-testing:SumlineTests test` with ad-hoc signing → 119 passed, 10 concurrency warnings. UI tests not run.
+- **Sources used:** repository, Git history, the maintainer's private planning repository (PRD, plans, UI audit), Codex and Claude global instructions. Previous chat conversations were not available.
+- **Not verified:** UI tests, coverage, GitHub CI state, manual accessibility, full code review.
+- **Recommendations:** start with SUM-004/005 (Codex) and SUM-010/009 (Claude); keep the 5 unpushed commits and any push behind maintainer approval.
+- **Next:** development phase approved; merge of `docs/agent-setup` into `main` still needs the maintainer.
+
 ## 2026-11-24 · SUM-001 · Full test suite (unit + UI) run and recorded
 - **Commit / branch:** `main` at `d456fb4` (working tree with uncommitted docs changes only; no source modified).
 - **Command:** `xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS' -derivedDataPath /tmp/sumline-dd-sum001 -resultBundlePath /tmp/sumline-sum001.xcresult test CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=` (no `-only-testing`).
@@ -25,12 +43,3 @@ Owned by Claude: audits, architectural decisions, review findings, documentation
 - **Changed:** AUDIT A-003, STATUS (baseline, CI, blockers), TASKS SUM-003 → BLOCKED.
 - **Not verified:** whether any hosted image has Xcode 27.
 - **Next:** maintainer chooses: re-run later, pin another hosted image, or a self-hosted runner restricted from fork pull requests.
-
-## 2026-11-24 · SUM-000 · Agent documentation initialization
-- **Branch / commit:** branch `docs/agent-setup` from `main` at `c5016cf`; approved by the maintainer and committed on 2026-11-24.
-- **What changed:** Added `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `docs/PROJECT_CONTEXT.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, `docs/STATUS.md`, `docs/AUDIT.md`, `docs/agents/*`. Updated the README feature list and links. No source code changed.
-- **Tests:** `xcodebuild … -only-testing:SumlineTests test` with ad-hoc signing → 119 passed, 10 concurrency warnings. UI tests not run.
-- **Sources used:** repository, Git history, the maintainer's private planning repository (PRD, plans, UI audit), Codex and Claude global instructions. Previous chat conversations were not available.
-- **Not verified:** UI tests, coverage, GitHub CI state, manual accessibility, full code review.
-- **Recommendations:** start with SUM-004/005 (Codex) and SUM-010/009 (Claude); keep the 5 unpushed commits and any push behind maintainer approval.
-- **Next:** development phase approved; merge of `docs/agent-setup` into `main` still needs the maintainer.

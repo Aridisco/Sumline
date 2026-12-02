@@ -13,16 +13,18 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 
 ## Summary
 
+Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there; their commits are on `codex/sum-004-concurrency-warnings`, not yet merged into `main`).
+
 | ID | Title | Owner | Prio | Status | Milestone |
 |---|---|---|---|---|---|
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
 | SUM-001 | Run UI tests and record results | Claude | P1 | DONE | M1 |
-| SUM-002 | Measure test coverage | Codex | P2 | IN_REVIEW | M1 |
-| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | BLOCKED | M1/M4 |
-| SUM-004 | Fix Swift concurrency warnings | Codex | P1 | READY | M2 |
-| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | IN_REVIEW | M2 |
-| SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | BACKLOG | M2 |
-| SUM-007 | Remove Italian UI string | Codex | P2 | READY | M2 |
+| SUM-002 | Measure test coverage | Codex | P2 | DONE | M1 |
+| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | IN_REVIEW | M1/M4 |
+| SUM-004 | Fix Swift concurrency warnings | Codex | P1 | DONE | M2 |
+| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | DONE | M2 |
+| SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | DONE | M2 |
+| SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Codex | P3 | READY | M2 |
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | READY | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | READY | M1/M3 |
@@ -89,9 +91,10 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 - **Acceptance:** Each example has an expected result or is listed as a documented gap.
 
 ### SUM-007 · Remove Italian UI string
-- **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-005
+- **Owner:** Claude (reassigned by the maintainer on 2026-12-02) · **Reviewer:** Codex or maintainer · **Finding:** A-005
 - **Files:** `Sumline/UI/CalculatorWorkspaceView.swift:412`, `Localizable.xcstrings`.
 - **Acceptance:** English message in the String Catalog; no Italian strings in app sources (`grep` check).
+- **Branch:** `claude/sum-007-italian-string` (worktree `../Sumline-SUM-007`), stacked on `codex/sum-004-concurrency-warnings` (SUM-004…006, not in `main` yet).
 
 ### SUM-008 · Test hygiene
 - **Owner:** Codex · **Reviewer:** Claude · **Findings:** A-005, A-006
