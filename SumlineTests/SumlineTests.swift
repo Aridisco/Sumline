@@ -595,7 +595,7 @@ struct SumlineTests {
     @Test("Receipt importer rejects an unreadable PDF")
     func receiptImporterRejectsUnreadablePDF() async throws {
         let url = FileManager.default.temporaryDirectory
-            .appending(path: "numa-unreadable-\(UUID().uuidString)")
+            .appending(path: "sumline-unreadable-\(UUID().uuidString)")
             .appendingPathExtension("pdf")
         try Data("not a pdf".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
