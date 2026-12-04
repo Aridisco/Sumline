@@ -12,7 +12,7 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 | ID | Title | Owner | Prio | Status | Milestone |
 |---|---|---|---|---|---|
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
-| SUM-001 | Run UI tests and record results | Codex | P1 | READY | M1 |
+| SUM-001 | Run UI tests and record results | Claude | P1 | DONE | M1 |
 | SUM-002 | Measure test coverage | Codex | P2 | READY | M1 |
 | SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | DONE | M1/M4 |
 | SUM-004 | Fix Swift concurrency warnings | Codex | P1 | READY | M2 |
@@ -41,10 +41,10 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 - **Tests/review:** Unit tests run for the baseline (119 passed). Approved by the maintainer on 2026-11-24.
 
 ### SUM-001 · Run UI tests and record results
-- **Owner:** Codex · **Reviewer:** Claude · **Depends on:** —
-- **Description:** Run the full scheme (`xcodebuild … test` without `-only-testing`) when the Mac is free; record pass/fail per test.
-- **Files:** none (results in `CODEX_LOG.md`).
-- **Acceptance:** Results logged with date and commit; failures turned into tasks.
+- **Owner:** Claude · **Reviewer:** Maintainer · **Status:** DONE (2026-12-04)
+- **Description:** Run the UI tests and record pass/fail per test. Run on the GitHub-hosted `xcode-27` runner instead of the maintainer's Mac, because the tests take over the screen and overwrite the system pasteboard.
+- **Result:** 13/13 passed in 161 s on macOS 27.0.1, Xcode 27.1, ad-hoc signing (commit `06d3986`, run 47397686675, attempt 2; attempt 1 was cancelled because no runner was acquired within 15 min). Details in `CLAUDE_LOG.md`.
+- **Follow-ups:** weak "Explain" assertion and fixed sleeps in the completion tests (non-blocking, see log); UI tests in regular CI remain SUM-011.
 
 ### SUM-002 · Measure test coverage
 - **Owner:** Codex · **Reviewer:** Claude · **Depends on:** —
