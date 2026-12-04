@@ -14,6 +14,7 @@ Severity: Critical · High · Medium · Low.
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
 | A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
+| A-009 | Low | Confirmed | Export | A backtick in a line breaks its Markdown export cell |
 
 ## A-001 · Swift concurrency warnings
 - **Evidence:** unit-test build on 2026-11-24: `SumlineSettings.swift:46,47,49,53,56,59` (main actor–isolated static keys used from a nonisolated context) and `WaveSampleView.swift:34` (main actor–isolated `init(textView:)` called from a nonisolated context).
@@ -50,6 +51,10 @@ Severity: Critical · High · Medium · Low.
 ## A-008 · README gaps
 - **Evidence:** README Features stop at the 2026-11-04 state (templates, subtotal, exports, user functions, syntax colors and completion are missing); no screenshots; no links to contribution or security docs (added in this initialization).
 - **Remediation:** Feature list updated in this initialization; screenshots need the maintainer (light and dark).
+
+## A-009 · Backticks in Markdown export
+- **Evidence:** `Notes/NoteExport.swift:24` wraps each line in single backticks and `cell` (line 39) escapes only `|`. A line such as ``price `net` = 10`` closes the code span early, so the exported table shows broken formatting. Read in code during SUM-009; not reproduced in a Markdown viewer.
+- **Remediation:** wrap with a backtick fence longer than the longest backtick run in the line (CommonMark rule), with a space padding when the line starts or ends with a backtick; add a case to the `markdown` test.
 
 ## Checked, no finding
 

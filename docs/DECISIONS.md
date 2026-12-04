@@ -87,3 +87,14 @@ Significant technical and product decisions. Earlier entries are reconstructed f
 - **Date:** 2026-11-24 · **Status:** Accepted
 - **Context:** Claude Code and Codex work on the same repository via Tutti.
 - **Rationale:** `AGENTS.md` is canonical; tasks, status, logs and handoffs live under `docs/` so both agents share the same memory regardless of tool.
+
+### D-019 · Open questions of the "high value" plan, answered from code
+- **Date:** 2026-12-04 · **Status:** Accepted (records current behavior; the maintainer can reopen any point)
+- **Context:** The plan for subtotals, exports, user functions and templates (maintainer's private planning repository, not in this repo) left four questions open. SUM-009 checked each against code and tests on `main` at `4d608b8`.
+- **Answers:**
+  - `total` without `subtotal`: same as `sum`, the block since the last blank line (`CalculatorEngine.evaluateExpression`; test `totalWithoutSubtotals`). With subtotals above, `total` adds the subtotals and resets them.
+  - Markdown export format: each `#` heading kept as a Markdown heading (`#Food` → `# Food`, at most level 6); every other run of lines becomes a two-column `Expression | Result` table, the expression in inline code, `|` escaped; blank lines end a table (`NoteExport.markdown`; test `markdown`).
+  - Multi-argument functions: any number of distinct parameters, `name(a, b) = body`; the comma needs a space after it, because `3,5` is a decimal comma, so `f(3,4)` reads as one argument `3.4` (`UserFunction.definition`, `Tokenizer.isArgumentComma`; test `noteFunctions`).
+  - Note vs global precedence: a definition in the note replaces a global one with the same name for the lines below it; lines above still use the global one. Reserved names are rejected in notes and skipped in the library (`CalculatorEngine.evaluate`; tests `noteFunctionWinsOverGlobal`, `libraryIgnoresReserved`).
+- **Templates:** all 13 built-ins evaluate their examples without errors (test `builtInsEvaluate`, run in CI).
+- **Consequences:** `docs/Syntax.md` already describes all four behaviors; no code change. One gap found in the Markdown export is tracked as A-009.

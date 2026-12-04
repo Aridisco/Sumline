@@ -2,6 +2,12 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-04 · SUM-009 · "High value" plan questions
+- **Branch:** `claude/sum-009-high-value-plan` from `main` at `4d608b8`. Docs only.
+- **What changed:** D-019 in `DECISIONS.md` answers the four open questions from code and tests; A-009 added to `AUDIT.md`.
+- **Evidence:** `CalculatorEngine.swift`, `NoteExport.swift`, `UserFunction.swift`, `Tokenizer.swift`; tests `totalWithoutSubtotals`, `markdown`, `noteFunctions`, `noteFunctionWinsOverGlobal`, `libraryIgnoresReserved`, `builtInsEvaluate` (green in CI on `main`).
+- **Not verified:** the original plan text, which lives outside this repository; the questions are the ones listed in SUM-009.
+
 ## 2026-12-04 · Status docs refresh and SUM-003 review
 - **Branch:** `claude/project-thread-3dii1g` from `main` at `d456fb4`. Docs only.
 - **What changed:** `STATUS.md`, `TASKS.md`, `AUDIT.md` (A-003) and `PROJECT_CONTEXT.md` aligned with the real state: `main` at `d456fb4` is pushed, `docs/agent-setup` is merged, CI on `main` is cancelled for lack of a `macos-latest` runner, PR #1 fixes it with `runs-on: xcode-27`.
