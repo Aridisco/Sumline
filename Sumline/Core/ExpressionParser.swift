@@ -11,17 +11,19 @@ nonisolated struct ExpressionParser {
     /// A unit written alone (`km` in `0.08 EUR/km`) counts as 1 of that unit, but only right after `*` or `/`,
     /// so prose like "pounds of flour" stays text.
     private var bareUnitAllowed = false
-    /// Open parentheses and chained unary minuses, capped so pasted junk can't overflow the stack.
-    private var depth = 0
-    private static let maxDepth = 32
+    /// Recursion depth, counted in `parseUnary` and `parsePrimary`, so a pasted line with thousands of `(`, `-` or `^`
+    /// fails with an error instead of overflowing the stack. Each level of parentheses takes two steps.
+    private var depth: Int
+    static let maximumDepth = 64
 
     init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter(),
-         functions: [String: UserFunction] = [:], callStack: Set<String> = []) {
+         functions: [String: UserFunction] = [:], callStack: Set<String> = [], depth: Int = 0) {
         tokens = Tokenizer.tokenize(expression)
         self.variables = variables
         self.converter = converter
         self.functions = functions
         self.callStack = callStack
+        self.depth = depth
     }
 
     mutating func parse() throws -> CalculationValue {
@@ -42,16 +44,6 @@ nonisolated struct ExpressionParser {
 
     private mutating func parseExpression(level: Int = 0) throws -> CalculationValue {
         guard level < Self.bitwiseLevels.count else { return try parseAddition() }
-        if level == 0 {
-            depth += 1
-            defer { depth -= 1 }
-            guard depth <= Self.maxDepth else { throw CalculatorError.tooDeeplyNested }
-            return try parseBitwise(level: 0)
-        }
-        return try parseBitwise(level: level)
-    }
-
-    private mutating func parseBitwise(level: Int) throws -> CalculationValue {
         var value = try parseExpression(level: level + 1)
         while Self.bitwiseLevels[level].contains(current) {
             let operation = current
@@ -114,11 +106,10 @@ nonisolated struct ExpressionParser {
 
     // Unary minus binds looser than ^, so -2^2 = -(2^2).
     private mutating func parseUnary() throws -> CalculationValue {
+        try enterNesting()
+        defer { depth -= 1 }
         guard current == .minus else { return try parsePower() }
         advance()
-        depth += 1
-        defer { depth -= 1 }
-        guard depth <= Self.maxDepth else { throw CalculatorError.tooDeeplyNested }
         var value = try parseUnary()
         value.amount *= -1
         return value
@@ -148,6 +139,8 @@ nonisolated struct ExpressionParser {
     }
 
     private mutating func parsePrimary() throws -> CalculationValue {
+        try enterNesting()
+        defer { depth -= 1 }
         let allowsBareUnit = bareUnitAllowed
         bareUnitAllowed = false
         switch current {
@@ -248,8 +241,17 @@ nonisolated struct ExpressionParser {
         }
         var scope = variables
         for (parameter, argument) in zip(function.parameters, arguments) { scope[parameter] = argument }
-        var parser = ExpressionParser(expression: function.body, variables: scope, converter: converter, functions: functions, callStack: callStack.union([key]))
+        var parser = ExpressionParser(expression: function.body, variables: scope, converter: converter, functions: functions, callStack: callStack.union([key]), depth: depth)
         return try parser.parse()
+    }
+
+    /// Callers undo the step with `defer { depth -= 1 }`.
+    private mutating func enterNesting() throws {
+        depth += 1
+        guard depth <= Self.maximumDepth else {
+            depth -= 1
+            throw CalculatorError.tooDeeplyNested
+        }
     }
 
     private var unclosedParenthesisError: CalculatorError {

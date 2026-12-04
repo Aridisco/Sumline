@@ -23,6 +23,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ### Fixed
 - The release zip no longer breaks the app's signature when unpacked with `unzip` or other archivers (2026-12-02).
 - The clipboard Explain fallback message was in Italian; it is now in English (2026-12-02).
+- A line with thousands of nested parentheses, minus signs, powers or function names shows an error instead of crashing (2026-12-04).
 
 ## Initial version — 2026-11-02
 
