@@ -13,17 +13,17 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 
 ## Summary
 
-Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there; their commits are on `codex/sum-004-concurrency-warnings`, not yet merged into `main`).
+On 2026-12-04 the local stack (`claude/local-chain-2026-12-02`) and PR #3 were combined on `claude/sum-combined-2026-12-04`; every task marked IN_REVIEW below is in that pull request, waiting for the maintainer.
 
 | ID | Title | Owner | Prio | Status | Milestone |
 |---|---|---|---|---|---|
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
 | SUM-001 | Run UI tests and record results | Claude | P1 | DONE | M1 |
-| SUM-002 | Measure test coverage | Codex | P2 | DONE | M1 |
-| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | IN_REVIEW | M1/M4 |
-| SUM-004 | Fix Swift concurrency warnings | Codex | P1 | DONE | M2 |
-| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | DONE | M2 |
-| SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | DONE | M2 |
+| SUM-002 | Measure test coverage | Codex | P2 | IN_REVIEW | M1 |
+| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | DONE | M1/M4 |
+| SUM-004 | Fix Swift concurrency warnings | Codex | P1 | IN_REVIEW | M2 |
+| SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | IN_REVIEW | M2 |
+| SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | IN_REVIEW | M2 |
 | SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
 | SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | IN_REVIEW | M2 |
 | SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
@@ -34,7 +34,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
 | SUM-015 | Reproducible release build from a clean clone | Claude | P1 | IN_REVIEW | M5 |
 | SUM-016 | Versioning, tag and release notes plan | Claude | P1 | IN_REVIEW | M5 |
-| SUM-017 | Announcement drafts and issue-triage process | Claude | P2 | BACKLOG | M6 |
+| SUM-017 | Announcement drafts and issue-triage process | Claude | P2 | IN_PROGRESS | M6 |
 | SUM-018 | Final security and UX review before release | Claude | P1 | BACKLOG | M5 |
 | SUM-019 | Real-world testing on a clean Mac account | Maintainer | P1 | BACKLOG | M5 |
 | SUM-020 | Public release approval and publication | Maintainer | P0 | BACKLOG | M5 |
@@ -44,6 +44,8 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 | SUM-030 | Decide and implement error-bar text scaling | Claude/Codex | P3 | BACKLOG | M3 |
 | SUM-031 | Differentiation review versus Numi | Claude | P2 | BACKLOG | M3 |
 | SUM-032 | Fix confirmed accessibility findings A-010, A-011 | Claude/Codex | P2 | READY | M3 |
+| SUM-033 | Remove `get-task-allow` from release builds (A-016) | Codex | P1 | READY | M5 |
+| SUM-034 | Escape backticks in Markdown export (A-015) | Codex | P3 | READY | M6 |
 
 ## Details
 
@@ -154,6 +156,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Claude (drafts) / Maintainer (approves, posts) · **Reviewer:** Maintainer · **Depends on:** SUM-020
 - **Description:** Draft announcement text and a written issue-triage process (labels, response-time expectations).
 - **Acceptance:** Draft and process approved by the maintainer before any public posting.
+- **2026-12-04 (Claude):** triage process proposed in `docs/TRIAGE.md` (labels, expectations, issue → task). Announcement drafts wait for SUM-020.
 
 ### SUM-018 · Final security and UX review before release
 - **Owner:** Claude · **Reviewer:** Maintainer · **Depends on:** SUM-010, SUM-004, SUM-005, SUM-015
@@ -199,3 +202,14 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Owner:** Claude or Codex · **Reviewer:** Maintainer · **Findings:** A-010, A-011
 - **Description:** Accessibility labels for the two gallery text fields; accent-colored text to at least 4.5:1 (color choice approved by the maintainer first).
 - **Acceptance:** Audit reports no description issue for the fields; every accent text ≥ 4.5:1; tests pass.
+
+### SUM-033 · Remove `get-task-allow` from release builds
+- **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-016
+- **Files:** new `Sumline/Sumline.entitlements`, `Sumline.xcodeproj/project.pbxproj` (Release), `scripts/release.sh`.
+- **Acceptance:** the zip from `release.sh` has app-sandbox, network client and user-selected read-write, and no `get-task-allow`; the script fails if either check breaks.
+
+### SUM-034 · Escape backticks in Markdown export
+- **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-015
+- **Files:** `Sumline/Notes/NoteExport.swift`, `SumlineTests/`.
+- **Acceptance:** a line with backticks exports as valid inline code; test added.
+

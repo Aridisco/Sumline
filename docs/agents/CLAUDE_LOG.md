@@ -2,6 +2,12 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-04 · Combine the local stack with PR #3
+- **Branch:** `claude/sum-combined-2026-12-04` from `claude/local-chain-2026-12-02` (the unpushed 2026-12-02 stack, pushed with the maintainer's approval), merged with `main` (doc conflicts only).
+- **Ported from PR #3:** parser depth guard in `parseUnary`/`parsePrimary` carried into user functions (the stack's cap missed `2^2^…` and bare `sqrt sqrt …` chains), `NestingDepthTests`, coverage summary in CI. Kept the stack's versions of SUM-004, 007, 008, 009, 011, 012, 015, 016.
+- **New:** A-014 (IANA time zones never worked) fixed with a golden case; A-015 (backticks in Markdown export) and A-016 (`get-task-allow` in release builds) recorded, tasks SUM-033 and SUM-034; `docs/TRIAGE.md` for SUM-017.
+- **Verification:** PR #3 code: 122 unit tests in CI, 0 warnings; time zone fix and golden tests: 128 passed on the maintainer's Mac. The combined branch is checked by its own CI run.
+
 ## 2026-12-04 · Status docs refresh and SUM-003 review
 - **Branch:** `claude/project-thread-3dii1g` from `main` at `d456fb4`. Docs only.
 - **What changed:** `STATUS.md`, `TASKS.md`, `AUDIT.md` (A-003) and `PROJECT_CONTEXT.md` aligned with the real state: `main` at `d456fb4` is pushed, `docs/agent-setup` is merged, CI on `main` is cancelled for lack of a `macos-latest` runner, PR #1 fixes it with `runs-on: xcode-27`.
