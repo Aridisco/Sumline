@@ -3,44 +3,44 @@ import SwiftUI
 
 /// UserDefaults keys and defaults shared by @AppStorage readers. Defaults keep the app's original behavior.
 enum SumlineSettings {
-    static let precisionKey = "precision"
-    static let fontSizeKey = "fontSize"
-    static let appearanceKey = "appearance"
-    static let globalHotKeyKey = "globalHotKey"
+    nonisolated static let precisionKey = "precision"
+    nonisolated static let fontSizeKey = "fontSize"
+    nonisolated static let appearanceKey = "appearance"
+    nonisolated static let globalHotKeyKey = "globalHotKey"
     /// "standard", "scientific" or "engineering" (`NumberNotation`).
-    static let notationKey = "notation"
-    static let defaultPrecision = 4
-    static let defaultFontSize = 13.0
-    static let emPixelsKey = "emPixels"
-    static let ppiKey = "ppi"
-    static let defaultEmPixels = 16.0
-    static let defaultPPI = 96.0
+    nonisolated static let notationKey = "notation"
+    nonisolated static let defaultPrecision = 4
+    nonisolated static let defaultFontSize = 13.0
+    nonisolated static let emPixelsKey = "emPixels"
+    nonisolated static let ppiKey = "ppi"
+    nonisolated static let defaultEmPixels = 16.0
+    nonisolated static let defaultPPI = 96.0
 
     // AI
-    static let aiEnabledKey = "aiEnabled"
-    static let inlineSuggestionsKey = "inlineSuggestions"
+    nonisolated static let aiEnabledKey = "aiEnabled"
+    nonisolated static let inlineSuggestionsKey = "inlineSuggestions"
     /// "aiAndRules" or "rules".
-    static let inlineSourceKey = "inlineSource"
-    static let unitRewritesKey = "unitRewrites"
-    static let suggestionDelayKey = "suggestionDelay"
-    static let defaultSuggestionDelay = 0.34
+    nonisolated static let inlineSourceKey = "inlineSource"
+    nonisolated static let unitRewritesKey = "unitRewrites"
+    nonisolated static let suggestionDelayKey = "suggestionDelay"
+    nonisolated static let defaultSuggestionDelay = 0.34
     /// "terracotta" or "multicolor": the wave SumTools plays on applied changes.
-    static let sumToolsEffectKey = "sumToolsEffect"
+    nonisolated static let sumToolsEffectKey = "sumToolsEffect"
     /// "short", "medium" or "slow" (`TextWaveTiming.Speed`).
-    static let sumToolsSpeedKey = "sumToolsSpeed"
+    nonisolated static let sumToolsSpeedKey = "sumToolsSpeed"
 
     // Behavior
     /// "closed", "open" or "last".
-    static let sidebarAtLaunchKey = "sidebarAtLaunch"
-    static let lastSidebarOpenKey = "lastSidebarOpen"
-    static let menuBarIconKey = "menuBarIcon"
+    nonisolated static let sidebarAtLaunchKey = "sidebarAtLaunch"
+    nonisolated static let lastSidebarOpenKey = "lastSidebarOpen"
+    nonisolated static let menuBarIconKey = "menuBarIcon"
     /// The list of names that opens while typing (F5 still opens it by hand).
-    static let completionListKey = "completionList"
-    static let errorHighlightKey = "errorHighlight"
-    static let errorBarKey = "errorBar"
-    static let animationsKey = "animations"
+    nonisolated static let completionListKey = "completionList"
+    nonisolated static let errorHighlightKey = "errorHighlight"
+    nonisolated static let errorBarKey = "errorBar"
+    nonisolated static let animationsKey = "animations"
     /// Functions every note can use, one `f(x) = …` per line.
-    static let functionLibraryKey = "functionLibrary"
+    nonisolated static let functionLibraryKey = "functionLibrary"
 
     /// Read by the engine; never below 1, so a cleared field can't divide by zero.
     nonisolated static var emPixels: Double { max(1, UserDefaults.standard.object(forKey: emPixelsKey) as? Double ?? defaultEmPixels) }
