@@ -7,12 +7,10 @@ on:
 
 jobs:
   test:
-    # The project targets macOS 27 and needs Xcode 27; move to a newer runner image if this one lacks it.
-    runs-on: macos-latest
+    # Hosted macOS 27 image with Xcode 27 (macos-latest still maps to macOS 26).
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - name: Select the newest Xcode
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
       - name: Unit tests
         run: >
           xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS'
