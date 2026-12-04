@@ -7,7 +7,8 @@ Owned by Claude: audits, architectural decisions, review findings, documentation
 - **What changed:** `STATUS.md`, `TASKS.md`, `AUDIT.md` (A-003) and `PROJECT_CONTEXT.md` aligned with the real state: `main` at `d456fb4` is pushed, `docs/agent-setup` is merged, CI on `main` is cancelled for lack of a `macos-latest` runner, PR #1 fixes it with `runs-on: xcode-27`.
 - **Evidence:** `git log origin/main`, GitHub Actions runs 41863120319 and 45420757981 (cancelled), 46916719435 (PR #1, success, Xcode 27.1, 119 tests).
 - **Review SUM-003:** two-line workflow change, correct; no blocking findings. Codex has not logged the task.
-- **Next:** maintainer decides on merging PR #1; then SUM-004 (warnings, still 10 in CI) and SUM-005.
+- **PR #1:** merged on 2026-12-04 with the maintainer's approval (`730374f`); first `main` run on `xcode-27` green. SUM-003 DONE.
+- **Next:** SUM-004 (warnings, still 10 in CI) and SUM-005.
 
 ## 2026-11-24 · SUM-000 · Agent documentation initialization
 - **Branch / commit:** branch `docs/agent-setup` from `main` at `c5016cf`; approved by the maintainer and committed on 2026-11-24.

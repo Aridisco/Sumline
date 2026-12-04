@@ -8,7 +8,7 @@ Severity: Critical · High · Medium · Low.
 |---|---|---|---|---|
 | A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
 | A-002 | Medium | Suspected | Robustness | No nesting-depth limit in the recursive parser |
-| A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only; `main` CI never gets a runner (fix in PR #1) |
+| A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only (Xcode 27 runner fixed on 2026-12-04) |
 | A-004 | Medium | Open | Accessibility | Manual accessibility checks never done |
 | A-005 | Low | Confirmed | Localization | Italian string in the UI; UI test checks an Italian label |
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
@@ -28,7 +28,7 @@ Severity: Critical · High · Medium · Low.
 
 ## A-003 · CI coverage
 - **Evidence:** `.github/workflows/ci.yml` runs `-only-testing:SumlineTests` on `macos-latest` and picks the newest Xcode on the runner. The project needs Xcode 27. The 13 UI tests never run in CI.
-- **Update 2026-12-04:** both `main` runs (2026-11-04, 2026-11-24) were cancelled after 15 minutes waiting for a `macos-latest` runner (still macOS 26). PR #1 moves the job to `runs-on: xcode-27`; its run on 2026-12-02 passed with Xcode 27.1. UI tests in CI remain open (SUM-011).
+- **Update 2026-12-04:** both `main` runs (2026-11-04, 2026-11-24) were cancelled after 15 minutes waiting for a `macos-latest` runner (still macOS 26). A later `macos-latest` run on 2026-12-04 got Xcode 26.6 and could not read the project. PR #1, merged on 2026-12-04, moves the job to `runs-on: xcode-27` (Xcode 27.1); `main` is green. UI tests in CI remain open (SUM-011).
 - **Remediation:** Verify a run on GitHub; pin a runner image with Xcode 27; try UI tests in CI and document the outcome.
 
 ## A-004 · Manual accessibility verification
