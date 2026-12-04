@@ -20,6 +20,9 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Precise engine error messages, and lines that depend on a broken variable point at the line that broke (2026-11-03).
 - Obvious fixes work without AI and replace the broken line (2026-11-03).
 
+### Fixed
+- The clipboard Explain action showed an Italian fallback message when the clipboard text had no result; it is now in English.
+
 ## Initial version — 2026-11-02
 
 - Multiline calculation editor with aligned results, variables, percentages, `sum`/`avg` blocks, comments and labels.

@@ -409,7 +409,7 @@ struct CalculatorWorkspaceView: View {
         switch action {
         case .note: store.appendToSelected(text)
         case .explain:
-            let line = CalculatorEngine(rates: rates.current).evaluate(document: text).first ?? CalculationLine(id: 0, source: text, result: nil, message: "Nessun risultato deterministico disponibile.")
+            let line = CalculatorEngine(rates: rates.current).evaluate(document: text).first ?? CalculationLine(id: 0, source: text, result: nil, message: String(localized: "No deterministic result available."))
             explain(line, text, [line])
         case .scenario:
             ai.propose(request: "Create a non-destructive scenario from: \(text)", document: snapshot()) { proposal in
