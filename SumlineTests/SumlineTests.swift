@@ -1082,6 +1082,41 @@ struct SubtotalAndFunctionTests {
     }
 }
 
+struct NestingDepthTests {
+    private let engine = CalculatorEngine(functionLibrary: "")
+
+    @Test("Thousands of nested parentheses, minus signs, powers or functions give an error instead of a crash", arguments: [
+        String(repeating: "(", count: 10_000) + "1" + String(repeating: ")", count: 10_000),
+        String(repeating: "-", count: 10_000) + "1",
+        String(repeating: "2^", count: 10_000) + "2",
+        String(repeating: "sqrt ", count: 10_000) + "16",
+        String(repeating: "sqrt(", count: 10_000) + "16" + String(repeating: ")", count: 10_000),
+    ])
+    func deepNestingFails(line: String) {
+        let result = engine.evaluate(document: line)[0]
+        #expect(result.result == nil)
+        #expect(result.message == CalculatorError.nestedTooDeeply.localizedDescription)
+    }
+
+    @Test("Ordinary nesting still works, up to 30 levels of parentheses")
+    func ordinaryNestingWorks() {
+        let line = String(repeating: "(", count: 30) + "1 + 2" + String(repeating: ")", count: 30) + " * 2"
+        #expect(engine.evaluate(document: line)[0].result?.amount == 6)
+        #expect(engine.evaluate(document: "-(-(-(2)))")[0].result?.amount == -2)
+        #expect(engine.evaluate(document: "2^3^2")[0].result?.amount == 512)
+    }
+
+    @Test("Depth carries into note functions, so nesting through calls is limited too")
+    func depthCarriesIntoFunctions() {
+        let nested = String(repeating: "(", count: 20) + "x" + String(repeating: ")", count: 20)
+        let lines = engine.evaluate(document: "f(x) = \(nested)\nf(\(nested.replacingOccurrences(of: "x", with: "1")))\nf(f(1))")
+        #expect(lines[1].result?.amount == 1)
+        #expect(lines[2].result?.amount == 1)
+        let deep = String(repeating: "(", count: 25) + "f(1)" + String(repeating: ")", count: 25)
+        #expect(engine.evaluate(document: "f(x) = \(nested)\n\(deep)")[1].message == CalculatorError.nestedTooDeeply.localizedDescription)
+    }
+}
+
 struct TemplateAndExportTests {
     @Test("All 13 built-in templates, filled with their example, evaluate without errors")
     func builtInsEvaluate() {

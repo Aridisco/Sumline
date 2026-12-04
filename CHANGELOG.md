@@ -22,6 +22,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Fixed
 - The clipboard Explain action showed an Italian fallback message when the clipboard text had no result; it is now in English.
+- A line with thousands of nested parentheses, minus signs or powers shows an error instead of risking a crash.
 
 ## Initial version — 2026-11-02
 

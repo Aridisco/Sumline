@@ -21,6 +21,7 @@ Every line is evaluated on its own, top to bottom. Results appear in the right c
 - Bases: write `0b110111011`, `0o1435343` or `0x1F` for binary, octal and hex. Show a result in another base with `in bin`/`binary`, `in oct`/`octal`, `in hex`/`hexadecimal` (fractions work too: `1.5 in hex` = `0x1.8`), or in scientific notation with `in sci`/`scientific` (`5 300 in sci` = `5.3 × 10³`): `0o1435343 in hex`.
 - Scales: `5k`, `2M` (capital M is a million; `2m` is metres), `3 thousand`, `million`, `billion`/`bn`, `trillion`.
 - Constants: `pi`, `e`.
+- Nesting: up to 30 levels of parentheses (or about 60 chained `-`, `^` or function names) per line, counting levels inside your own functions; deeper lines show "This calculation is nested too deeply." instead of a result.
 
 ## Bitwise
 
