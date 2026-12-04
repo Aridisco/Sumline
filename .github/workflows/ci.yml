@@ -14,5 +14,21 @@ jobs:
       - name: Unit tests
         run: >
           xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS'
-          -only-testing:SumlineTests test
+          -only-testing:SumlineTests -enableCodeCoverage YES -resultBundlePath build/UnitTests.xcresult test
           CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+      - name: Coverage
+        # Line coverage of the app target overall and of the engine (Sumline/Core); reported, not enforced.
+        run: |
+          xcrun xccov view --report --json build/UnitTests.xcresult > build/coverage.json
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          report = json.load(open("build/coverage.json"))
+          app = next(t for t in report["targets"] if t["name"].startswith("Sumline.app"))
+          def line(label, files):
+              covered = sum(f["coveredLines"] for f in files)
+              total = sum(f["executableLines"] for f in files)
+              print(f"| {label} | {covered} / {total} | {100 * covered / max(total, 1):.1f}% |")
+          print("| Scope | Lines covered | Coverage |\n|---|---|---|")
+          line("Sumline app", app["files"])
+          line("Sumline/Core", [f for f in app["files"] if "/Sumline/Core/" in f["path"]])
+          PY
