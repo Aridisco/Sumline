@@ -1085,13 +1085,15 @@ struct SubtotalAndFunctionTests {
 struct NestingDepthTests {
     private let engine = CalculatorEngine(functionLibrary: "")
 
-    @Test("Thousands of nested parentheses, minus signs, powers or functions give an error instead of a crash", arguments: [
-        String(repeating: "(", count: 10_000) + "1" + String(repeating: ")", count: 10_000),
-        String(repeating: "-", count: 10_000) + "1",
-        String(repeating: "2^", count: 10_000) + "2",
-        String(repeating: "sqrt ", count: 10_000) + "16",
-        String(repeating: "sqrt(", count: 10_000) + "16" + String(repeating: ")", count: 10_000),
-    ])
+    static let deepLines: [String] = {
+        let open = String(repeating: "(", count: 10_000), close = String(repeating: ")", count: 10_000)
+        let minus = String(repeating: "-", count: 10_000), powers = String(repeating: "2^", count: 10_000)
+        let bareFunctions = String(repeating: "sqrt ", count: 10_000), calls = String(repeating: "sqrt(", count: 10_000)
+        return [open + "1" + close, minus + "1", powers + "2", bareFunctions + "16", calls + "16" + close]
+    }()
+
+    @Test("Thousands of nested parentheses, minus signs, powers or functions give an error instead of a crash",
+          arguments: deepLines)
     func deepNestingFails(line: String) {
         let result = engine.evaluate(document: line)[0]
         #expect(result.result == nil)
