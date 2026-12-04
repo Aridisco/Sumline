@@ -188,5 +188,6 @@ struct SyntaxGoldenTests {
         #expect(engine.evaluate(document: "2:30 pm HKT in Berlin", now: now)[0].result?.timeZone?.identifier == "Europe/Berlin")
         #expect(engine.evaluate(document: "9:00 in New York", now: now)[0].result?.timeZone?.identifier == "America/New_York")
         #expect(engine.evaluate(document: "now in Tokyo", now: now)[0].result?.timeZone?.identifier == "Asia/Tokyo")
+        #expect(engine.evaluate(document: "now in Europe/Rome", now: now)[0].result?.timeZone?.identifier == "Europe/Rome")
     }
 }

@@ -6,12 +6,12 @@ Severity: Critical · High · Medium · Low.
 
 | ID | Severity | Status | Area | Finding |
 |---|---|---|---|---|
-| A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
-| A-002 | Medium | Confirmed | Robustness | No nesting-depth limit in the recursive parser |
+| A-001 | Medium | Fixed (SUM-004; 0 warnings in CI on 2026-12-04) | Quality | 10 Swift concurrency warnings |
+| A-002 | Medium | Fixed (SUM-005) | Robustness | No nesting-depth limit in the recursive parser |
 | A-003 | Medium | Fixed (unit tests since PR #1; UI tests in CI from SUM-011) | CI/Release | CI had never run: no hosted macOS runner picked up the job |
 | A-004 | Medium | Open (automated part done 2026-12-02) | Accessibility | Manual accessibility checks never done; VoiceOver and keyboard-only still open |
-| A-005 | Low | Confirmed | Localization | Italian string in the UI; UI test checks an Italian label |
-| A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
+| A-005 | Low | Fixed (SUM-007, SUM-008) | Localization | Italian string in the UI; UI test checks an Italian label |
+| A-006 | Low | Fixed (SUM-008) | Quality | Test file name still uses the old internal name |
 | A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
 | A-010 | Low | Confirmed | Accessibility | Two template gallery text fields have no accessibility description |
@@ -19,6 +19,9 @@ Severity: Critical · High · Medium · Low.
 | A-012 | Low | Suspected | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
 | A-013 | Low | Suspected | UI | Template gallery list looks clipped at the left edge in a window screenshot |
 | A-009 | Medium | Confirmed (fixed in SUM-015, in review) | Release | Release zip carried AppleDouble `._` files that break the signature when extracted with `unzip` |
+| A-014 | Medium | Fixed (SUM-006) | Engine | IANA time zone names (`now in Europe/Rome`) never worked |
+| A-015 | Low | Confirmed | Export | A backtick in a line breaks its Markdown export cell |
+| A-016 | Medium | Confirmed | Release | Release builds carry the debug-only `get-task-allow` entitlement |
 
 ## A-001 · Swift concurrency warnings
 - **Evidence:** unit-test build on 2026-11-24: `SumlineSettings.swift:46,47,49,53,56,59` (main actor–isolated static keys used from a nonisolated context) and `WaveSampleView.swift:34` (main actor–isolated `init(textView:)` called from a nonisolated context).
@@ -97,3 +100,17 @@ Severity: Critical · High · Medium · Low.
 ## A-013 · Gallery list clipped at the left (Suspected)
 - **Evidence:** `gallery-light` screenshot shows section headers cut ("ersonal finance", "Vork and freelance") and icons touching the left edge.
 - **How to confirm:** open ⌘N and look; it may be how `windows.firstMatch` crops the sheet, not the real layout.
+
+## A-014 · IANA time zone names
+- **Evidence (2026-12-04):** a golden test showed `now in Europe/Rome` → "Unknown variable: now". `CalculatorEngine.clockTime` matches the lowercased line and `TimeZoneResolver.zone(named:)` passed `europe/rome` to the case-sensitive `TimeZone(identifier:)`. Syntax.md documents the IANA form.
+- **Fix:** case-insensitive lookup in `knownTimeZoneIdentifiers` when the exact identifier fails; case added to `SyntaxGoldenTests.dates`.
+
+## A-015 · Backticks in Markdown export
+- **Evidence:** `Notes/NoteExport.swift:24` wraps each line in single backticks and `cell` (line 39) escapes only `|`, so a line containing a backtick closes the code span early. Read in code during SUM-009; not reproduced in a Markdown viewer.
+- **Remediation:** use a backtick fence longer than the longest run in the line (CommonMark), padded with spaces when the line starts or ends with a backtick; add a case to the `markdown` test.
+
+## A-016 · Debug entitlement in release builds
+- **Evidence (2026-12-04, `scripts/release.sh` ad-hoc path on `main`, Xcode 27.0):** `codesign -d --entitlements -` on the built app lists `com.apple.security.get-task-allow = true` next to app-sandbox, network client and user-selected files. Notarization rejects apps with this entitlement.
+- **Not a fix:** `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` removes it but also removes the sandbox entitlements, because the project has no `.entitlements` file and Xcode injects them from build settings (tried on 2026-12-04; app shipped with no entitlements).
+- **Remediation options:** an explicit `Sumline.entitlements` with the three sandbox keys and `CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO` for Release; or check whether a Developer ID archive already omits it (needs a certificate, D-017). In both cases `release.sh` should fail if `get-task-allow` is present or `app-sandbox` is missing.
+
