@@ -52,7 +52,7 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Description:** Create AGENTS, CLAUDE, CONTRIBUTING, SECURITY, CHANGELOG and `docs/` context, status, audit and agent files; update README.
 - **Files:** root Markdown files, `docs/`, `docs/agents/`. No source code.
 - **Acceptance:** Files exist, contain only verified facts or clearly marked unknowns, no secrets or private data.
-- **Branch/commit:** `docs/agent-setup` (not merged, not pushed).
+- **Branch/commit:** `docs/agent-setup`, merged into `main` as `d456fb4` and pushed on 2026-11-24.
 - **Tests/review:** Unit tests run for the baseline (119 passed). Approved by the maintainer on 2026-11-24.
 
 ### SUM-001 · Run UI tests and record results
@@ -73,9 +73,9 @@ Statuses of SUM-002…006 synced with the Tutti board on 2026-12-02 (DONE there;
 - **Description:** Check the latest Actions run; if the runner lacks Xcode 27, propose a pinned image.
 - **Files:** `.github/workflows/ci.yml`.
 - **Acceptance:** CI state documented; any workflow change green on a branch before merge.
-- **2026-11-24 (Claude):** Both runs ever made failed before any step: no hosted macOS runner acquired the job (runs 41863120319, 45420757981). Blocked on a maintainer decision about the runner (see AUDIT A-003).
-- **2026-12-02 (Claude):** PR run 46916719435 with `runs-on: xcode-27` succeeded (unit tests 1 min 36 s). Acceptance met; waiting for merge. Tutti status left to Codex/maintainer.
-- **2026-12-02 (Claude) · still BLOCKED, proposal ready:** No new runs since 2026-11-24 (public API: 2 runs, both failed before any step). `gh` token invalid, so only the public API was readable. `actions/runner-images` README now lists an Xcode 27 arm64 image with labels `xcode-27` / `xcode-27-xlarge` (macOS 27.0.1, Xcode 27 GA announced). `macos-latest` still maps to macOS 26, so the current `ci.yml` would not build even with capacity. Proposed change: `runs-on: xcode-27` and drop the `xcode-select` step (Xcode 27 is the image's Xcode). To verify: push a `codex/sum-003-ci-xcode-27` branch and watch the run; needs maintainer approval to push. Unknown: whether `xcode-27` is free for this repo/plan and whether capacity is better than `macos-latest`.
+- **Status:** DONE. On `main`, `macos-latest` (still macOS 26) never got a runner: runs on 2026-11-04 and 2026-11-24 were cancelled after 15 minutes. A run on 2026-12-04 did get one, with Xcode 26.6, and failed with `Unable to read project 'Sumline.xcodeproj'`. PR #1 (`codex/sum-003-ci-xcode-27`, `11aa9b8`) sets `runs-on: xcode-27` and drops the manual `xcode-select` step; its run on 2026-12-02 used Xcode 27.1 on the `xcode-27-arm64` image and passed 119 unit tests in about 2 minutes.
+- **Review (Claude, 2026-12-04):** diff and job log read; no findings. Non-blocking: no `CODEX_LOG.md` entry or handoff note for this task yet.
+- **Merge:** approved by the maintainer and merged on 2026-12-04 as `730374f`; the first `main` run on `xcode-27` passed (119 unit tests).
 
 ### SUM-004 · Fix Swift concurrency warnings
 - **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-001

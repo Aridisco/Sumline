@@ -2,6 +2,14 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-04 · Status docs refresh and SUM-003 review
+- **Branch:** `claude/project-thread-3dii1g` from `main` at `d456fb4`. Docs only.
+- **What changed:** `STATUS.md`, `TASKS.md`, `AUDIT.md` (A-003) and `PROJECT_CONTEXT.md` aligned with the real state: `main` at `d456fb4` is pushed, `docs/agent-setup` is merged, CI on `main` is cancelled for lack of a `macos-latest` runner, PR #1 fixes it with `runs-on: xcode-27`.
+- **Evidence:** `git log origin/main`, GitHub Actions runs 41863120319 and 45420757981 (cancelled), 46916719435 (PR #1, success, Xcode 27.1, 119 tests).
+- **Review SUM-003:** two-line workflow change, correct; no blocking findings. Codex has not logged the task.
+- **PR #1:** merged on 2026-12-04 with the maintainer's approval (`730374f`); first `main` run on `xcode-27` green. SUM-003 DONE.
+- **Next:** SUM-004 (warnings, still 10 in CI) and SUM-005.
+
 ## 2026-12-02 · SUM-010 · Accessibility walkthrough (automated part)
 - **Branch / commit:** `claude/sum-010-a11y-walkthrough`, stacked on SUM-011. Docs only.
 - **Method:** a temporary UI test (not committed: it has no assertions, it only records) ran `performAccessibilityAudit(for: .all)` and took window-only screenshots in light (`-appearance light`), dark, 24 pt (`-fontSize 24`) and with a 120-line note pasted via the pasteboard (restored afterwards), plus the template gallery. Contrast ratios computed from `SumlineAppearance` hex values. Reduce Motion and Increase Contrast read in code; system settings were not changed.
