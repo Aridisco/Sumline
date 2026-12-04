@@ -17,6 +17,7 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
     case bitwiseOverflow
     case recursiveFunction(String)
     case wrongArgumentCount(name: String, expected: Int)
+    case tooDeeplyNested
 
     var errorDescription: String? {
         switch self {
@@ -37,6 +38,7 @@ nonisolated enum CalculatorError: LocalizedError, Equatable, Sendable {
         case .bitwiseOverflow: "This doesn’t fit in 64 bits."
         case let .recursiveFunction(name): "\(name) can’t call itself."
         case let .wrongArgumentCount(name, expected): "\(name) takes \(expected) \(expected == 1 ? "argument" : "arguments")."
+        case .tooDeeplyNested: "This calculation is nested too deeply."
         }
     }
 }

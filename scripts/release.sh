@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds Sumline (Release) and packages dist/Sumline-<version>.zip.
 #
-# Without credentials: an ad-hoc signed build. It runs, but Gatekeeper asks users to
-# right-click > Open the first time (or run `xattr -dr com.apple.quarantine Sumline.app`).
+# Without credentials: an ad-hoc signed build. Gatekeeper blocks the first launch; users allow it in
+# System Settings > Privacy & Security > Open Anyway (or run `xattr -dr com.apple.quarantine Sumline.app`).
 #
 # Maintainers with a Developer ID certificate can sign, notarize and staple:
 #   xcrun notarytool store-credentials sumline-notary   # once; prompts for Apple ID / app-specific password
@@ -28,13 +28,14 @@ else
 fi
 
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" "$zip"
+# No resource forks or xattrs: AppleDouble ._ files break the signature when unzipped with `unzip`.
+ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"
 
 if [[ -n "${DEVELOPER_ID:-}" && -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$zip" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "$app"
   rm "$zip"
-  ditto -c -k --keepParent "$app" "$zip"   # re-zip so the download carries the stapled ticket
+  ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"   # re-zip so the download carries the stapled ticket
   spctl --assess --type execute --verbose "$app"
 fi
 

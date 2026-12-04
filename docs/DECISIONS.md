@@ -81,9 +81,20 @@ Significant technical and product decisions. Earlier entries are reconstructed f
 
 ### D-017 · No paid Apple Developer program for now
 - **Date:** 2026-11-04 · **Status:** Accepted
-- **Consequences:** Ad-hoc signed releases (users must right-click › Open), no notarization, no iCloud sync, App Group/widget feasibility unverified.
+- **Consequences:** Ad-hoc signed releases (users must allow the first launch in Privacy & Security › Open Anyway; Control-click › Open no longer works since macOS 15), no notarization, no iCloud sync, App Group/widget feasibility unverified.
 
 ### D-018 · Agent collaboration through repository docs
 - **Date:** 2026-11-24 · **Status:** Accepted
 - **Context:** Claude Code and Codex work on the same repository via Tutti.
 - **Rationale:** `AGENTS.md` is canonical; tasks, status, logs and handoffs live under `docs/` so both agents share the same memory regardless of tool.
+
+### D-019 · Behavior of subtotal, exports and user functions (closes the "high value" plan)
+- **Date:** 2026-12-02 · **Status:** Accepted (recorded from code; behavior shipped in `7d98bd0` on 2026-11-05)
+- **Context:** The 2026-11-05 plan left four open questions. SUM-009 answered each from code and tests.
+- **Decisions:**
+  - `total` without any `subtotal` above it sums the block, exactly like `sum`. With subtotals, it sums the subtotals (`CalculatorEngine.swift:139-145`; tests `totalWithoutSubtotals`, `subtotalsAndTotal`).
+  - Markdown export keeps `#` headings as headings and turns the lines under each into an `Expression | Result` table; `|` is escaped; lines without a result get an empty cell (`NoteExport.markdown`; test `markdown`).
+  - User functions take any number of arguments, see variables defined above the call, can call other functions, but not themselves; wrong arity is an error (`UserFunction.swift`; tests `noteFunctions`, `functionErrors`).
+  - A note's definition overrides a global one with the same name from its line downward; above it, and in every other note, the global one applies. Global definitions with reserved names are ignored (`CalculatorEngine.swift:19,41`; tests `noteFunctionWinsOverGlobal`, `libraryIgnoresReserved`).
+- **Consequences:** All four are documented in `docs/Syntax.md` and covered by unit tests. The 13 built-in templates are checked by `builtInsEvaluate`.
+- **Open for the maintainer:** non-calculation lines (plain words, comments) become table rows with an empty Result in the Markdown export. Keep, or export them as plain paragraphs?

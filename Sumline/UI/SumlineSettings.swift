@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// UserDefaults keys and defaults shared by @AppStorage readers. Defaults keep the app's original behavior.
-enum SumlineSettings {
+nonisolated enum SumlineSettings {
     static let precisionKey = "precision"
     static let fontSizeKey = "fontSize"
     static let appearanceKey = "appearance"
@@ -58,7 +58,7 @@ enum SumlineSettings {
     /// Read outside SwiftUI views (the AI service); a missing value means the default, on.
     nonisolated static var isAIEnabled: Bool { UserDefaults.standard.object(forKey: aiEnabledKey) as? Bool ?? true }
 
-    static func apply(appearance: String) {
+    @MainActor static func apply(appearance: String) {
         NSApp.appearance = switch appearance {
         case "light": NSAppearance(named: .aqua)
         case "dark": NSAppearance(named: .darkAqua)

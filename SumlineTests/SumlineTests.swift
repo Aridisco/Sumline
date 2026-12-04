@@ -16,6 +16,14 @@ struct SumlineTests {
         #expect(lines[2].result == CalculationValue(amount: 24, unit: nil))
     }
 
+    @Test("Deeply nested parentheses return an error instead of crashing")
+    func guardsNestingDepth() {
+        let deep = String(repeating: "(", count: 10_000) + "1" + String(repeating: ")", count: 10_000)
+        #expect(engine.evaluate(document: deep)[0].message == CalculatorError.tooDeeplyNested.localizedDescription)
+        #expect(engine.evaluate(document: String(repeating: "-", count: 10_000) + "1")[0].message == CalculatorError.tooDeeplyNested.localizedDescription)
+        #expect(engine.evaluate(document: "((((2 + 3)) * 4))")[0].result == CalculationValue(amount: 20, unit: nil))
+    }
+
     @Test("Converts compatible length units")
     func convertsLength() {
         let line = engine.evaluate(document: "4 cm in inches")[0]
@@ -595,7 +603,7 @@ struct SumlineTests {
     @Test("Receipt importer rejects an unreadable PDF")
     func receiptImporterRejectsUnreadablePDF() async throws {
         let url = FileManager.default.temporaryDirectory
-            .appending(path: "numa-unreadable-\(UUID().uuidString)")
+            .appending(path: "sumline-unreadable-\(UUID().uuidString)")
             .appendingPathExtension("pdf")
         try Data("not a pdf".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -1079,6 +1087,43 @@ struct SubtotalAndFunctionTests {
         let engine = CalculatorEngine(functionLibrary: "sqrt(x) = x\ndouble(x) = x * 2")
         #expect(engine.evaluate(document: "sqrt(16)")[0].result?.amount == 4)
         #expect(engine.evaluate(document: "double(4)")[0].result?.amount == 8)
+    }
+}
+
+struct NestingDepthTests {
+    private let engine = CalculatorEngine(functionLibrary: "")
+
+    static let deepLines: [String] = {
+        let open = String(repeating: "(", count: 10_000), close = String(repeating: ")", count: 10_000)
+        let minus = String(repeating: "-", count: 10_000), powers = String(repeating: "2^", count: 10_000)
+        let bareFunctions = String(repeating: "sqrt ", count: 10_000), calls = String(repeating: "sqrt(", count: 10_000)
+        return [open + "1" + close, minus + "1", powers + "2", bareFunctions + "16", calls + "16" + close]
+    }()
+
+    @Test("Thousands of nested parentheses, minus signs, powers or functions give an error instead of a crash",
+          arguments: deepLines)
+    func deepNestingFails(line: String) {
+        let result = engine.evaluate(document: line)[0]
+        #expect(result.result == nil)
+        #expect(result.message == CalculatorError.tooDeeplyNested.localizedDescription)
+    }
+
+    @Test("Ordinary nesting still works, up to 30 levels of parentheses")
+    func ordinaryNestingWorks() {
+        let line = String(repeating: "(", count: 30) + "1 + 2" + String(repeating: ")", count: 30) + " * 2"
+        #expect(engine.evaluate(document: line)[0].result?.amount == 6)
+        #expect(engine.evaluate(document: "-(-(-(2)))")[0].result?.amount == -2)
+        #expect(engine.evaluate(document: "2^3^2")[0].result?.amount == 512)
+    }
+
+    @Test("Depth carries into note functions, so nesting through calls is limited too")
+    func depthCarriesIntoFunctions() {
+        let nested = String(repeating: "(", count: 20) + "x" + String(repeating: ")", count: 20)
+        let lines = engine.evaluate(document: "f(x) = \(nested)\nf(\(nested.replacingOccurrences(of: "x", with: "1")))\nf(f(1))")
+        #expect(lines[1].result?.amount == 1)
+        #expect(lines[2].result?.amount == 1)
+        let deep = String(repeating: "(", count: 25) + "f(1)" + String(repeating: ")", count: 25)
+        #expect(engine.evaluate(document: "f(x) = \(nested)\n\(deep)")[1].message == CalculatorError.tooDeeplyNested.localizedDescription)
     }
 }
 

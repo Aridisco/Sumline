@@ -11,14 +11,19 @@ nonisolated struct ExpressionParser {
     /// A unit written alone (`km` in `0.08 EUR/km`) counts as 1 of that unit, but only right after `*` or `/`,
     /// so prose like "pounds of flour" stays text.
     private var bareUnitAllowed = false
+    /// Recursion depth, counted in `parseUnary` and `parsePrimary`, so a pasted line with thousands of `(`, `-` or `^`
+    /// fails with an error instead of overflowing the stack. Each level of parentheses takes two steps.
+    private var depth: Int
+    static let maximumDepth = 64
 
     init(expression: String, variables: [String: CalculationValue], converter: UnitConverter = UnitConverter(),
-         functions: [String: UserFunction] = [:], callStack: Set<String> = []) {
+         functions: [String: UserFunction] = [:], callStack: Set<String> = [], depth: Int = 0) {
         tokens = Tokenizer.tokenize(expression)
         self.variables = variables
         self.converter = converter
         self.functions = functions
         self.callStack = callStack
+        self.depth = depth
     }
 
     mutating func parse() throws -> CalculationValue {
@@ -101,6 +106,8 @@ nonisolated struct ExpressionParser {
 
     // Unary minus binds looser than ^, so -2^2 = -(2^2).
     private mutating func parseUnary() throws -> CalculationValue {
+        try enterNesting()
+        defer { depth -= 1 }
         guard current == .minus else { return try parsePower() }
         advance()
         var value = try parseUnary()
@@ -132,6 +139,8 @@ nonisolated struct ExpressionParser {
     }
 
     private mutating func parsePrimary() throws -> CalculationValue {
+        try enterNesting()
+        defer { depth -= 1 }
         let allowsBareUnit = bareUnitAllowed
         bareUnitAllowed = false
         switch current {
@@ -232,8 +241,17 @@ nonisolated struct ExpressionParser {
         }
         var scope = variables
         for (parameter, argument) in zip(function.parameters, arguments) { scope[parameter] = argument }
-        var parser = ExpressionParser(expression: function.body, variables: scope, converter: converter, functions: functions, callStack: callStack.union([key]))
+        var parser = ExpressionParser(expression: function.body, variables: scope, converter: converter, functions: functions, callStack: callStack.union([key]), depth: depth)
         return try parser.parse()
+    }
+
+    /// Callers undo the step with `defer { depth -= 1 }`.
+    private mutating func enterNesting() throws {
+        depth += 1
+        guard depth <= Self.maximumDepth else {
+            depth -= 1
+            throw CalculatorError.tooDeeplyNested
+        }
     }
 
     private var unclosedParenthesisError: CalculatorError {

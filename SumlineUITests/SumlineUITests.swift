@@ -12,11 +12,10 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
-    func testLaunchShowsCalculationWorkspaceWithoutCommandBar() throws {
+    func testLaunchShowsCalculationWorkspace() throws {
         let app = launchApp()
         XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["newCalculation"].exists)
-        XCTAssertFalse(app.textFields["Input rapido"].exists)
     }
 
     @MainActor

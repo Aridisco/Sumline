@@ -15,7 +15,12 @@ nonisolated enum TimeZoneResolver {
         guard name.isEmpty == false else { return nil }
         if name.count <= 5, name.allSatisfy(\.isLetter), let zone = TimeZone(abbreviation: name.uppercased()) { return zone }
         if let alias = aliases[name.lowercased()] { return TimeZone(identifier: alias) }
-        if name.contains("/") { return TimeZone(identifier: name) }
+        if name.contains("/") {
+            // The engine lowercases the line first, so `Europe/Rome` arrives as `europe/rome`.
+            return TimeZone(identifier: name) ?? TimeZone.knownTimeZoneIdentifiers
+                .first { $0.caseInsensitiveCompare(name) == .orderedSame }
+                .flatMap(TimeZone.init(identifier:))
+        }
         let key = name.lowercased().replacingOccurrences(of: " ", with: "_")
         return TimeZone.knownTimeZoneIdentifiers
             .first { $0.split(separator: "/").last?.lowercased() == key }
