@@ -21,7 +21,7 @@ A notepad calculator that keeps reasoning visible: labels, variables and steps l
 | 2026-11-02 | Engine fixes against the PRD acceptance note; JSON notes; ECB rates; Settings; app renamed **Sumline**; repository squashed to one clean commit, MIT license, privacy manifest, CI. Earlier history kept only in local `archive/*` branches. |
 | 2026-11-03 | UI audit, warm ivory/clay redesign, precise errors, Liquid Glass sidebar, compound units, SumTools, new icon, number bases. |
 | 2026-11-04 | Wiki-parity features (bitwise, SI prefixes, all ECB currencies, crypto); first push to GitHub (`Aridisco/Sumline`). |
-| 2026-11-05 – 11-09 | Subtotal, exports, user functions, templates; editor syntax colors and completion list. Not yet pushed (5 commits ahead of `origin/main`). |
+| 2026-11-05 – 11-09 | Subtotal, exports, user functions, templates; editor syntax colors and completion list. Pushed to `origin/main` on 2026-11-24 together with the agent docs (`d456fb4`). |
 
 The app was built with Claude Code from a PRD. No Numi source code or graphical assets were intentionally reused.
 

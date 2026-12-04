@@ -14,7 +14,7 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
 | SUM-001 | Run UI tests and record results | Codex | P1 | READY | M1 |
 | SUM-002 | Measure test coverage | Codex | P2 | READY | M1 |
-| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | READY | M1/M4 |
+| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | IN_REVIEW | M1/M4 |
 | SUM-004 | Fix Swift concurrency warnings | Codex | P1 | READY | M2 |
 | SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | READY | M2 |
 | SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | BACKLOG | M2 |
@@ -37,7 +37,7 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 - **Description:** Create AGENTS, CLAUDE, CONTRIBUTING, SECURITY, CHANGELOG and `docs/` context, status, audit and agent files; update README.
 - **Files:** root Markdown files, `docs/`, `docs/agents/`. No source code.
 - **Acceptance:** Files exist, contain only verified facts or clearly marked unknowns, no secrets or private data.
-- **Branch/commit:** `docs/agent-setup` (not merged, not pushed).
+- **Branch/commit:** `docs/agent-setup`, merged into `main` as `d456fb4` and pushed on 2026-11-24.
 - **Tests/review:** Unit tests run for the baseline (119 passed). Approved by the maintainer on 2026-11-24.
 
 ### SUM-001 · Run UI tests and record results
@@ -56,6 +56,8 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 - **Description:** Check the latest Actions run; if the runner lacks Xcode 27, propose a pinned image.
 - **Files:** `.github/workflows/ci.yml`.
 - **Acceptance:** CI state documented; any workflow change green on a branch before merge.
+- **Status:** IN_REVIEW, ready for maintainer approval. On `main`, `macos-latest` (still macOS 26) never got a runner: runs on 2026-11-04 and 2026-11-24 were cancelled after 15 minutes. PR #1 (`codex/sum-003-ci-xcode-27`, `11aa9b8`) sets `runs-on: xcode-27` and drops the manual `xcode-select` step; its run on 2026-12-02 used Xcode 27.1 on the `xcode-27-arm64` image and passed 119 unit tests in about 2 minutes.
+- **Review (Claude, 2026-12-04):** diff and job log read; no findings. Non-blocking: no `CODEX_LOG.md` entry or handoff note for this task yet.
 
 ### SUM-004 · Fix Swift concurrency warnings
 - **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-001
