@@ -16,8 +16,8 @@ struct CalculatorWorkspaceView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
     @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
     @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
-    @AppStorage(SumlineSettings.animationsKey) private var animations = true
-    @State private var newNoteCount = 0
+    @AppStorage(SumlineSettings.inspectorVisibleKey) private var showsInspector = true
+    @State private var windowWidth: CGFloat = .infinity
     @State private var showingSumTools = false
     @State private var sumToolsPreview: SumToolsPreview?
     @State private var applyPreviewToken = 0
@@ -53,7 +53,6 @@ struct CalculatorWorkspaceView: View {
             .sheet(isPresented: $showingGallery) {
                 TemplateGalleryView(templates: templates) { text in
                     if let text { store.importText(text, named: "") } else { store.createNote() }
-                    newNoteCount += 1
                 }
             }
             .alert("Templates", isPresented: Binding(get: { templates.saveError != nil }, set: { if !$0 { templates.saveError = nil } })) {
@@ -63,6 +62,8 @@ struct CalculatorWorkspaceView: View {
     private var workspace: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             NotesSidebarView(store: store, onRename: startRename, onDelete: { deleting = $0 })
+                // Removed here, on the sidebar column: on the split view itself the system button stays.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             CalculatorDocumentView(
                 note: store.selectedNote,
@@ -70,14 +71,18 @@ struct CalculatorWorkspaceView: View {
                 onExplain: explain,
                 onCorrect: correct,
                 preview: $sumToolsPreview,
-                applyPreviewToken: applyPreviewToken
+                applyPreviewToken: applyPreviewToken,
+                showsInspector: $showsInspector
             )
             // Keeps the editor and results usable; the window grows when the sidebar opens.
             .frame(minWidth: 420)
             .background(SumlineAppearance.canvas)
             .toolbar { toolbarContent }
+            // Flat: the toolbar sits on the editor's own ground, without the glass band.
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         .toolbar(removing: .title)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         .foregroundStyle(SumlineAppearance.ink)
         // Double-clicked .sumline files arrive here; they become a new note and the file itself is never modified.
         .onOpenURL { url in importNote(from: .success(url)) }
@@ -118,7 +123,14 @@ struct CalculatorWorkspaceView: View {
             if sidebarAtLaunch == "open" || sidebarAtLaunch == "last" && lastSidebarOpen { columnVisibility = .all }
             consumePendingClipboardRequest()
         }
-        .onChange(of: columnVisibility) { lastSidebarOpen = columnVisibility != .detailOnly }
+        .onChange(of: columnVisibility) {
+            lastSidebarOpen = columnVisibility != .detailOnly
+            if lastSidebarOpen, showsInspector, isTooNarrowForBothPanels { showsInspector = false }
+        }
+        // Notes and inspector together need room for the editor too; when there isn't, the newest one wins.
+        .onChange(of: showsInspector) {
+            if showsInspector, columnVisibility != .detailOnly, isTooNarrowForBothPanels { columnVisibility = .detailOnly }
+        }
         // A preview belongs to the note it was made from.
         .onChange(of: store.selectedID) {
             sumToolsTask?.cancel()
@@ -167,7 +179,19 @@ struct CalculatorWorkspaceView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // Sidebar toggle stays on the left; document actions sit on the right.
+        // Notes toggle on the left; document actions on the right. Plain icons, no glass capsules.
+        ToolbarItem(placement: .navigation) {
+            Button {
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                    columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
+                }
+            } label: {
+                Label("Notes", image: "IconNotes")
+            }
+            .help("Show or hide notes (⌃⌘S)")
+            .accessibilityIdentifier("toggleNotes")
+        }
+        .sharedBackgroundVisibility(.hidden)
         ToolbarSpacer(.flexible)
         if ai.isWorking {
             ToolbarItem {
@@ -175,6 +199,7 @@ struct CalculatorWorkspaceView: View {
                     .controlSize(.small)
                     .accessibilityLabel("Getting a suggestion")
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         ToolbarItem {
             Button(action: openSumTools) {
@@ -203,8 +228,9 @@ struct CalculatorWorkspaceView: View {
                 )
             }
         }
+        .sharedBackgroundVisibility(.hidden)
         ToolbarItem {
-            Menu("More", systemImage: "ellipsis") {
+            Menu {
                 Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
                 Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
                 Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
@@ -218,15 +244,35 @@ struct CalculatorWorkspaceView: View {
                     Divider()
                     Button("Save as Template", systemImage: "square.grid.2x2") { saveAsTemplate(note) }
                 }
+            } label: {
+                Label("More", image: "IconMore")
             }
+            .menuIndicator(.hidden)
             .accessibilityIdentifier("moreActions")
         }
+        .sharedBackgroundVisibility(.hidden)
         ToolbarItem {
-            Button("New Calculation", systemImage: "square.and.pencil", action: newNote)
-                .symbolEffect(.bounce, value: reduceMotion || animations == false ? 0 : newNoteCount)
-                .accessibilityIdentifier("newCalculation")
-                .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
+            Button(action: newNote) {
+                Label("New Calculation", image: "IconNewNote")
+            }
+            .accessibilityIdentifier("newCalculation")
+            .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
         }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem {
+            Button { showsInspector.toggle() } label: {
+                Label("Inspector", image: "IconInspector")
+            }
+            .keyboardShortcut("i", modifiers: [.command, .option])
+            .help("Show or hide the inspector (⌥⌘I)")
+            .accessibilityIdentifier("toggleInspector")
+        }
+        .sharedBackgroundVisibility(.hidden)
+    }
+
+    /// Sidebar 248 + editor and results 420 + inspector 280.
+    private var isTooNarrowForBothPanels: Bool {
+        windowWidth < 948
     }
 
     /// ⌘N and the toolbar button open the gallery; Blank is preselected, so Return still makes an empty note.

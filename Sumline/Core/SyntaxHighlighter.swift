@@ -73,6 +73,12 @@ nonisolated enum SyntaxHighlighter {
         return (code, spans, bodyStart)
     }
 
+    /// The part of `line` the engine evaluates: after any `label:`, with comments blanked out.
+    static func body(of line: String) -> String {
+        let parts = split(Array(line))
+        return String(parts.code[parts.bodyStart...])
+    }
+
     /// Spans in UTF-16 offsets of `line`. `scope` grows with the line's own definitions, so call it line by line, in order.
     static func spans(in line: String, scope: inout SyntaxScope) -> [(role: SyntaxRole, range: NSRange)] {
         let characters = Array(line)

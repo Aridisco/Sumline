@@ -9,6 +9,7 @@ nonisolated enum SumlineSettings {
     static let globalHotKeyKey = "globalHotKey"
     /// "standard", "scientific" or "engineering" (`NumberNotation`).
     static let notationKey = "notation"
+    static let inspectorVisibleKey = "inspectorVisible"
     static let defaultPrecision = 4
     static let defaultFontSize = 13.0
     static let emPixelsKey = "emPixels"

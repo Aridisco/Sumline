@@ -27,8 +27,11 @@ struct ResultLineView: View {
                 let dependsOnRates = line.result?.usedRates == true
                 // "≈" flags a currency conversion made with offline or outdated rates.
                 // One click copies the value with its unit; the context menu keeps the other actions.
+                // Totals (`sum`, `total`, …) are the one place results take the lime.
+                let isTotal = NoteVariables.isAggregate(line.source)
                 Text(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result)
-                    .foregroundStyle(SumlineAppearance.result)
+                    .foregroundStyle(isTotal ? SumlineAppearance.accent : SumlineAppearance.result)
+                    .font(Font(SumlineAppearance.editorFont(size: fontSize, weight: isTotal ? .semibold : .regular) as CTFont))
                     .onTapGesture { onCopy(line) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")
@@ -64,7 +67,7 @@ struct ResultLineView: View {
         .animation(fade, value: isShowingCopied)
         .animation(fade, value: line.message)
         .animation(fade, value: line.result == nil)
-        .font(.system(size: fontSize).weight(.medium).monospacedDigit())
+        .font(Font(SumlineAppearance.editorFont(size: fontSize) as CTFont))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .contextMenu {

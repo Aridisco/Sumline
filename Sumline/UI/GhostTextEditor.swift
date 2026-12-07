@@ -23,6 +23,8 @@ struct GhostTextEditor: NSViewRepresentable {
     var onLineFramesChange: ([CGRect]) -> Void = { _ in }
     /// Index of the logical line holding the insertion point.
     var onCaretLineChange: (Int) -> Void = { _ in }
+    /// A request to put the caret at the start of a line (from the inspector); each new value moves it once.
+    var jump: EditorJump?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -111,6 +113,15 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.ghostReplacesLine = ghostReplacesLine
         textView.animatesGhost = animatesGhost
         textView.ghostText = ghostText
+        if let jump, jump != coordinator.lastJump {
+            coordinator.lastJump = jump
+            let lines = textView.string.components(separatedBy: .newlines)
+            let start = lines.prefix(min(jump.line, lines.count)).reduce(0) { $0 + ($1 as NSString).length + 1 }
+            let location = min(start, (textView.string as NSString).length)
+            textView.setSelectedRange(NSRange(location: location, length: 0))
+            textView.scrollRangeToVisible(NSRange(location: location, length: 0))
+            textView.window?.makeFirstResponder(textView)
+        }
         context.coordinator.reportLineFrames()
     }
 
@@ -165,6 +176,7 @@ struct GhostTextEditor: NSViewRepresentable {
         private var pendingEdit: (range: NSRange, definitionsBefore: SyntaxScope)?
         /// The preview just applied, so a late update that still carries it doesn't show it again.
         fileprivate var appliedPreview: SumToolsPreview?
+        fileprivate var lastJump: EditorJump?
 
         deinit { layoutObservers.forEach(NotificationCenter.default.removeObserver) }
 
@@ -574,4 +586,10 @@ final class PredictiveTextView: NSTextView {
         let caretLine = text.lineRange(for: NSRange(location: min(selectedRange().location, text.length), length: 0))
         typingAttributes[.font] = isHeading(caretLine) ? heading : body
     }
+}
+
+/// One caret move to the start of `line`; a new id repeats a jump to the same line.
+struct EditorJump: Equatable {
+    let line: Int
+    let id = UUID()
 }

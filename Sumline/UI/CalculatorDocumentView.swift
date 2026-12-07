@@ -9,12 +9,14 @@ struct CalculatorDocumentView: View {
     /// A SumTools rewrite waiting for Tab (apply) or Esc (discard).
     @Binding var preview: SumToolsPreview?
     var applyPreviewToken = 0
+    @Binding var showsInspector: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var text = ""
     @State private var lines: [CalculationLine] = []
     @State private var lineFrames: [CGRect] = []
     @State private var caretLine = 0
     @State private var copiedLine: Int?
+    @State private var jump: EditorJump?
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
@@ -56,15 +58,11 @@ struct CalculatorDocumentView: View {
                     onEligiblePause: requestPrediction,
                     onGhostDismissed: dismissPrediction,
                     onLineFramesChange: { lineFrames = $0 },
-                    onCaretLineChange: { caretLine = $0 }
+                    onCaretLineChange: { caretLine = $0 },
+                    jump: jump
                 )
                 .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
                 .accessibilityLabel("Calculation editor")
-
-                Rectangle()
-                    .fill(SumlineAppearance.hairline)
-                    .frame(width: 1)
-                    .accessibilityHidden(true)
 
                 ResultsColumnView(
                     lines: displayedLines,
@@ -77,6 +75,7 @@ struct CalculatorDocumentView: View {
                 .opacity(preview == nil ? 1 : 0.55)
                     .frame(width: min(190, max(110, geometry.size.width * 0.36)))
             }
+            .background(alignment: .topLeading) { activeLine }
             }
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
@@ -123,6 +122,31 @@ struct CalculatorDocumentView: View {
             copyAll: { copy(CalculationLine.clipboardText(for: lines, precision: precision)) }
         ))
         .onDisappear { dismissPrediction() }
+        .inspector(isPresented: $showsInspector) {
+            InspectorView(text: text, lines: lines, caretLine: caretLine) { jump = EditorJump(line: $0) }
+                .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
+        }
+    }
+
+    /// The caret's line: a surface band across editor and results, and the logo's dash in the margin.
+    private var activeLine: some View {
+        ZStack(alignment: .topLeading) {
+            if preview == nil, lineFrames.indices.contains(caretLine) {
+                let frame = lineFrames[caretLine]
+                Rectangle()
+                    .fill(SumlineAppearance.sidebar)
+                    .frame(height: frame.height)
+                    .offset(y: frame.minY)
+                Capsule()
+                    .fill(SumlineAppearance.mark)
+                    .frame(width: 12, height: 4)
+                    .offset(x: 9, y: frame.minY + frame.height / 2 - 2)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// Soft tint behind lines with an error. The caret's line is left out so a half-typed `5 +` doesn't flash.
