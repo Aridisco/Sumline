@@ -78,7 +78,7 @@ struct SumToolsProposalView: View {
         .lineSpacing(4)
         .foregroundStyle(SumlineAppearance.ink)
         .padding(EdgeInsets(top: 20, leading: 18, bottom: 14, trailing: 18))
-        .background(SumlineAppearance.paper, in: RoundedRectangle(cornerRadius: 4))
+        .background(SumlineAppearance.paper, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small))
         // Paper is always light, so it is drawn in the light roles.
         .environment(\.colorScheme, .light)
     }

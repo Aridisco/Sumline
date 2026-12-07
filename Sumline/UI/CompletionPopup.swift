@@ -1,6 +1,6 @@
 import AppKit
 
-/// The suggestion list under the word being typed: a Liquid Glass panel that never takes focus, so the editor keeps
+/// The suggestion list under the word being typed: a flat panel that never takes focus, so the editor keeps
 /// the caret and `PredictiveTextView` forwards the keys (Tab picks, ↑↓ move, Esc closes).
 @MainActor
 final class CompletionPopup {
@@ -21,7 +21,8 @@ final class CompletionPopup {
         let names = Array(candidates.prefix(Self.maxRows))
         guard names.isEmpty == false else { return hide() }
         let wasVisible = isVisible
-        let inset: CGFloat = 6, textInset: CGFloat = 10, hint: CGFloat = 22
+        // Rows sit 4 pt in, so their medium corners stay concentric with the panel's large ones.
+        let inset = SumlineAppearance.Radius.large - SumlineAppearance.Radius.medium, textInset: CGFloat = 10, hint: CGFloat = 22
         let rowHeight = ceil(font.ascender - font.descender) + 10
         let textWidth = names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         let size = NSSize(width: ceil(textWidth) + 2 * (inset + textInset) + hint, height: rowHeight * CGFloat(names.count) + 2 * inset)
@@ -38,10 +39,18 @@ final class CompletionPopup {
         hasNavigated = false
         rows[0].isSelected = true
 
-        let glass = NSGlassEffectView(frame: content.frame)
-        glass.cornerRadius = 14
-        glass.contentView = content
-        panel.contentView = glass
+        // Flat, like the rest of Colonna: the sidebar surface with a hairline, no glass.
+        content.wantsLayer = true
+        content.layer?.cornerRadius = SumlineAppearance.Radius.large
+        content.layer?.cornerCurve = .continuous
+        content.layer?.borderWidth = 1
+        content.layer?.masksToBounds = true
+        content.appearance = appearance
+        appearance.performAsCurrentDrawingAppearance {
+            content.layer?.backgroundColor = SumlineAppearance.sidebarColor.cgColor
+            content.layer?.borderColor = SumlineAppearance.hairlineColor.cgColor
+        }
+        panel.contentView = content
         panel.appearance = appearance
 
         var origin = NSPoint(x: anchor.minX - inset - textInset, y: anchor.minY - size.height - 4)
@@ -97,7 +106,7 @@ private final class CompletionPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// One name: the typed part dimmed, the rest in full ink; the selected row is an accent pill with a ⇥ hint.
+/// One name: the typed part dimmed, the rest in full ink; the selected row is a lime band with a ⇥ hint.
 private final class CompletionRow: NSView {
     let candidate: String
     private let typed: String
@@ -129,10 +138,10 @@ private final class CompletionRow: NSView {
     override func draw(_ dirtyRect: NSRect) {
         if isSelected {
             SumlineAppearance.selectionColor.withAlphaComponent(0.16).setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: 9, yRadius: 9).fill()
+            NSBezierPath(roundedRect: bounds, xRadius: SumlineAppearance.Radius.medium, yRadius: SumlineAppearance.Radius.medium).fill()
         }
-        let primary: NSColor = .labelColor
-        let dimmed: NSColor = .secondaryLabelColor
+        let primary = SumlineAppearance.inkColor
+        let dimmed = SumlineAppearance.inkSecondaryColor
         let text = NSMutableAttributedString(string: candidate, attributes: [.font: font, .foregroundColor: primary])
         if candidate.lowercased().hasPrefix(typed.lowercased()) {
             text.addAttribute(.foregroundColor, value: dimmed, range: NSRange(location: 0, length: (typed as NSString).length))
@@ -140,7 +149,7 @@ private final class CompletionRow: NSView {
         text.draw(at: NSPoint(x: 10, y: (bounds.height - text.size().height) / 2))
         if isSelected {
             let tab = NSAttributedString(string: "⇥", attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium),
-                                                                 .foregroundColor: NSColor.white.withAlphaComponent(0.8)])
+                                                                 .foregroundColor: SumlineAppearance.inkSecondaryColor])
             tab.draw(at: NSPoint(x: bounds.width - 10 - tab.size().width, y: (bounds.height - tab.size().height) / 2))
         }
     }

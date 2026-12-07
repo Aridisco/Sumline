@@ -73,7 +73,7 @@ struct InspectorView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     // The caret's own line stands out, the way the editor marks it.
-                    .background(line == caretLine ? SumlineAppearance.selection.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .background(line == caretLine ? SumlineAppearance.selection.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

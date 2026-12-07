@@ -71,7 +71,7 @@ struct TemplateGalleryView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 8))
+            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
             .padding(.bottom, 12)
 
             categoryRow(nil, title: "All", icon: "IconAll", count: templates.all.count + 1)
@@ -102,7 +102,7 @@ struct TemplateGalleryView: View {
             .foregroundStyle(isOn ? SumlineAppearance.ink : SumlineAppearance.inkSecondary)
             .padding(.horizontal, 10)
             .frame(minHeight: 34)
-            .background(isOn ? SumlineAppearance.selection.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(isOn ? SumlineAppearance.selection.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -190,12 +190,12 @@ struct TemplateGalleryView: View {
                 .font(Font(SumlineAppearance.editorFont(size: 11) as CTFont))
                 .padding(12)
                 .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-                .background(SumlineAppearance.paper, in: UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                .background(SumlineAppearance.paper, in: UnevenRoundedRectangle(topLeadingRadius: SumlineAppearance.Radius.small, topTrailingRadius: SumlineAppearance.Radius.small))
                 ReceiptEdge(tooth: 10).fill(SumlineAppearance.paper).frame(height: 5)
             }
             .environment(\.colorScheme, .light)
             .foregroundStyle(SumlineAppearance.ink)
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(SumlineAppearance.selection, lineWidth: 2).padding(-4).opacity(isOn ? 1 : 0))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(SumlineAppearance.selection, lineWidth: 2).padding(-4).opacity(isOn ? 1 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -231,7 +231,7 @@ struct TemplateGalleryView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 34)
-            .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: 8))
+            .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
             if let message {
                 Text(message).font(.caption).foregroundStyle(SumlineAppearance.inkSecondary).lineLimit(2)
             }
@@ -306,7 +306,7 @@ struct TemplateGalleryView: View {
             .padding(.horizontal, 26)
             .padding(.top, 24)
             .padding(.bottom, 20)
-            .background(SumlineAppearance.paper, in: UnevenRoundedRectangle(topLeadingRadius: 6, topTrailingRadius: 6))
+            .background(SumlineAppearance.paper, in: UnevenRoundedRectangle(topLeadingRadius: SumlineAppearance.Radius.small, topTrailingRadius: SumlineAppearance.Radius.small))
             ReceiptEdge(tooth: 14).fill(SumlineAppearance.paper).frame(height: 7)
         }
         .foregroundStyle(SumlineAppearance.ink)
@@ -330,8 +330,8 @@ struct TemplateGalleryView: View {
                 .onSubmit(primaryAction)
                 .padding(.horizontal, 10)
                 .frame(width: isCompact ? 116 : 168, height: 32)
-                .background(SumlineAppearance.paperField, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6)
+                .background(SumlineAppearance.paperField, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small))
+                .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small)
                     .strokeBorder(isFocused ? SumlineAppearance.accent : SumlineAppearance.hairline, lineWidth: isFocused ? 2 : 1))
                 .accessibilityLabel(name)
                 .accessibilityIdentifier("field-\(name)")

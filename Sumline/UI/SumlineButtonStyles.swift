@@ -10,7 +10,7 @@ struct SumlinePrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(Color(nsColor: SumlineAppearance.graphite))
             .padding(.horizontal, 16)
             .frame(height: 34)
-            .background(SumlineAppearance.mark, in: RoundedRectangle(cornerRadius: 8))
+            .background(SumlineAppearance.mark, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
@@ -23,8 +23,8 @@ struct SumlineSecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(SumlineAppearance.ink)
             .padding(.horizontal, 14)
             .frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 8).fill(SumlineAppearance.sidebar.opacity(configuration.isPressed ? 1 : 0)))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SumlineAppearance.hairline))
+            .background(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).fill(SumlineAppearance.sidebar.opacity(configuration.isPressed ? 1 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(SumlineAppearance.hairline))
     }
 }
 
@@ -36,7 +36,7 @@ struct KeyCap: View {
         Text(key)
             .font(Font(SumlineAppearance.editorFont(size: 11) as CTFont))
             .padding(.horizontal, 5)
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.foreground.opacity(0.6)))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small).strokeBorder(.foreground.opacity(0.6)))
             .accessibilityHidden(true)
     }
 }

@@ -114,6 +114,20 @@ enum SumlineAppearance {
         }
     }
 
+    // MARK: Shape
+
+    /// Corner radii: a small fixed set, from the boards. A rounded element inset in a rounded one keeps their corners
+    /// concentric, outer = inner + the padding between them, so nested elements sit 4 pt in (8 in 12, 4 in 8).
+    /// The rule holds where the padding is smaller than the outer radius; past that the corners are not concentric.
+    enum Radius {
+        /// Key caps, receipt paper, the smallest chips.
+        static let small: CGFloat = 4
+        /// Buttons, fields, rows, tiles.
+        static let medium: CGFloat = 8
+        /// Panels and popups that hold medium elements 4 pt in.
+        static let large: CGFloat = 12
+    }
+
     // MARK: Type
 
     /// Spline Sans Mono weights used by the editor (the font is variable, 300–700).

@@ -60,8 +60,8 @@ struct SumToolsPanel: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 36)
-            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SumlineAppearance.hairline))
+            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(SumlineAppearance.hairline))
             .disabled(aiAvailable == false || running != nil)
 
             HStack(spacing: 10) {
@@ -126,9 +126,9 @@ private struct SumToolTileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(SumlineAppearance.ink)
-            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(configuration.isPressed ? SumlineAppearance.mark : SumlineAppearance.hairline))
-            .contentShape(.rect(cornerRadius: 10))
+            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(configuration.isPressed ? SumlineAppearance.mark : SumlineAppearance.hairline))
+            .contentShape(.rect(cornerRadius: SumlineAppearance.Radius.medium))
             .opacity(isEnabled ? 1 : 0.4)
     }
 }

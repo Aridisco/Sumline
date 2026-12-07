@@ -67,6 +67,13 @@ nonisolated enum SumlineSettings {
         case "dark": NSAppearance(named: .darkAqua)
         default: nil
         }
+        #if DEBUG
+        // `-simulateIncreasedContrast YES` at launch: the high-contrast appearances, to check them without the system setting.
+        if UserDefaults.standard.bool(forKey: "simulateIncreasedContrast") {
+            let isDark = (NSApp.appearance ?? NSApp.effectiveAppearance).bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            NSApp.appearance = NSAppearance(named: isDark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+        }
+        #endif
     }
 }
 
