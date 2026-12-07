@@ -335,4 +335,29 @@ final class SumlineUITests: XCTestCase {
         // Never completes `ho` behind the user's back (`sin` must not become `sinh`); the next Return is the line break.
         XCTAssertEqual(typeWithCompletion([.return], in: launchApp()), "hotel = 120\nhotpot = 3\nho")
     }
+
+    /// Fix All with Sumline's own rules: the proposal is reviewed in the inspector's column and applied from there.
+    @MainActor
+    func testSumToolsProposalIsReviewedAndAppliedFromTheInspectorColumn() throws {
+        let app = launchApp(arguments: ["-aiEnabled", "NO", "-inlineSuggestions", "NO", "-completionList", "NO"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("fuel = 450 km * 0.08 EUR\nhotel = 90 EUR")
+
+        app.descendants(matching: .any)["sumTools"].firstMatch.click()
+        let fixAll = app.buttons["Fix All"]
+        XCTAssertTrue(fixAll.waitForExistence(timeout: 2))
+        fixAll.click()
+
+        let apply = app.buttons["applyProposal"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        // The editor shows the old line above its fix until the proposal is applied.
+        XCTAssertEqual(editor.value as? String, "fuel = 450 km * 0.08 EUR\nfuel = 450 km * 0.08 EUR/km\nhotel = 90 EUR")
+        apply.click()
+        let applied = NSPredicate { _, _ in editor.value as? String == "fuel = 450 km * 0.08 EUR/km\nhotel = 90 EUR" }
+        wait(for: [expectation(for: applied, evaluatedWith: nil)], timeout: 3)
+        XCTAssertFalse(apply.exists)
+    }
 }

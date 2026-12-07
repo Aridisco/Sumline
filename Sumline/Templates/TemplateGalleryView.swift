@@ -390,7 +390,7 @@ struct TemplateGalleryView: View {
     // MARK: Pieces
 
     private var dashedRule: some View {
-        Line()
+        ReceiptCut()
             .stroke(SumlineAppearance.inkTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
             .frame(height: 1)
             .accessibilityHidden(true)
@@ -443,16 +443,6 @@ struct TemplateGalleryView: View {
             } catch {
                 message = error.localizedDescription
             }
-        }
-    }
-}
-
-/// A horizontal line through the middle of its frame, for the receipt's dashed cuts.
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         }
     }
 }

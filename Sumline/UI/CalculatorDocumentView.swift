@@ -8,7 +8,8 @@ struct CalculatorDocumentView: View {
     let onCorrect: (CalculationLine, String, [CalculationLine]) -> Void
     /// A SumTools rewrite waiting for Tab (apply) or Esc (discard).
     @Binding var preview: SumToolsPreview?
-    var applyPreviewToken = 0
+    /// Bumped by the proposal's Apply button; the editor applies on each change, as on Tab.
+    @State private var applyPreviewToken = 0
     @Binding var showsInspector: Bool
     let inspectorWidth: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -71,7 +72,7 @@ struct CalculatorDocumentView: View {
                         showsSectionNumbers: sectionNumbers,
                         highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil
                     )
-                    .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
+                    .background(alignment: .topLeading) { if errorHighlight, preview == nil { errorLineHighlights } }
                     .accessibilityLabel("Calculation editor")
 
                     ResultsColumnView(
@@ -82,11 +83,13 @@ struct CalculatorDocumentView: View {
                         copiedLine: copiedLine,
                         onCopy: copyResult
                     )
-                    .opacity(preview == nil ? 1 : 0.55)
                     .background(alignment: .topLeading) { resultRules }
                         .frame(width: min(190, max(92, geometry.size.width * (compact ? 0.29 : 0.36))))
                 }
-                .background(alignment: .topLeading) { activeLine(editorInset: editorInset) }
+                .background(alignment: .topLeading) {
+                    activeLine(editorInset: editorInset)
+                    reviewMarks(editorInset: editorInset)
+                }
             }
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
@@ -121,9 +124,9 @@ struct CalculatorDocumentView: View {
         .onChange(of: emPixels) { updateResults() }
         .onChange(of: ppi) { updateResults() }
         .onChange(of: preview != nil) {
-            guard preview != nil, let window = NSApp.keyWindow else { return }
-            NSAccessibility.post(element: window, notification: .announcementRequested,
-                                 userInfo: [.announcement: "Preview: press Tab to apply, Escape to discard"])
+            guard let review, let window = NSApp.keyWindow else { return }
+            let announcement = String(localized: "SumTools proposal: \(review.fixed) fixed, \(review.added) added, \(review.removed) removed. Press Tab to apply, Escape to discard.")
+            NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: announcement])
         }
         .focusedSceneValue(\.documentCommands, DocumentCommands(
             copyLineResult: {
@@ -137,16 +140,24 @@ struct CalculatorDocumentView: View {
         .onChange(of: lines, initial: true) { inspected.lines = lines }
         .onChange(of: caretLine, initial: true) { inspected.caretLine = caretLine }
         // Here, inside the document view: applied around it from the workspace, the editor would be rebuilt on every update.
-        .inspector(isPresented: $showsInspector) {
-            InspectorView(document: inspected, onJump: { jump = EditorJump(line: $0) })
-                .inspectorColumnWidth(inspectorWidth)
+        // While a proposal waits, the column shows it, open or not.
+        .inspector(isPresented: preview == nil ? $showsInspector : .constant(true)) {
+            Group {
+                if let preview, let review {
+                    proposal(preview, review)
+                } else {
+                    InspectorView(document: inspected, onJump: { jump = EditorJump(line: $0) })
+                }
+            }
+            .inspectorColumnWidth(inspectorWidth)
         }
     }
 
     /// A line's band: the 32 pt row its text sits in the middle of (line spacing hangs below the text, so it moves up by half).
+    /// Always a full row: the last line's fragment has no spacing under it and would give a shorter band.
     private func band(_ frame: CGRect) -> (y: CGFloat, height: CGFloat) {
         let spacing = SumlineAppearance.editorLineSpacing(for: fontSize)
-        return (frame.minY - spacing / 2, min(frame.height, SumlineAppearance.editorLineHeight(for: fontSize)))
+        return (frame.minY - spacing / 2, SumlineAppearance.editorLineHeight(for: fontSize))
     }
 
     /// The caret's line: a surface band from just before the text across the results, and the logo's dash in the margin.
@@ -171,6 +182,47 @@ struct CalculatorDocumentView: View {
         .accessibilityHidden(true)
     }
 
+    /// A proposal's changed rows: a red band and `−` for removed lines, a lime band and `+` for new ones.
+    private func reviewMarks(editorInset: CGFloat) -> some View {
+        let changed = (review?.rows ?? []).indices.filter { review?.rows[$0].kind != .same && $0 < lineFrames.count }
+        return ZStack(alignment: .topLeading) {
+            ForEach(changed, id: \.self) { index in
+                let removed = review?.rows[index].kind == .removed
+                let (y, height) = band(lineFrames[index])
+                Rectangle()
+                    .fill((removed ? SumlineAppearance.error : SumlineAppearance.mark).opacity(0.08))
+                    .frame(height: height)
+                    .padding(.leading, editorInset - 9)
+                    .offset(y: y)
+                Text(removed ? "−" : "+")
+                    .font(Font(SumlineAppearance.editorFont(size: fontSize, weight: .semibold) as CTFont))
+                    .foregroundStyle(removed ? SumlineAppearance.error : SumlineAppearance.accent)
+                    .frame(width: min(18, editorInset - 9), height: height)
+                    .offset(x: max(4, editorInset - 29), y: y)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func proposal(_ preview: SumToolsPreview, _ review: SumToolsReview) -> some View {
+        let after = CalculatorEngine(rates: rates.current).evaluate(document: preview.text)
+        let format = { (line: CalculationLine?) in
+            line?.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard)
+        }
+        let errors = { (lines: [CalculationLine]) in lines.filter { $0.message != nil }.count }
+        return SumToolsProposalView(
+            review: review,
+            errorsSolved: max(0, errors(lines) - errors(after)),
+            totalBefore: format(SumToolsReview.total(of: lines)),
+            totalAfter: format(SumToolsReview.total(of: after)),
+            onApply: { applyPreviewToken += 1 },
+            onDiscard: { self.preview = nil }
+        )
+    }
+
     /// Soft tint behind lines with an error. The caret's line is left out so a half-typed `5 +` doesn't flash.
     private var errorLineHighlights: some View {
         let failing = displayedLines.filter { $0.message != nil && $0.id != caretLine && $0.id < lineFrames.count }
@@ -193,7 +245,7 @@ struct CalculatorDocumentView: View {
 
     /// The editor draws its section and total rules up to its edge; these carry them across the results.
     private var resultRules: some View {
-        let sourceLines = text.components(separatedBy: .newlines)
+        let sourceLines = (review?.text ?? text).components(separatedBy: .newlines)
         let natural = SumlineAppearance.naturalLineHeight(of: SumlineAppearance.sectionFont(size: fontSize))
         let ys: [CGFloat] = sourceLines.indices.compactMap { index in
             guard lineFrames.indices.contains(index) else { return nil }
@@ -221,10 +273,16 @@ struct CalculatorDocumentView: View {
         return note.tags.first.map { "\($0) · \(edited)" } ?? edited
     }
 
-    /// While a preview is shown the results follow it, dimmed, so you see what Tab would give.
+    /// The note with a waiting proposal laid into it, as the editor shows it.
+    private var review: SumToolsReview? {
+        preview.map { SumToolsReview(from: text, to: $0.text) }
+    }
+
+    /// While a proposal is shown the results follow the editor's rows: removed lines keep their old result,
+    /// the others show what Tab would give.
     private var displayedLines: [CalculationLine] {
-        guard let preview else { return lines }
-        return CalculatorEngine(rates: rates.current).evaluate(document: preview.text)
+        guard let preview, let review else { return lines }
+        return review.lines(old: lines, new: CalculatorEngine(rates: rates.current).evaluate(document: preview.text))
     }
 
     private func copyResult(_ line: CalculationLine) {

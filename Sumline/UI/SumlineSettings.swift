@@ -25,7 +25,8 @@ nonisolated enum SumlineSettings {
     static let unitRewritesKey = "unitRewrites"
     static let suggestionDelayKey = "suggestionDelay"
     static let defaultSuggestionDelay = 0.34
-    /// "terracotta" or "multicolor": the wave SumTools plays on applied changes.
+    /// "terracotta" (shown as Lime, its first name kept so saved preferences still match) or "multicolor":
+    /// the wave SumTools plays on applied changes.
     static let sumToolsEffectKey = "sumToolsEffect"
     /// "short", "medium" or "slow" (`TextWaveTiming.Speed`).
     static let sumToolsSpeedKey = "sumToolsSpeed"
@@ -176,7 +177,7 @@ private struct AISettings: View {
             }
             Section("SumTools") {
                 Picker("Effect when applying", selection: $effect) {
-                    Text("Terracotta").tag("terracotta")
+                    Text("Lime").tag("terracotta")
                     Text("Multicolor").tag("multicolor")
                 }
                 Picker("Speed", selection: $speed) {

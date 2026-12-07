@@ -90,6 +90,15 @@ enum SumlineAppearance {
     private static let functionColor = color(functionTone)
     /// SumTools text that is shown but not applied yet.
     static let previewColor = accentColor
+    /// The bright middle of the "Lime" wave, between the preview color and the ink.
+    static let waveFlashTone = Tone(light: 0x9EC200, dark: 0xF0FFBA)
+    static let waveFlashColor = color(waveFlashTone)
+
+    /// The "Multicolor" wave's middle color for a letter at `phase` (0…1): hues in 24 steps, so letters share tints.
+    static func waveHue(phase: Double) -> NSColor {
+        let hue = (0.92 + 0.35 * (phase * 24).rounded() / 24).truncatingRemainder(dividingBy: 1)
+        return NSColor(hue: hue, saturation: 0.5, brightness: 0.88, alpha: 1)
+    }
     /// Gray suggestion after the caret (3.3:1 light, 3.2:1 dark; 4.8:1 and 5.0:1 with Increased Contrast).
     static let ghostTone = Tone(light: 0x8A8B88, dark: 0x6A6B68, contrastLight: 0x6B6C69, contrastDark: 0x8A8B88)
     static let ghostColor = color(ghostTone)

@@ -76,8 +76,7 @@ final class TextWaveController {
             return resolved
         }
         let green = resolve(SumlineAppearance.previewColor)
-        let clay = resolve(SumlineAppearance.accentColor)
-        let warmLight = resolve(NSColor(srgbRed: 0.96, green: 0.86, blue: 0.74, alpha: 1))
+        let flash = resolve(SumlineAppearance.waveFlashColor)
 
         let overlay = WaveOverlayView(frame: textView.bounds)
         overlay.autoresizingMask = [.width, .height]
@@ -112,13 +111,11 @@ final class TextWaveController {
             if reduceMotion {
                 color.values = [green, ink].map { tint(letter.mask, $0) }
             } else if multicolor {
-                // Hues in 24 steps, so letters share their tinted copies.
-                let hue = (0.92 + 0.35 * (phase * 24).rounded() / 24).truncatingRemainder(dividingBy: 1)
-                color.values = [green, resolve(NSColor(hue: hue, saturation: 0.5, brightness: 0.88, alpha: 1)), ink].map { tint(letter.mask, $0) }
+                color.values = [green, resolve(SumlineAppearance.waveHue(phase: phase)), ink].map { tint(letter.mask, $0) }
                 color.keyTimes = [0, 0.4, 1]
             } else {
-                color.values = [green, clay, warmLight, ink].map { tint(letter.mask, $0) }
-                color.keyTimes = [0, 0.3, 0.55, 1]
+                color.values = [green, flash, ink].map { tint(letter.mask, $0) }
+                color.keyTimes = [0, 0.35, 1]
             }
             color.beginTime = begin
             color.duration = speed.letter

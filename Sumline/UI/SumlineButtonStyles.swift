@@ -59,3 +59,13 @@ struct ReceiptEdge: Shape {
         return path
     }
 }
+
+/// A horizontal line through the middle of its frame, for a receipt's dashed cuts.
+struct ReceiptCut: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        }
+    }
+}

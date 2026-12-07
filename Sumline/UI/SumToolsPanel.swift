@@ -1,17 +1,15 @@
 import SwiftUI
 
 /// The SumTools popover, laid out like Writing Tools: a free-text request on top, the tools below.
+/// A rewrite it makes is reviewed in the editor and in the inspector's column (`SumToolsProposalView`).
 struct SumToolsPanel: View {
     let aiAvailable: Bool
     let running: SumTool?
-    let hasPreview: Bool
     let explanation: String?
     let metadata: SumlineNoteMetadata?
     let message: String?
     @Binding var request: String
     let onRun: (SumTool) -> Void
-    let onApply: () -> Void
-    let onDiscard: () -> Void
     let onApplyMetadata: () -> Void
     let onClose: () -> Void
 
@@ -19,19 +17,17 @@ struct SumToolsPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("SumTools")
-                    .font(.title3.weight(.semibold))
-                    .fontDesign(.serif)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Close", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(SumlineAppearance.inkSecondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
             }
-            if hasPreview {
-                previewControls
-            } else {
-                tools
-            }
+            tools
             if let explanation {
                 Text(explanation)
                     .fixedSize(horizontal: false, vertical: true)
@@ -41,57 +37,45 @@ struct SumToolsPanel: View {
             if let message {
                 Text(message)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SumlineAppearance.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)
         .frame(width: 360)
-        // Same keys as in the editor, so the preview can be settled without leaving the popover.
-        .onKeyPress(.tab) {
-            guard hasPreview else { return .ignored }
-            onApply()
-            return .handled
-        }
-        .onKeyPress(.escape) {
-            guard hasPreview else { return .ignored }
-            onDiscard()
-            return .handled
-        }
+        .foregroundStyle(SumlineAppearance.ink)
+        .background(SumlineAppearance.sidebar)
     }
 
     private var tools: some View {
         VStack(alignment: .leading, spacing: 10) {
-            GlassEffectContainer(spacing: 10) {
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: SumTool.describe.systemImage)
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        TextField(SumTool.describe.title, text: $request)
-                            .textFieldStyle(.plain)
-                            .onSubmit { if request.isEmpty == false { onRun(.describe) } }
-                        if running == .describe { ProgressView().controlSize(.small) }
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .glassEffect(.regular, in: .capsule)
-                    .disabled(aiAvailable == false || running != nil)
+            HStack(spacing: 8) {
+                Image(systemName: SumTool.describe.systemImage)
+                    .foregroundStyle(SumlineAppearance.inkSecondary)
+                    .accessibilityHidden(true)
+                TextField(SumTool.describe.title, text: $request)
+                    .textFieldStyle(.plain)
+                    .onSubmit { if request.isEmpty == false { onRun(.describe) } }
+                if running == .describe { ProgressView().controlSize(.small) }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SumlineAppearance.hairline))
+            .disabled(aiAvailable == false || running != nil)
 
-                    HStack(spacing: 10) {
-                        toolButton(.fixAll, large: true)
-                        toolButton(.tidyUp, large: true)
-                    }
-                    HStack(spacing: 10) {
-                        toolButton(.explain, large: false)
-                        toolButton(.titleAndTags, large: false)
-                    }
-                }
+            HStack(spacing: 10) {
+                toolButton(.fixAll, large: true)
+                toolButton(.tidyUp, large: true)
+            }
+            HStack(spacing: 10) {
+                toolButton(.explain, large: false)
+                toolButton(.titleAndTags, large: false)
             }
             if aiAvailable == false {
                 Text("Tidy Up, Explain, Title & Tags and requests need Apple Intelligence. Fix All uses Sumline’s rules.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SumlineAppearance.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -112,42 +96,39 @@ struct SumToolsPanel: View {
             }
             .frame(maxWidth: .infinity, minHeight: large ? 64 : 44)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.roundedRectangle(radius: large ? 18 : 14))
+        .buttonStyle(SumToolTileStyle())
         .disabled(running != nil || unavailable)
         .help(unavailable ? "Requires Apple Intelligence" : tool.title)
         .accessibilityHint(unavailable ? "Requires Apple Intelligence" : "")
-    }
-
-    private var previewControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("The changes are shown in green in the note.")
-                .foregroundStyle(.secondary)
-            HStack {
-                Button("Discard (Esc)", action: onDiscard)
-                    .buttonStyle(.glass)
-                Spacer()
-                Button("Apply (Tab)", action: onApply)
-                    .buttonStyle(.glassProminent)
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
     }
 
     private func metadataProposal(_ metadata: SumlineNoteMetadata) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(metadata.title)
                 .font(.headline)
-                .fontDesign(.serif)
             if metadata.tags.isEmpty == false {
                 Text(metadata.tags.map { "#\($0)" }.joined(separator: " "))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SumlineAppearance.inkSecondary)
             }
             HStack {
                 Spacer()
                 Button("Apply", action: onApplyMetadata)
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(SumlinePrimaryButtonStyle())
             }
         }
+    }
+}
+
+/// A tool in the popover: a hairline tile on the editor's ground, the lime mark under the pointer's press.
+private struct SumToolTileStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(SumlineAppearance.ink)
+            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(configuration.isPressed ? SumlineAppearance.mark : SumlineAppearance.hairline))
+            .contentShape(.rect(cornerRadius: 10))
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }

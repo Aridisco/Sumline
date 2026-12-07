@@ -37,6 +37,87 @@ nonisolated struct SumToolsPreview: Equatable, Sendable {
     var changedLines: Set<Int>
 }
 
+/// A preview laid out for review, as the editor shows it: every removed line just above the lines that replace it.
+nonisolated struct SumToolsReview: Equatable, Sendable {
+    enum Kind: Sendable { case same, removed, added }
+
+    struct Row: Equatable, Sendable {
+        let kind: Kind
+        let text: String
+        /// The line in the old text for a removed row, in the new text otherwise.
+        let line: Int
+    }
+
+    private(set) var rows: [Row] = []
+    /// Removed lines paired with a line that replaces them.
+    private(set) var fixed = 0
+    private(set) var added = 0
+    private(set) var removed = 0
+
+    var text: String { rows.map(\.text).joined(separator: "\n") }
+    var changes: Int { fixed + added + removed }
+
+    /// The removed rows in `text`, as UTF-16 ranges (the text view's units).
+    var removedRanges: [NSRange] {
+        var location = 0
+        var ranges: [NSRange] = []
+        for row in rows {
+            let length = row.text.utf16.count
+            if row.kind == .removed { ranges.append(NSRange(location: location, length: length)) }
+            location += length + 1
+        }
+        return ranges
+    }
+
+    init(from old: String, to new: String) {
+        let oldLines = old.components(separatedBy: "\n")
+        let newLines = new.components(separatedBy: "\n")
+        var gone = Set<Int>(), inserted = Set<Int>()
+        for change in newLines.difference(from: oldLines) {
+            switch change {
+            case .remove(let offset, _, _): gone.insert(offset)
+            case .insert(let offset, _, _): inserted.insert(offset)
+            }
+        }
+        var i = 0, j = 0
+        while i < oldLines.count || j < newLines.count {
+            let firstGone = i, firstAdded = j
+            while gone.contains(i) { rows.append(Row(kind: .removed, text: oldLines[i], line: i)); i += 1 }
+            while inserted.contains(j) { rows.append(Row(kind: .added, text: newLines[j], line: j)); j += 1 }
+            let paired = min(i - firstGone, j - firstAdded)
+            fixed += paired
+            removed += i - firstGone - paired
+            added += j - firstAdded - paired
+            if i == firstGone, j == firstAdded {
+                guard j < newLines.count else { break }
+                rows.append(Row(kind: .same, text: newLines[j], line: j))
+                i += 1; j += 1
+            }
+        }
+    }
+
+    /// One result per row, with the row as its id: removed rows keep the result they had, the others show the new one.
+    func lines(old: [CalculationLine], new: [CalculationLine]) -> [CalculationLine] {
+        rows.enumerated().map { index, row in
+            let source = row.kind == .removed ? old : new
+            guard source.indices.contains(row.line) else { return CalculationLine(id: index, source: row.text, result: nil, message: nil) }
+            let line = source[row.line]
+            return CalculationLine(id: index, source: line.source, result: line.result, message: line.message)
+        }
+    }
+
+    /// What the note adds up to: its last total line (`sum`, `total`, …), else the last line it ends on.
+    /// Nil when that line fails, so a broken total is never stood in for by an earlier result.
+    static func total(of lines: [CalculationLine]) -> CalculationLine? {
+        let calculations = lines.filter { line in
+            let source = line.source.trimmingCharacters(in: .whitespaces)
+            return source.isEmpty == false && source.hasPrefix("#") == false && source.hasPrefix("//") == false
+        }
+        let total = calculations.last { NoteVariables.isAggregate($0.source) } ?? calculations.last
+        return total?.result == nil ? nil : total
+    }
+}
+
 nonisolated enum SumToolsError: LocalizedError {
     case resultsChanged
 

@@ -79,12 +79,13 @@ struct GhostTextEditor: NSViewRepresentable {
             textView.textContainerInset = NSSize(width: horizontalInset, height: textView.textContainerInset.height)
         }
         if let preview, preview != coordinator.appliedPreview {
-            let ranges = TextDiff.changedRanges(from: text, to: preview.text)
-            if textView.isEditable || textView.string != preview.text || textView.previewRanges != ranges {
+            let review = SumToolsReview(from: text, to: preview.text)
+            let removed = review.removedRanges
+            if textView.isEditable || textView.string != review.text || textView.removedPreviewRanges != removed {
                 coordinator.isApplyingExternalText = true
-                textView.previewRanges = ranges
+                textView.removedPreviewRanges = removed
                 textView.isEditable = false
-                textView.setContent(preview.text)
+                textView.setContent(review.text)
                 coordinator.isApplyingExternalText = false
             }
             textView.ghostText = nil
@@ -101,7 +102,7 @@ struct GhostTextEditor: NSViewRepresentable {
         if textView.isEditable == false {
             // The preview was discarded: back to the note as it is.
             coordinator.isApplyingExternalText = true
-            textView.previewRanges = nil
+            textView.removedPreviewRanges = nil
             textView.isEditable = true
             textView.setContent(text)
             coordinator.isApplyingExternalText = false
@@ -299,7 +300,7 @@ struct GhostTextEditor: NSViewRepresentable {
             appliedPreview = preview
             let changed = TextDiff.changedRanges(from: parent.text, to: preview.text)
             isApplyingExternalText = true
-            view.previewRanges = nil
+            view.removedPreviewRanges = nil
             view.isEditable = true
             view.setContent(parent.text)
             isApplyingExternalText = false
@@ -430,8 +431,9 @@ final class PredictiveTextView: NSTextView {
     var onDismissGhost: (() -> Void)?
     var onApplyPreview: (() -> Void)?
     var onDiscardPreview: (() -> Void)?
-    /// Changed characters of a SumTools preview, tinted; nil when no preview is shown (the view is read-only while one is).
-    var previewRanges: [NSRange]?
+    /// The lines a SumTools preview removes, struck through above their replacements; nil when no preview is shown
+    /// (the view then shows `SumToolsReview.text` and is read-only).
+    var removedPreviewRanges: [NSRange]?
     lazy var wave = TextWaveController(textView: self)
     var ghostText: String? {
         didSet {
@@ -547,7 +549,7 @@ final class PredictiveTextView: NSTextView {
     }
 
     override func keyDown(with event: NSEvent) {
-        if isEditable == false, previewRanges != nil {
+        if isEditable == false, removedPreviewRanges != nil {
             switch event.keyCode {
             case 48: onApplyPreview?() // Tab
             case 53: onDiscardPreview?() // Escape
@@ -795,7 +797,7 @@ final class PredictiveTextView: NSTextView {
 
         var region = NSRange(location: 0, length: text.length)
         var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
-        if let dirty, previewRanges == nil, NSMaxRange(dirty) <= text.length {
+        if let dirty, removedPreviewRanges == nil, NSMaxRange(dirty) <= text.length {
             let paragraphs = text.paragraphRange(for: dirty)
             let end = definitionsChanged || sectionCountChanged ? text.length : NSMaxRange(paragraphs)
             region = NSRange(location: paragraphs.location, length: end - paragraphs.location)
@@ -832,8 +834,10 @@ final class PredictiveTextView: NSTextView {
                 if span.role == .variable, isTotal == false { textStorage.addAttribute(.font, value: variable, range: spanRange) }
             }
         }
-        for range in previewRanges ?? [] where NSMaxRange(range) <= text.length {
-            textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.previewColor, range: range)
+        for range in removedPreviewRanges ?? [] where NSMaxRange(range) <= text.length {
+            textStorage.addAttributes([.foregroundColor: SumlineAppearance.inkSecondaryColor,
+                                       .strikethroughStyle: NSUnderlineStyle.single.rawValue,
+                                       .strikethroughColor: SumlineAppearance.inkSecondaryColor], range: range)
         }
         textStorage.endEditing()
         let caretLine = text.lineRange(for: NSRange(location: min(selectedRange().location, text.length), length: 0))

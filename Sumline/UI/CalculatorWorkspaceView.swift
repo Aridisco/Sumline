@@ -21,7 +21,6 @@ struct CalculatorWorkspaceView: View {
     @State private var inspectorOpenedLast = true
     @State private var showingSumTools = false
     @State private var sumToolsPreview: SumToolsPreview?
-    @State private var applyPreviewToken = 0
     @State private var sumToolsRunning: SumTool?
     @State private var sumToolsRequest = ""
     @State private var sumToolsExplanation: String?
@@ -72,7 +71,6 @@ struct CalculatorWorkspaceView: View {
                 onExplain: explain,
                 onCorrect: correct,
                 preview: $sumToolsPreview,
-                applyPreviewToken: applyPreviewToken,
                 showsInspector: $showsInspector,
                 inspectorWidth: inspectorColumnWidth
             )
@@ -229,14 +227,11 @@ struct CalculatorWorkspaceView: View {
                 SumToolsPanel(
                     aiAvailable: sumToolsAvailable,
                     running: sumToolsRunning,
-                    hasPreview: sumToolsPreview != nil,
                     explanation: sumToolsExplanation,
                     metadata: sumToolsMetadata,
                     message: sumToolsMessage,
                     request: $sumToolsRequest,
                     onRun: runSumTool,
-                    onApply: { applyPreviewToken += 1; showingSumTools = false },
-                    onDiscard: { sumToolsPreview = nil },
                     onApplyMetadata: {
                         if let sumToolsMetadata { store.applyMetadata(sumToolsMetadata) }
                         sumToolsMetadata = nil
@@ -429,7 +424,8 @@ struct CalculatorWorkspaceView: View {
                     sumToolsMessage = "The note changed while SumTools was working. Try again."
                     return
                 }
-                if let preview { sumToolsPreview = preview }
+                // Reviewed in the editor and the inspector's column, so the popover makes way.
+                if let preview { sumToolsPreview = preview; showingSumTools = false }
             } catch is CancellationError {
             } catch {
                 sumToolsMessage = error.localizedDescription
