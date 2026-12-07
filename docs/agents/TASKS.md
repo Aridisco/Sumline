@@ -183,3 +183,7 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 - **Owner:** Claude · **Reviewer:** Maintainer
 - **Description:** Short, verifiable write-up of what Sumline does that Numi does not (templates, SumTools, compound units, engine-validated on-device AI), to inform README positioning.
 - **Acceptance:** Written summary with concrete examples, no unverified marketing claims; reviewed by the maintainer.
+
+### SUM-032 · Verify and fix the Colonna notes redesign
+- **Owner:** Codex · **Reviewer:** Maintainer.
+- **Acceptance:** Exercise the editor, sidebar, inspector and template gallery on isolated data, capture visible defects before fixes, and run the unit and UI suites after fixes.

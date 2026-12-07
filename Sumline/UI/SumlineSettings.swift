@@ -11,7 +11,7 @@ nonisolated enum SumlineSettings {
     static let notationKey = "notation"
     static let inspectorVisibleKey = "inspectorVisible"
     static let defaultPrecision = 4
-    static let defaultFontSize = 13.0
+    static let defaultFontSize = 15.0
     static let emPixelsKey = "emPixels"
     static let ppiKey = "ppi"
     static let defaultEmPixels = 16.0
@@ -38,6 +38,7 @@ nonisolated enum SumlineSettings {
     /// The list of names that opens while typing (F5 still opens it by hand).
     static let completionListKey = "completionList"
     static let errorHighlightKey = "errorHighlight"
+    static let sectionNumbersKey = "sectionNumbers"
     static let errorBarKey = "errorBar"
     static let animationsKey = "animations"
     /// Functions every note can use, one `f(x) = …` per line.
@@ -200,6 +201,7 @@ private struct BehaviorSettings: View {
     @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
     @AppStorage(SumlineSettings.completionListKey) private var completionList = true
+    @AppStorage(SumlineSettings.sectionNumbersKey) private var sectionNumbers = true
     @AppStorage(SumlineSettings.errorHighlightKey) private var errorHighlight = true
     @AppStorage(SumlineSettings.errorBarKey) private var errorBar = true
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
@@ -217,6 +219,7 @@ private struct BehaviorSettings: View {
             }
             Section {
                 Toggle("Suggest names while typing", isOn: $completionList)
+                Toggle("Number sections, like [1.0]", isOn: $sectionNumbers)
             } header: {
                 Text("Editor")
             } footer: {

@@ -3,9 +3,10 @@ import SwiftUI
 /// The right-hand column: the variable on the caret's line, the lines that use it, and every variable in the note.
 /// Read-only: values come from the engine's lines; a click moves the caret to the line.
 struct InspectorView: View {
-    let text: String
-    let lines: [CalculationLine]
-    let caretLine: Int
+    let document: InspectedDocument
+    private var text: String { document.text }
+    private var lines: [CalculationLine] { document.lines }
+    private var caretLine: Int { document.caretLine }
     let onJump: (Int) -> Void
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
@@ -14,6 +15,12 @@ struct InspectorView: View {
         let variables = NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                // In the toolbar's row, beside the column's own toggle, as the design draws it.
+                Text("Inspector")
+                    .font(.headline)
+                    .frame(height: 20)
+                    .padding(.top, 16)
+                    .accessibilityAddTraits(.isHeader)
                 if let name = variables.focusedName(onLine: caretLine), let definition = variables.definition(of: name, at: caretLine) {
                     focused(definition)
                     rule
@@ -23,9 +30,11 @@ struct InspectorView: View {
                 all(variables)
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 16)
+            .padding(.bottom, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .ignoresSafeArea(.container, edges: .top)
+        .safeAreaInset(edge: .bottom) { shortcuts }
         .background(SumlineAppearance.sidebar)
         .accessibilityIdentifier("inspector")
     }
@@ -39,7 +48,7 @@ struct InspectorView: View {
                 .padding(.top, 4)
             Text(value(at: definition.line) ?? "—")
                 .font(mono(14))
-            Button("Defined on line \(definition.line + 1)") { onJump(definition.line) }
+            Button("defined on line \(definition.line + 1)") { onJump(definition.line) }
                 .buttonStyle(.plain)
                 .font(.caption)
                 .foregroundStyle(SumlineAppearance.inkSecondary)
@@ -62,8 +71,9 @@ struct InspectorView: View {
                     }
                     .font(mono(13))
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.vertical, 8)
+                    // The caret's own line stands out, the way the editor marks it.
+                    .background(line == caretLine ? SumlineAppearance.selection.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -84,8 +94,7 @@ struct InspectorView: View {
                 Button { onJump(definition.line) } label: {
                     HStack(spacing: 8) {
                         Text(definition.name)
-                            .font(mono(13, SumlineAppearance.variableWeight))
-                            .foregroundStyle(Color(nsColor: SumlineAppearance.syntaxColor(for: .variable)))
+                            .font(mono(13))
                         Spacer(minLength: 8)
                         Text(value(at: definition.line) ?? "—")
                             .font(mono(13))
@@ -98,6 +107,26 @@ struct InspectorView: View {
                 .accessibilityLabel("\(definition.name), \(value(at: definition.line) ?? ""), line \(definition.line + 1)")
             }
         }
+    }
+
+    private var shortcuts: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            shortcut("⌥⌘I", "show or hide the inspector")
+            shortcut("⌘J", "SumTools")
+        }
+        .font(.caption)
+        .foregroundStyle(SumlineAppearance.inkSecondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 20)
+    }
+
+    private func shortcut(_ keys: String, _ action: LocalizedStringKey) -> some View {
+        HStack(spacing: 6) {
+            KeyCap(key: keys).foregroundStyle(SumlineAppearance.ink)
+            Text(action)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var rule: some View {
@@ -123,4 +152,14 @@ struct InspectorView: View {
     private func source(at line: Int) -> String {
         lines.indices.contains(line) ? lines[line].source.trimmingCharacters(in: .whitespaces) : ""
     }
+}
+
+/// The document as the inspector sees it. A shared object, so each keystroke redraws the inspector only,
+/// not the window around the editor (which would reload the note under the caret).
+@MainActor
+@Observable
+final class InspectedDocument {
+    var text = ""
+    var lines: [CalculationLine] = []
+    var caretLine = 0
 }

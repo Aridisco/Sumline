@@ -10,6 +10,7 @@ struct CalculatorDocumentView: View {
     @Binding var preview: SumToolsPreview?
     var applyPreviewToken = 0
     @Binding var showsInspector: Bool
+    let inspectorWidth: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var text = ""
     @State private var lines: [CalculationLine] = []
@@ -17,6 +18,8 @@ struct CalculatorDocumentView: View {
     @State private var caretLine = 0
     @State private var copiedLine: Int?
     @State private var jump: EditorJump?
+    /// What the inspector reads, as a shared object so a keystroke redraws the inspector, not the editor around it.
+    @State private var inspected = InspectedDocument()
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
@@ -26,6 +29,7 @@ struct CalculatorDocumentView: View {
     @AppStorage(SumlineSettings.unitRewritesKey) private var unitRewrites = true
     @AppStorage(SumlineSettings.suggestionDelayKey) private var suggestionDelay = SumlineSettings.defaultSuggestionDelay
     @AppStorage(SumlineSettings.errorHighlightKey) private var errorHighlight = true
+    @AppStorage(SumlineSettings.sectionNumbersKey) private var sectionNumbers = true
     @AppStorage(SumlineSettings.errorBarKey) private var errorBar = true
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
     @AppStorage(SumlineSettings.emPixelsKey) private var emPixels = SumlineSettings.defaultEmPixels
@@ -39,43 +43,50 @@ struct CalculatorDocumentView: View {
         VStack(spacing: 0) {
             // The results column gives way first when space is tight (e.g. sidebar open), so the editor stays usable.
             GeometryReader { geometry in
-            HStack(alignment: .top, spacing: 0) {
-                GhostTextEditor(
-                    text: $text,
-                    ghostText: ghostText,
-                    ghostReplacesLine: ghostReplacesLine,
-                    fontSize: fontSize,
-                    suggestionDelay: suggestionDelay,
-                    animatesGhost: animations,
-                    preview: preview,
-                    applyPreviewToken: applyPreviewToken,
-                    onPreviewApplied: { preview = nil },
-                    onPreviewDiscarded: { preview = nil },
-                    onTextChanged: { updatedText in
-                        text = updatedText
-                        updateResults()
-                    },
-                    onEligiblePause: requestPrediction,
-                    onGhostDismissed: dismissPrediction,
-                    onLineFramesChange: { lineFrames = $0 },
-                    onCaretLineChange: { caretLine = $0 },
-                    jump: jump
-                )
-                .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
-                .accessibilityLabel("Calculation editor")
+                let compact = geometry.size.width < 600
+                let editorInset: CGFloat = compact ? 23 : 51
+                HStack(alignment: .top, spacing: 0) {
+                    GhostTextEditor(
+                        text: $text,
+                        ghostText: ghostText,
+                        ghostReplacesLine: ghostReplacesLine,
+                        fontSize: fontSize,
+                        suggestionDelay: suggestionDelay,
+                        animatesGhost: animations,
+                        preview: preview,
+                        applyPreviewToken: applyPreviewToken,
+                        onPreviewApplied: { preview = nil },
+                        onPreviewDiscarded: { preview = nil },
+                        onTextChanged: { updatedText in
+                            text = updatedText
+                            updateResults()
+                        },
+                        onEligiblePause: requestPrediction,
+                        onGhostDismissed: dismissPrediction,
+                        onLineFramesChange: { lineFrames = $0 },
+                        onCaretLineChange: { caretLine = $0 },
+                        jump: jump,
+                        horizontalInset: editorInset,
+                        titleCaption: titleCaption,
+                        showsSectionNumbers: sectionNumbers,
+                        highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil
+                    )
+                    .background(alignment: .topLeading) { if errorHighlight { errorLineHighlights } }
+                    .accessibilityLabel("Calculation editor")
 
-                ResultsColumnView(
-                    lines: displayedLines,
-                    lineFrames: lineFrames,
-                    onExplain: { line in onExplain(line, text, lines) },
-                    onCorrect: { line in onCorrect(line, text, lines) },
-                    copiedLine: copiedLine,
-                    onCopy: copyResult
-                )
-                .opacity(preview == nil ? 1 : 0.55)
-                    .frame(width: min(190, max(110, geometry.size.width * 0.36)))
-            }
-            .background(alignment: .topLeading) { activeLine }
+                    ResultsColumnView(
+                        lines: displayedLines,
+                        lineFrames: lineFrames,
+                        onExplain: { line in onExplain(line, text, lines) },
+                        onCorrect: { line in onCorrect(line, text, lines) },
+                        copiedLine: copiedLine,
+                        onCopy: copyResult
+                    )
+                    .opacity(preview == nil ? 1 : 0.55)
+                    .background(alignment: .topLeading) { resultRules }
+                        .frame(width: min(190, max(92, geometry.size.width * (compact ? 0.29 : 0.36))))
+                }
+                .background(alignment: .topLeading) { activeLine(editorInset: editorInset) }
             }
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
@@ -122,25 +133,36 @@ struct CalculatorDocumentView: View {
             copyAll: { copy(CalculationLine.clipboardText(for: lines, precision: precision)) }
         ))
         .onDisappear { dismissPrediction() }
+        .onChange(of: text, initial: true) { inspected.text = text }
+        .onChange(of: lines, initial: true) { inspected.lines = lines }
+        .onChange(of: caretLine, initial: true) { inspected.caretLine = caretLine }
+        // Here, inside the document view: applied around it from the workspace, the editor would be rebuilt on every update.
         .inspector(isPresented: $showsInspector) {
-            InspectorView(text: text, lines: lines, caretLine: caretLine) { jump = EditorJump(line: $0) }
-                .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
+            InspectorView(document: inspected, onJump: { jump = EditorJump(line: $0) })
+                .inspectorColumnWidth(inspectorWidth)
         }
     }
 
-    /// The caret's line: a surface band across editor and results, and the logo's dash in the margin.
-    private var activeLine: some View {
+    /// A line's band: the 32 pt row its text sits in the middle of (line spacing hangs below the text, so it moves up by half).
+    private func band(_ frame: CGRect) -> (y: CGFloat, height: CGFloat) {
+        let spacing = SumlineAppearance.editorLineSpacing(for: fontSize)
+        return (frame.minY - spacing / 2, min(frame.height, SumlineAppearance.editorLineHeight(for: fontSize)))
+    }
+
+    /// The caret's line: a surface band from just before the text across the results, and the logo's dash in the margin.
+    private func activeLine(editorInset: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             if preview == nil, lineFrames.indices.contains(caretLine) {
-                let frame = lineFrames[caretLine]
+                let (y, height) = band(lineFrames[caretLine])
                 Rectangle()
                     .fill(SumlineAppearance.sidebar)
-                    .frame(height: frame.height)
-                    .offset(y: frame.minY)
+                    .frame(height: height)
+                    .padding(.leading, editorInset - 9)
+                    .offset(y: y)
                 Capsule()
                     .fill(SumlineAppearance.mark)
-                    .frame(width: 12, height: 4)
-                    .offset(x: 9, y: frame.minY + frame.height / 2 - 2)
+                    .frame(width: min(18, editorInset - 9), height: 4)
+                    .offset(x: max(4, editorInset - 29), y: y + height / 2 - 2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -154,11 +176,11 @@ struct CalculatorDocumentView: View {
         let failing = displayedLines.filter { $0.message != nil && $0.id != caretLine && $0.id < lineFrames.count }
         return ZStack(alignment: .topLeading) {
             ForEach(failing) { line in
-                let frame = lineFrames[line.id]
+                let (y, height) = band(lineFrames[line.id])
                 Rectangle()
                     .fill(SumlineAppearance.error.opacity(0.08))
-                    .frame(height: frame.height)
-                    .offset(y: frame.minY)
+                    .frame(height: height)
+                    .offset(y: y)
                     .transition(.opacity)
             }
         }
@@ -167,6 +189,36 @@ struct CalculatorDocumentView: View {
         .animation(animations ? .easeOut(duration: 0.2) : nil, value: failing.map(\.id))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The editor draws its section and total rules up to its edge; these carry them across the results.
+    private var resultRules: some View {
+        let sourceLines = text.components(separatedBy: .newlines)
+        let natural = SumlineAppearance.naturalLineHeight(of: SumlineAppearance.sectionFont(size: fontSize))
+        let ys: [CGFloat] = sourceLines.indices.compactMap { index in
+            guard lineFrames.indices.contains(index) else { return nil }
+            let line = sourceLines[index]
+            if index > 0, line.trimmingCharacters(in: .whitespaces).hasPrefix("#") { return (lineFrames[index].minY + natural / 2).rounded() }
+            if NoteVariables.isAggregate(line) { return band(lineFrames[index]).y.rounded() }
+            return nil
+        }
+        return ZStack(alignment: .topLeading) {
+            ForEach(ys, id: \.self) { y in
+                Rectangle().fill(SumlineAppearance.hairline).frame(height: 1).padding(.trailing, 18).offset(y: y)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Under the title: the note's first tag, if any (`summary` is only the text's opening), and when it was last edited.
+    private var titleCaption: String? {
+        guard let note else { return nil }
+        let date = note.modifiedAt
+        let when = Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened) : date.formatted(.dateTime.month(.abbreviated).day())
+        let edited = String(localized: "edited \(when)")
+        return note.tags.first.map { "\($0) · \(edited)" } ?? edited
     }
 
     /// While a preview is shown the results follow it, dimmed, so you see what Tab would give.

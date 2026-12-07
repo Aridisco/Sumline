@@ -14,6 +14,21 @@ struct ResultLineView: View {
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
 
+    /// The number at full size; its unit small and raised, quieter unless the line is a total.
+    private func styled(_ text: String, isTotal: Bool) -> Text {
+        let size = isTotal ? (fontSize * 20 / 15).rounded() : fontSize
+        let color = isTotal ? SumlineAppearance.accent : SumlineAppearance.result
+        let number = Font(SumlineAppearance.editorFont(size: size, weight: isTotal ? .semibold : .regular) as CTFont)
+        guard line.result?.date == nil, let split = text.lastIndex(of: " "),
+              text[..<split].last?.isNumber == true, text[text.index(after: split)...].contains(where: \.isNumber) == false else {
+            return Text(text).font(number).foregroundStyle(color)
+        }
+        let unit = Font(SumlineAppearance.editorFont(size: (size * 0.67).rounded()) as CTFont)
+        return Text(text[..<split]).font(number).foregroundStyle(color)
+            + Text(" " + text[text.index(after: split)...]).font(unit).foregroundStyle(isTotal ? color : SumlineAppearance.inkSecondary)
+                .baselineOffset((size * 0.35).rounded())
+    }
+
     private var fade: Animation? { animations ? .easeOut(duration: 0.18) : nil }
 
     var body: some View {
@@ -27,11 +42,9 @@ struct ResultLineView: View {
                 let dependsOnRates = line.result?.usedRates == true
                 // "≈" flags a currency conversion made with offline or outdated rates.
                 // One click copies the value with its unit; the context menu keeps the other actions.
-                // Totals (`sum`, `total`, …) are the one place results take the lime.
+                // Totals (`sum`, `total`, …) are the one place results take the lime, a size up.
                 let isTotal = NoteVariables.isAggregate(line.source)
-                Text(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result)
-                    .foregroundStyle(isTotal ? SumlineAppearance.accent : SumlineAppearance.result)
-                    .font(Font(SumlineAppearance.editorFont(size: fontSize, weight: isTotal ? .semibold : .regular) as CTFont))
+                styled(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result, isTotal: isTotal)
                     .onTapGesture { onCopy(line) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")

@@ -2,6 +2,24 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-07 · SUM-032 · Rounded editor selection follow-up
+
+- Sampled the dark selection colors from the screenshot. The editor uses AppKit's native selection and a layout manager that draws a rounded background for each selected line. Inspector tint gives way under selected text, and light and increased-contrast palettes stay in `SumlineAppearance`.
+- Verified single-word and multiline selections in the light and dark QA builds. The full scheme ran 152 unit cases with two existing expected issues and 18 passing UI tests, including a regression for replacing a selected word and undoing the edit.
+
+## 2026-12-07 · SUM-032 · Heading caret and Backspace follow-up
+
+- Reproduced the caret landing on the hidden Markdown markers and Backspace deleting the preceding line break. The editor now places a caret after the hidden prefix. Backspace removes the prefix as one undoable edit and renumbers later sections.
+- The regression UI test reproduced both issues before the fix and passed afterward. Full scheme verification covered 151 unit cases (two existing expected issues) and 17 passing UI tests.
+
+## 2026-12-07 · SUM-032 · Colonna notes redesign QA · IN_REVIEW
+
+- **Branch:** `redesign/colonna`, starting from `aeb4e4f` and the existing uncommitted redesign. Fixes are uncommitted.
+- **Changes:** Reconcile the gallery selection with search and categories, keep keyboard selection visible, adapt the gallery to narrow windows, and advance through missing fields on Return. Show receipt results for computed assignments that refer to template fields directly. Preserve editor space when resizing the window. Place the caption below all title lines and use a compact sidebar row when the title and total need more room.
+- **Automated verification:** Full Xcode scheme on macOS 27.2.1 / Xcode 27.0 with a separate app bundle identifier. 151 unit cases (two expected issues in the existing syntax golden tests), 16 UI tests passed, zero unexpected failures. The bare clock time and `prev * 2` cases remain the existing engine issues.
+- **Exploratory verification:** Before and after screenshots for search, resize, compact gallery, wrapped title, sidebar totals and missing receipt results. Test data covered note creation, renaming, duplication, deletion and undo, Inspector jumps, a 315-line document, CRLF import, `.sumline` round-trip, Markdown/PDF export, and light/dark appearance with a separate 24 pt check. UI tests used temporary notes and templates.
+- **Remaining manual checks:** VoiceOver speech/navigation and Reduce Motion under the macOS accessibility settings.
+
 ## 2026-12-02 · SUM-006 · Golden tests for Syntax.md and PRD examples · IN_REVIEW
 
 - **Changes:** new `SumlineTests/Core/SyntaxGoldenTests.swift` (15 tests, parameterized): arithmetic, bases, bitwise, scales, percentages, blocks, subtotal/total example, units and prefixes, currency symbols/names, BGN fixed rate, functions, user functions, relative dates, Unix time, time zones. PRD §17 stays covered by `SumlineTests.prdAcceptancePrototype`.

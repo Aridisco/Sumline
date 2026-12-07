@@ -18,6 +18,7 @@ struct CalculatorWorkspaceView: View {
     @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
     @AppStorage(SumlineSettings.inspectorVisibleKey) private var showsInspector = true
     @State private var windowWidth: CGFloat = .infinity
+    @State private var inspectorOpenedLast = true
     @State private var showingSumTools = false
     @State private var sumToolsPreview: SumToolsPreview?
     @State private var applyPreviewToken = 0
@@ -51,7 +52,7 @@ struct CalculatorWorkspaceView: View {
                 if case let .failure(error) = result { importError = error.localizedDescription }
             }
             .sheet(isPresented: $showingGallery) {
-                TemplateGalleryView(templates: templates) { text in
+                TemplateGalleryView(templates: templates, workspaceWidth: windowWidth) { text in
                     if let text { store.importText(text, named: "") } else { store.createNote() }
                 }
             }
@@ -72,7 +73,8 @@ struct CalculatorWorkspaceView: View {
                 onCorrect: correct,
                 preview: $sumToolsPreview,
                 applyPreviewToken: applyPreviewToken,
-                showsInspector: $showsInspector
+                showsInspector: $showsInspector,
+                inspectorWidth: inspectorColumnWidth
             )
             // Keeps the editor and results usable; the window grows when the sidebar opens.
             .frame(minWidth: 420)
@@ -82,7 +84,11 @@ struct CalculatorWorkspaceView: View {
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         .toolbar(removing: .title)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            windowWidth = $0
+            guard showsInspector, columnVisibility != .detailOnly, isTooNarrowForBothPanels else { return }
+            if inspectorOpenedLast { columnVisibility = .detailOnly } else { showsInspector = false }
+        }
         .foregroundStyle(SumlineAppearance.ink)
         // Double-clicked .sumline files arrive here; they become a new note and the file itself is never modified.
         .onOpenURL { url in importNote(from: .success(url)) }
@@ -125,11 +131,15 @@ struct CalculatorWorkspaceView: View {
         }
         .onChange(of: columnVisibility) {
             lastSidebarOpen = columnVisibility != .detailOnly
-            if lastSidebarOpen, showsInspector, isTooNarrowForBothPanels { showsInspector = false }
+            guard lastSidebarOpen else { return }
+            inspectorOpenedLast = false
+            if showsInspector, isTooNarrowForBothPanels { showsInspector = false }
         }
         // Notes and inspector together need room for the editor too; when there isn't, the newest one wins.
         .onChange(of: showsInspector) {
-            if showsInspector, columnVisibility != .detailOnly, isTooNarrowForBothPanels { columnVisibility = .detailOnly }
+            guard showsInspector else { return }
+            inspectorOpenedLast = true
+            if columnVisibility != .detailOnly, isTooNarrowForBothPanels { columnVisibility = .detailOnly }
         }
         // A preview belongs to the note it was made from.
         .onChange(of: store.selectedID) {
@@ -202,6 +212,14 @@ struct CalculatorWorkspaceView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         ToolbarItem {
+            Button(action: newNote) {
+                Label("New Calculation", image: "IconNewNote")
+            }
+            .accessibilityIdentifier("newCalculation")
+            .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
+        }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem {
             Button(action: openSumTools) {
                 Label("SumTools", image: "SumTools")
             }
@@ -251,28 +269,39 @@ struct CalculatorWorkspaceView: View {
             .accessibilityIdentifier("moreActions")
         }
         .sharedBackgroundVisibility(.hidden)
-        ToolbarItem {
-            Button(action: newNote) {
-                Label("New Calculation", image: "IconNewNote")
+        // One toolbar spans the window: this gap keeps the document's actions over the editor and leaves the
+        // inspector's toggle above its column, as in the design.
+        if showsInspector, windowWidth >= 800 {
+            ToolbarItem {
+                Color.clear.frame(width: Self.inspectorWidth - 30, height: 1).accessibilityHidden(true)
             }
-            .accessibilityIdentifier("newCalculation")
-            .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
+            .sharedBackgroundVisibility(.hidden)
         }
-        .sharedBackgroundVisibility(.hidden)
         ToolbarItem {
             Button { showsInspector.toggle() } label: {
                 Label("Inspector", image: "IconInspector")
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(showsInspector ? SumlineAppearance.accent : SumlineAppearance.inkSecondary)
+            .frame(width: 32, height: 28)
+            .background(showsInspector ? SumlineAppearance.selection.opacity(0.16) : .clear, in: Capsule())
             .keyboardShortcut("i", modifiers: [.command, .option])
-            .help("Show or hide the inspector (⌥⌘I)")
+            .help(showsInspector ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
+            .accessibilityAddTraits(showsInspector ? .isSelected : [])
             .accessibilityIdentifier("toggleInspector")
         }
         .sharedBackgroundVisibility(.hidden)
     }
 
-    /// Sidebar 248 + editor and results 420 + inspector 280.
+    private static let inspectorWidth: CGFloat = 296
+
+    private var inspectorColumnWidth: CGFloat {
+        min(Self.inspectorWidth, max(175, windowWidth - 340))
+    }
+
+    /// Sidebar 248 + editor and results 420 + inspector 296.
     private var isTooNarrowForBothPanels: Bool {
-        windowWidth < 948
+        windowWidth < 964
     }
 
     /// ⌘N and the toolbar button open the gallery; Blank is preselected, so Return still makes an empty note.

@@ -25,6 +25,12 @@ struct GhostTextEditor: NSViewRepresentable {
     var onCaretLineChange: (Int) -> Void = { _ in }
     /// A request to put the caret at the start of a line (from the inspector); each new value moves it once.
     var jump: EditorJump?
+    var horizontalInset: CGFloat = 51
+    /// Under the note's title: its summary and when it was edited.
+    var titleCaption: String?
+    var showsSectionNumbers = true
+    /// The inspector's variable: its uses get a lime tint.
+    var highlightedVariable: String?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -35,12 +41,17 @@ struct GhostTextEditor: NSViewRepresentable {
         scrollView.autohidesScrollers = true
 
         let textView = PredictiveTextView()
+        textView.textContainer?.replaceLayoutManager(EditorSelectionLayoutManager())
+        textView.selectedTextAttributes = [
+            .backgroundColor: SumlineAppearance.editorSelectionFillColor,
+            .foregroundColor: SumlineAppearance.editorSelectionInkColor,
+        ]
         textView.delegate = context.coordinator
         textView.isRichText = false
         textView.importsGraphics = false
         textView.allowsUndo = true
         textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: 28, height: 26)
+        textView.textContainerInset = NSSize(width: horizontalInset, height: 26)
         textView.baseFontSize = fontSize
         textView.textColor = SumlineAppearance.inkColor
         textView.insertionPointColor = SumlineAppearance.cursorColor
@@ -64,6 +75,9 @@ struct GhostTextEditor: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? PredictiveTextView else { return }
         let coordinator = context.coordinator
+        if textView.textContainerInset.width != horizontalInset {
+            textView.textContainerInset = NSSize(width: horizontalInset, height: textView.textContainerInset.height)
+        }
         if let preview, preview != coordinator.appliedPreview {
             let ranges = TextDiff.changedRanges(from: text, to: preview.text)
             if textView.isEditable || textView.string != preview.text || textView.previewRanges != ranges {
@@ -113,6 +127,12 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.ghostReplacesLine = ghostReplacesLine
         textView.animatesGhost = animatesGhost
         textView.ghostText = ghostText
+        textView.titleCaption = titleCaption
+        if textView.showsSectionNumbers != showsSectionNumbers {
+            textView.showsSectionNumbers = showsSectionNumbers
+            textView.styleHeadings()
+        }
+        textView.highlightVariable(highlightedVariable)
         if let jump, jump != coordinator.lastJump {
             coordinator.lastJump = jump
             let lines = textView.string.components(separatedBy: .newlines)
@@ -319,6 +339,92 @@ struct GhostTextEditor: NSViewRepresentable {
     }
 }
 
+/// Only the selection background changes shape. AppKit still lays it out and draws the selected text.
+private final class EditorSelectionLayoutManager: NSLayoutManager {
+    private var drawingOrigin = NSPoint.zero
+    private var drawingLines: [NSRect] = []
+
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        let previousOrigin = drawingOrigin
+        let previousLines = drawingLines
+        drawingOrigin = origin
+        drawingLines = []
+        defer {
+            drawingOrigin = previousOrigin
+            drawingLines = previousLines
+        }
+        if textContainers.first?.textView?.selectedRanges.contains(where: { $0.rangeValue.length > 0 }) == true {
+            enumerateLineFragments(forGlyphRange: glyphsToShow) { [self] line, _, _, _, _ in
+                drawingLines.append(line.offsetBy(dx: origin.x, dy: origin.y))
+            }
+        }
+        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+    }
+
+    override func fillBackgroundRectArray(
+        _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange range: NSRange, color: NSColor
+    ) {
+        guard let container = textContainers.first,
+              matches(color, SumlineAppearance.editorSelectionFillColor) else {
+            // The inspector's tint belongs to the occurrence, so let an actual selection take its place.
+            if range.location != NSNotFound, matches(color, SumlineAppearance.inspectedVariableFillColor),
+               textContainers.first?.textView?.selectedRanges.contains(where: {
+                   NSIntersectionRange(range, $0.rangeValue).length > 0
+               }) == true {
+                return
+            }
+            super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: range, color: color)
+            return
+        }
+
+        for rect in UnsafeBufferPointer(start: rectArray, count: rectCount) where !rect.isEmpty {
+            // AppKit can batch several fully selected lines into one tall rectangle.
+            let slices = drawingLines.compactMap { line -> NSRect? in
+                let top = max(rect.minY, line.minY)
+                let bottom = min(rect.maxY, line.maxY)
+                guard top < bottom else { return nil }
+                return NSRect(x: rect.minX, y: top, width: rect.width, height: bottom - top)
+            }
+            for slice in slices.isEmpty ? [rect] : slices {
+                drawSelection(in: slice, container: container)
+            }
+        }
+    }
+
+    private func drawSelection(in rect: NSRect, container: NSTextContainer) {
+        let font = selectionFont(for: rect, in: container)
+        let padding = min(7, font.pointSize / 4)
+        let height = min(rect.height, defaultLineHeight(for: font) + 6)
+        let lift = min(2, (rect.height - height) / 2)
+        let left = max(drawingOrigin.x, rect.minX - padding)
+        let top = max(drawingOrigin.y, rect.minY - lift)
+        let highlight = NSRect(x: left, y: top, width: rect.maxX + padding - left, height: height)
+        let radius = min(7, highlight.height / 2)
+        NSBezierPath(roundedRect: highlight, xRadius: radius, yRadius: radius).fill()
+    }
+
+    private func matches(_ color: NSColor, _ role: NSColor) -> Bool {
+        if color == role { return true }
+        guard let resolved = color.usingColorSpace(.sRGB) else { return false }
+        return resolved == role.usingColorSpace(.sRGB)
+    }
+
+    private func selectionFont(for rect: NSRect, in container: NSTextContainer) -> NSFont {
+        let point = NSPoint(x: rect.midX - drawingOrigin.x, y: rect.minY - drawingOrigin.y + 1)
+        let glyph = glyphIndex(for: point, in: container)
+        if glyph < numberOfGlyphs, let textStorage {
+            let character = characterIndexForGlyph(at: glyph)
+            if character < textStorage.length,
+               let font = textStorage.attribute(.font, at: character, effectiveRange: nil) as? NSFont,
+               font.pointSize >= 4 {
+                return font
+            }
+        }
+        let baseSize = (container.textView as? PredictiveTextView)?.baseFontSize ?? CGFloat(SumlineSettings.defaultFontSize)
+        return SumlineAppearance.editorFont(size: baseSize)
+    }
+}
+
 final class PredictiveTextView: NSTextView {
     var onAcceptGhost: (() -> Void)?
     var onDismissGhost: (() -> Void)?
@@ -486,6 +592,71 @@ final class PredictiveTextView: NSTextView {
         super.keyDown(with: event)
     }
 
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        if stillSelecting == false, ranges.count == 1, let range = ranges.first?.rangeValue,
+           range.length == 0, let prefix = headingPrefix(at: range.location), range.location < NSMaxRange(prefix),
+           hasMarkedText() == false {
+            let start = NSValue(range: NSRange(location: NSMaxRange(prefix), length: 0))
+            super.setSelectedRanges([start], affinity: affinity, stillSelecting: false)
+        } else {
+            super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        }
+    }
+
+    override func moveLeft(_ sender: Any?) {
+        if moveBeforeHeading() == false { super.moveLeft(sender) }
+    }
+
+    override func moveBackward(_ sender: Any?) {
+        if moveBeforeHeading() == false { super.moveBackward(sender) }
+    }
+
+    /// Left from the visible start of a heading skips its Markdown prefix.
+    private func moveBeforeHeading() -> Bool {
+        let selection = selectedRange()
+        guard selection.length == 0, let prefix = headingPrefix(at: selection.location),
+              hasMarkedText() == false else { return false }
+        if prefix.location > 0 {
+            let text = string as NSString
+            var previousEnd = 0
+            text.getLineStart(nil, end: nil, contentsEnd: &previousEnd,
+                              for: NSRange(location: prefix.location - 1, length: 0))
+            let previous = NSRange(location: previousEnd, length: 0)
+            setSelectedRange(previous)
+            scrollRangeToVisible(previous)
+        }
+        return true
+    }
+
+    override func deleteBackward(_ sender: Any?) {
+        let selection = selectedRange()
+        guard isEditable, hasMarkedText() == false, selection.length == 0,
+              let prefix = headingPrefix(at: selection.location) else {
+            super.deleteBackward(sender)
+            return
+        }
+        breakUndoCoalescing()
+        insertText("", replacementRange: prefix)
+        breakUndoCoalescing()
+    }
+
+    /// Read the current text because AppKit can move the selection before the heading styles update.
+    private func headingPrefix(at location: Int) -> NSRange? {
+        let text = string as NSString
+        guard location <= text.length else { return nil }
+        var start = 0, contentsEnd = 0
+        text.getLineStart(&start, end: nil, contentsEnd: &contentsEnd, for: NSRange(location: location, length: 0))
+        let line = text.substring(with: NSRange(location: start, length: contentsEnd - start))
+        let length = Self.headingPrefixLength(in: line)
+        guard length > 0, location <= start + length else { return nil }
+        return NSRange(location: start, length: length)
+    }
+
+    private static func headingPrefixLength(in line: String) -> Int {
+        let prefix = line.prefix { $0 == "#" || $0 == " " || $0 == "\t" }
+        return prefix.contains("#") ? prefix.utf16.count : 0
+    }
+
     override func mouseDown(with event: NSEvent) {
         ghostText = nil
         hideCompletions()
@@ -506,8 +677,26 @@ final class PredictiveTextView: NSTextView {
         needsDisplay = true // clears the placeholder on the first keystroke
     }
 
+    /// The caret is as tall as the text beside it, not as the line fragment: a title's fragment also holds the caption's room.
+    override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
+        var rect = rect
+        let location = min(selectedRange().location, max(0, (string as NSString).length - 1))
+        if let textStorage, textStorage.length > 0, let font = textStorage.attribute(.font, at: location, effectiveRange: nil) as? NSFont {
+            let caretFont: NSFont
+            if let prefix = headingPrefix(at: selectedRange().location) {
+                caretFont = prefix.location == 0 ? SumlineAppearance.titleFont(size: baseFontSize) : SumlineAppearance.sectionFont(size: baseFontSize)
+            } else {
+                caretFont = font
+            }
+            let height = SumlineAppearance.naturalLineHeight(of: caretFont)
+            rect.size.height = min(rect.height, height)
+        }
+        super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        drawHeadingDecorations()
         if string.isEmpty {
             let padding = textContainer?.lineFragmentPadding ?? 0
             NSAttributedString(string: String(localized: "Type a calculation, like 20 EUR in USD"), attributes: [
@@ -534,49 +723,113 @@ final class PredictiveTextView: NSTextView {
 
     func setContent(_ value: String) {
         wave.finish()
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 6
         let attributes: [NSAttributedString.Key: Any] = [
             .font: SumlineAppearance.editorFont(size: baseFontSize),
             .foregroundColor: SumlineAppearance.inkColor,
-            .paragraphStyle: paragraph
+            .paragraphStyle: bodyParagraph
         ]
         textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
         typingAttributes = attributes
         styleHeadings()
     }
 
-    /// `#` lines (skipped by the engine) render as semibold headings; every other line gets the editor font back and its tokens colored.
-    /// With `dirty` (the range just edited) only its lines are restyled, or everything from there down when
-    /// `definitionsChanged`, since a new `x = …` recolors the lines that use `x`. Without it, the whole note.
+    /// A `#` line: the note's title (only as the first line) or a numbered section.
+    struct HeadingMark: Equatable {
+        let range: NSRange
+        /// The `#`s and the spaces after them, hidden: the heading shows its words only.
+        let prefixLength: Int
+        /// `[1.0]` for sections; nil for the title.
+        let number: String?
+    }
+
+    /// Every heading of the note, recounted on each restyle so section numbers follow edits anywhere.
+    private(set) var headingMarks: [HeadingMark] = []
+    /// `sum`/`total` lines, drawn with a rule above.
+    private(set) var totalLines: [NSRange] = []
+    /// Under the title, in the space its paragraph leaves: the note's summary and when it was edited.
+    var titleCaption: String? { didSet { if titleCaption != oldValue { needsDisplay = true } } }
+    var showsSectionNumbers = true
+    private(set) var highlightedVariable: String?
+
+    private var bodyParagraph: NSParagraphStyle {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = SumlineAppearance.editorLineSpacing(for: baseFontSize)
+        return paragraph
+    }
+
+    /// `#` lines (skipped by the engine) render as a title or numbered sections; every other line gets the editor font back
+    /// and its tokens colored. With `dirty` (the range just edited) only its lines are restyled, or everything from there
+    /// down when `definitionsChanged`, since a new `x = …` recolors the lines that use `x`. Without it, the whole note.
     func styleHeadings(dirty: NSRange? = nil, definitionsChanged: Bool = true) {
         guard let textStorage else { return }
         let text = string as NSString
         let body = SumlineAppearance.editorFont(size: baseFontSize)
-        let heading = SumlineAppearance.headingFont(size: baseFontSize)
+        let title = SumlineAppearance.titleFont(size: baseFontSize)
+        let section = SumlineAppearance.sectionFont(size: baseFontSize)
         let variable = SumlineAppearance.editorFont(size: baseFontSize, weight: SumlineAppearance.variableWeight)
+        // The `#`s are kept in the text but drawn with no width, so a heading starts exactly where its words do.
+        let hidden = SumlineAppearance.editorFont(size: 0.01)
+        let base = bodyParagraph
+        let titleParagraph = NSMutableParagraphStyle()
+        titleParagraph.lineSpacing = (baseFontSize / 4).rounded()
+        titleParagraph.paragraphSpacing = SumlineAppearance.titleSpacing(for: baseFontSize) - titleParagraph.lineSpacing
+
+        var marks: [HeadingMark] = []
+        var totals: [NSRange] = []
+        var sectionCount = 0
+        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+            let line = text.substring(with: range)
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("#") {
+                let isTitle = range.location == 0
+                if isTitle == false { sectionCount += 1 }
+                marks.append(HeadingMark(range: range, prefixLength: Self.headingPrefixLength(in: line),
+                                         number: isTitle ? nil : "[\(sectionCount).0]"))
+            } else if NoteVariables.isAggregate(line) {
+                totals.append(range)
+            }
+        }
+        let sectionCountChanged = headingMarks.lazy.filter { $0.number != nil }.count != sectionCount
+        headingMarks = marks
+        totalLines = totals
+        let markAt = Dictionary(marks.map { ($0.range.location, $0) }, uniquingKeysWith: { first, _ in first })
+
         var region = NSRange(location: 0, length: text.length)
         var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
         if let dirty, previewRanges == nil, NSMaxRange(dirty) <= text.length {
             let paragraphs = text.paragraphRange(for: dirty)
-            let end = definitionsChanged ? text.length : NSMaxRange(paragraphs)
+            let end = definitionsChanged || sectionCountChanged ? text.length : NSMaxRange(paragraphs)
             region = NSRange(location: paragraphs.location, length: end - paragraphs.location)
             text.enumerateSubstrings(in: NSRange(location: 0, length: paragraphs.location), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
                 scope.define(from: text.substring(with: range))
             }
         }
         textStorage.beginEditing()
-        let isHeading = { (range: NSRange) in text.substring(with: range).trimmingCharacters(in: .whitespaces).hasPrefix("#") }
         // Not `textColor`: it reports the colors the tokens have now, not the base ink.
         let ink = SumlineAppearance.inkColor
         text.enumerateSubstrings(in: region, options: [.byLines, .substringNotRequired]) { _, range, enclosing, _ in
-            let headingLine = isHeading(range)
-            textStorage.addAttribute(.font, value: headingLine ? heading : body, range: enclosing)
             textStorage.addAttribute(.foregroundColor, value: ink, range: enclosing)
+            if let mark = markAt[range.location] {
+                let isTitle = mark.number == nil
+                let font = isTitle ? title : section
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.setParagraphStyle(isTitle ? titleParagraph : base)
+                // Room before the words for the section number, drawn in `draw(_:)`.
+                if let number = mark.number, self.showsSectionNumbers {
+                    paragraph.firstLineHeadIndent = (number + "  ").size(withAttributes: [.font: section]).width
+                }
+                textStorage.addAttributes([.font: font, .paragraphStyle: paragraph], range: enclosing)
+                textStorage.addAttributes([.font: hidden, .foregroundColor: NSColor.clear],
+                                          range: NSRange(location: range.location, length: min(mark.prefixLength, range.length)))
+                return
+            }
+            let isTotal = totals.contains { $0.location == range.location }
+            textStorage.addAttributes([.font: isTotal ? section : body, .paragraphStyle: base], range: enclosing)
             for span in SyntaxHighlighter.spans(in: text.substring(with: range), scope: &scope) {
                 let spanRange = NSRange(location: range.location + span.range.location, length: span.range.length)
-                textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.syntaxColor(for: span.role), range: spanRange)
-                if span.role == .variable, headingLine == false { textStorage.addAttribute(.font, value: variable, range: spanRange) }
+                // A total's label reads as the line's name, in ink.
+                let color = isTotal && span.role == .label ? ink : SumlineAppearance.syntaxColor(for: span.role)
+                textStorage.addAttribute(.foregroundColor, value: color, range: spanRange)
+                if span.role == .variable, isTotal == false { textStorage.addAttribute(.font, value: variable, range: spanRange) }
             }
         }
         for range in previewRanges ?? [] where NSMaxRange(range) <= text.length {
@@ -584,7 +837,70 @@ final class PredictiveTextView: NSTextView {
         }
         textStorage.endEditing()
         let caretLine = text.lineRange(for: NSRange(location: min(selectedRange().location, text.length), length: 0))
-        typingAttributes[.font] = isHeading(caretLine) ? heading : body
+        let caretMark = markAt[caretLine.location]
+        typingAttributes[.font] = caretMark.map { $0.number == nil ? title : section } ?? body
+        typingAttributes[.paragraphStyle] = base
+        needsDisplay = true
+    }
+
+    /// Tints every use of `name` (the inspector's variable). Temporary attributes: the text itself is untouched.
+    func highlightVariable(_ name: String?) {
+        guard let layoutManager else { return }
+        let text = string as NSString
+        layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: text.length))
+        highlightedVariable = name
+        guard let name = name?.lowercased() else { return }
+        var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
+        let tint = SumlineAppearance.inspectedVariableFillColor
+        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+            let line = text.substring(with: range)
+            for span in SyntaxHighlighter.spans(in: line, scope: &scope) where span.role == .variable {
+                guard (line as NSString).substring(with: span.range).lowercased() == name else { continue }
+                layoutManager.addTemporaryAttribute(.backgroundColor, value: tint,
+                                                    forCharacterRange: NSRange(location: range.location + span.range.location, length: span.range.length))
+            }
+        }
+    }
+
+    /// Section numbers and their rules, the rule over each total, and the title's caption.
+    private func drawHeadingDecorations() {
+        guard let layoutManager, let textContainer, string.isEmpty == false else { return }
+        let origin = textContainerOrigin
+        let padding = textContainer.lineFragmentPadding
+        let section = SumlineAppearance.sectionFont(size: baseFontSize)
+        let rule = SumlineAppearance.hairlineColor
+        let length = (string as NSString).length
+        func fragment(at location: Int) -> (rect: CGRect, used: CGRect)? {
+            guard location < length else { return nil }
+            let glyph = layoutManager.glyphIndexForCharacter(at: location)
+            return (layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil),
+                    layoutManager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil))
+        }
+        for mark in headingMarks {
+            guard let (rect, used) = fragment(at: mark.range.location) else { continue }
+            if let number = mark.number {
+                let numbered = showsSectionNumbers
+                let middle = origin.y + rect.minY + SumlineAppearance.naturalLineHeight(of: section) / 2
+                if numbered {
+                    NSAttributedString(string: number, attributes: [.font: section, .foregroundColor: SumlineAppearance.accentColor])
+                        .draw(at: NSPoint(x: origin.x + padding, y: origin.y + rect.minY))
+                }
+                rule.setFill()
+                NSRect(x: origin.x + used.maxX + 12, y: middle.rounded(), width: max(0, bounds.maxX - (origin.x + used.maxX + 12)), height: 1).fill()
+            } else if let titleCaption, let last = fragment(at: max(mark.range.location, NSMaxRange(mark.range) - 1)) {
+                let title = SumlineAppearance.titleFont(size: baseFontSize)
+                NSAttributedString(string: titleCaption, attributes: [
+                    .font: NSFont.systemFont(ofSize: (baseFontSize * 12 / 15).rounded()),
+                    .foregroundColor: SumlineAppearance.inkSecondaryColor
+                ]).draw(at: NSPoint(x: origin.x + padding, y: origin.y + last.rect.minY + SumlineAppearance.naturalLineHeight(of: title) + 4))
+            }
+        }
+        let spacing = SumlineAppearance.editorLineSpacing(for: baseFontSize)
+        for total in totalLines {
+            guard let (rect, _) = fragment(at: total.location) else { continue }
+            rule.setFill()
+            NSRect(x: origin.x + padding, y: (origin.y + rect.minY - spacing / 2).rounded(), width: bounds.maxX - origin.x - padding, height: 1).fill()
+        }
     }
 }
 

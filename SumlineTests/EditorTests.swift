@@ -46,10 +46,11 @@ struct EditorTests {
 
     // MARK: Highlighting
 
-    private func highlighted(_ lines: [String]) -> [[String]] {
+    /// Operators are left out unless asked for: most tests are about values, names and comments.
+    private func highlighted(_ lines: [String], operators: Bool = false) -> [[String]] {
         var scope = SyntaxScope()
         return lines.map { line in
-            SyntaxHighlighter.spans(in: line, scope: &scope).map { span in
+            SyntaxHighlighter.spans(in: line, scope: &scope).filter { operators || $0.role != .operator }.map { span in
                 let role = switch span.role {
                 case .number: "number"
                 case .unit: "unit"
@@ -57,10 +58,18 @@ struct EditorTests {
                 case .function: "function"
                 case .label: "label"
                 case .comment: "comment"
+                case .operator: "operator"
                 }
                 return "\(role):" + (line as NSString).substring(with: span.range)
             }
         }
+    }
+
+    @Test("Operators and joining words are quieter than the values")
+    func highlightsOperators() {
+        let roles = highlighted(["net = 5", "vat = 22% of (net + 1)"], operators: true)[1]
+        #expect(roles == ["variable:vat", "operator:=", "number:22", "operator:%", "operator:of", "operator:(",
+                          "variable:net", "operator:+", "number:1", "operator:)"])
     }
 
     @Test("Colors a label, numbers, units and a comment")
@@ -146,6 +155,18 @@ struct EditorTests {
         print("define 5000 lines:", elapsed)
         #expect(scope.variables.count == 1667)
         #expect(elapsed < .milliseconds(500))
+    }
+
+    @MainActor
+    @Test("The title reserves caption space once, after all wrapped lines")
+    func wrappedTitleReservesCaptionSpaceAfterParagraph() throws {
+        let view = PredictiveTextView()
+        view.baseFontSize = 15
+        view.setContent("# A heading long enough to wrap across several lines in a narrow editor\n2 + 2")
+
+        let paragraph = try #require(view.textStorage?.attribute(.paragraphStyle, at: 2, effectiveRange: nil) as? NSParagraphStyle)
+        #expect(paragraph.lineSpacing < SumlineAppearance.editorLineSpacing(for: 15))
+        #expect(paragraph.paragraphSpacing + paragraph.lineSpacing == SumlineAppearance.titleSpacing(for: 15))
     }
 
     // MARK: Incremental coloring

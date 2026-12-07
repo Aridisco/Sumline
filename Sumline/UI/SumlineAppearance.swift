@@ -18,6 +18,12 @@ enum SumlineAppearance {
     /// The editor ground in dark mode.
     static let night = rgb(0x0F100E)
 
+    /// Receipt paper (template gallery, note receipt): always light, so it is drawn in the light roles.
+    static let paperTone = Tone(light: 0xF3F3F1, dark: 0xF3F3F1)
+    static let paperColor = color(paperTone)
+    static let paper = Color(nsColor: paperColor)
+    static let paperField = Color(nsColor: color(Tone(light: 0xFFFFFF, dark: 0xFFFFFF)))
+
     // MARK: 2 · Interface roles
 
     static let canvasTone = Tone(light: 0xFFFFFF, dark: 0x0F100E, contrastDark: 0x000000)
@@ -45,6 +51,12 @@ enum SumlineAppearance {
     static let markColor = color(markTone)
     /// Selection fill; use it with low opacity (about 14%).
     static let selectionColor = lime
+    /// The editor's native text selection, using the reference colors in dark mode.
+    static let editorSelectionFillTone = Tone(light: 0xEAF2CD, dark: 0x252B14, contrastLight: 0xDCE9AE, contrastDark: 0x344219)
+    static let editorSelectionInkTone = Tone(light: 0x4A5404, dark: 0xDEFA9E, contrastLight: 0x314000, contrastDark: 0xF0FFBA)
+    static let editorSelectionFillColor = color(editorSelectionFillTone)
+    static let editorSelectionInkColor = color(editorSelectionInkTone)
+    static let inspectedVariableFillColor = selectionColor.withAlphaComponent(0.16)
     /// Results stay in ink; only totals take the accent.
     static let resultColor = inkColor
     static let errorTone = Tone(light: 0xB3261E, dark: 0xFF8A80, contrastLight: 0x8C1D18, contrastDark: 0xFFB4AB)
@@ -88,7 +100,7 @@ enum SumlineAppearance {
         case .unit: unitColor
         case .variable: variableColor
         case .function: functionColor
-        case .label: inkSecondaryColor
+        case .label, .operator: inkSecondaryColor
         case .comment: inkTertiaryColor
         }
     }
@@ -122,9 +134,29 @@ enum SumlineAppearance {
         return NSFont(descriptor: descriptor, size: size) ?? regular
     }
 
-    /// `#` heading lines in the editor: the editor face, semibold and a little larger.
-    static func headingFont(size: CGFloat) -> NSFont {
-        editorFont(size: size * 1.2, weight: .semibold)
+    /// The note's title (a `#` first line): 26 pt at the default 15 pt text.
+    static func titleFont(size: CGFloat) -> NSFont {
+        editorFont(size: size * 26 / 15, weight: .semibold)
+    }
+
+    /// Section headings (`#` lines after the title): the editor size, semibold, after a lime `[n.0]`.
+    static func sectionFont(size: CGFloat) -> NSFont {
+        editorFont(size: size, weight: .semibold)
+    }
+
+    /// The editor's rhythm: every line is 32 pt tall at the default 15 pt text, and scales with it.
+    static func editorLineHeight(for size: CGFloat) -> CGFloat { (size * 32 / 15).rounded() }
+
+    /// Space added under each line so that `editorLineHeight` holds.
+    static func editorLineSpacing(for size: CGFloat) -> CGFloat {
+        max(4, editorLineHeight(for: size) - naturalLineHeight(of: editorFont(size: size)))
+    }
+
+    /// Under the title: room for its caption line and the gap before the first section.
+    static func titleSpacing(for size: CGFloat) -> CGFloat { (size * 44 / 15).rounded() }
+
+    static func naturalLineHeight(of font: NSFont) -> CGFloat {
+        NSLayoutManager().defaultLineHeight(for: font)
     }
 
     static let editorFontName = "SplineSansMono-Regular"

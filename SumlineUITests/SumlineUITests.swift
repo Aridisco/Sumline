@@ -46,10 +46,10 @@ final class SumlineUITests: XCTestCase {
         let editor = app.textViews["Calculation editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
         app.typeKey("n", modifierFlags: .command)
-        let row = app.staticTexts["Tip and split the bill"]
-        XCTAssertTrue(row.waitForExistence(timeout: 3))
-        row.click()
-        app.buttons["chooseTemplate"].click()
+        // Choosing a template shows its fields right on the receipt: no separate step.
+        let card = app.buttons["template-tip-split"]
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        card.click()
         let create = app.buttons["createFromTemplate"]
         XCTAssertTrue(create.waitForExistence(timeout: 2))
         XCTAssertFalse(create.isEnabled)
@@ -66,7 +66,130 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testTemplateSearchWithNoMatchesDoesNotCreateANote() {
+        let app = launchApp()
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        let original = editor.value as? String
+        app.typeKey("n", modifierFlags: .command)
+        let search = app.textFields["templateSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.click()
+        search.typeText("zzzznotemplate")
+        XCTAssertTrue(app.descendants(matching: .any)["templateNoResults"].firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["chooseTemplate"].exists)
+        search.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(search.exists)
+        search.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(search.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(editor.value as? String, original)
+    }
+
+    @MainActor
+    func testTemplateKeyboardNavigationAndFieldEntry() {
+        let app = launchApp()
+        app.typeKey("n", modifierFlags: .command)
+        let budget = app.buttons["template-monthly-budget"]
+        XCTAssertTrue(budget.waitForExistence(timeout: 3))
+        budget.click()
+        app.typeKey(.downArrow, modifierFlags: []) // Monthly budget → Tip and split the bill
+        let bill = app.textFields["field-Bill"]
+        XCTAssertTrue(bill.waitForExistence(timeout: 3))
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("84 EUR")
+        XCTAssertEqual(bill.value as? String, "84 EUR")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("15")
+        XCTAssertEqual(app.textFields["field-Tip %"].value as? String, "15")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("3")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(bill.waitForNonExistence(timeout: 3))
+        XCTAssertTrue((app.textViews["Calculation editor"].value as? String)?.contains("People = 3") == true)
+    }
+
+    @MainActor
+    func testDuplicateDeleteAndUndoFromTheNotesWorkspace() {
+        let app = launchApp()
+        let sidebar = app.descendants(matching: .any)["notesSidebar"]
+        app.buttons["toggleNotes"].click()
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 3))
+        app.typeKey("d", modifierFlags: .command)
+        let duplicate = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "My Calculations copy")).firstMatch
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 3))
+        app.typeKey(.delete, modifierFlags: [.command, .shift])
+        let delete = app.sheets.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.click()
+        XCTAssertTrue(duplicate.waitForNonExistence(timeout: 3))
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    private func restoreClipboardAfterTest() -> () -> Void {
+        let pasteboard = NSPasteboard.general
+        let saved = (pasteboard.pasteboardItems ?? []).map { item in
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+            }
+            return copy
+        }
+        return {
+            pasteboard.clearContents()
+            if !saved.isEmpty { pasteboard.writeObjects(saved) }
+        }
+    }
+
+    @MainActor
+    func testCaretSkipsHiddenHeadingPrefixAndBackspaceKeepsThePreviousLine() {
+        let app = launchApp(arguments: ["-completionList", "NO"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("# Demo\n42 + 1\n## Section")
+
+        editor.typeKey(.upArrow, modifierFlags: .command)
+        editor.typeKey(.leftArrow, modifierFlags: [])
+        editor.typeText("New ")
+        XCTAssertEqual(editor.value as? String, "# New Demo\n42 + 1\n## Section")
+
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeKey(.leftArrow, modifierFlags: .command)
+        editor.typeKey(.leftArrow, modifierFlags: [])
+        editor.typeText("0")
+        XCTAssertEqual(editor.value as? String, "# New Demo\n42 + 10\n## Section")
+
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeKey(.leftArrow, modifierFlags: .command)
+        editor.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(editor.value as? String, "# New Demo\n42 + 10\nSection")
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(editor.value as? String, "# New Demo\n42 + 10\n## Section")
+    }
+
+    @MainActor
+    func testWordSelectionReplacesOnlyTheSelectedOccurrenceAndCanBeUndone() {
+        let app = launchApp(arguments: ["-completionList", "NO"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("rate = 42\nrate + 1")
+        editor.typeKey(.upArrow, modifierFlags: .command)
+        editor.typeKey(.rightArrow, modifierFlags: [.option, .shift])
+        editor.typeText("cost")
+        XCTAssertEqual(editor.value as? String, "cost = 42\nrate + 1")
+        editor.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(editor.value as? String, "rate = 42\nrate + 1")
+    }
+
+    @MainActor
     func testCopyLineResultShortcutCopiesCurrentResult() throws {
+        let restoreClipboard = restoreClipboardAfterTest()
+        defer { restoreClipboard() }
         let app = launchApp()
         let editor = app.textViews["Calculation editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
@@ -82,6 +205,8 @@ final class SumlineUITests: XCTestCase {
 
     @MainActor
     func testClickingResultCopiesValueWithUnit() throws {
+        let restoreClipboard = restoreClipboardAfterTest()
+        defer { restoreClipboard() }
         let app = launchApp()
         let editor = app.textViews["Calculation editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
@@ -119,6 +244,8 @@ final class SumlineUITests: XCTestCase {
 
     @MainActor
     func testClipboardKeyboardActionUpdatesOpenEditor() throws {
+        let restoreClipboard = restoreClipboardAfterTest()
+        defer { restoreClipboard() }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         XCTAssertTrue(pasteboard.setString("Bonus = 7 EUR", forType: .string))

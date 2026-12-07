@@ -16,9 +16,16 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Settings with General, AI and Behavior tabs; new app icon (2026-11-03).
 
 ### Changed
+- Use a rounded green highlight for selected text in the editor, with colors for light, dark and increased contrast.
 - Warm ivory and clay theme with serif headings; system sidebar and toolbar with Liquid Glass; plainer interface copy (2026-11-03).
 - Precise engine error messages, and lines that depend on a broken variable point at the line that broke (2026-11-03).
 - Obvious fixes work without AI and replace the broken line (2026-11-03).
+
+### Fixed
+- Skip hidden Markdown markers when moving the caret. Backspace at the start of a heading now removes its formatting and preserves the line break.
+- Keep the editor usable when the notes window is resized, and show long titles and their captions in the right order.
+- Keep the template preview and creation action in sync with search and categories. Adapt the gallery to narrow windows and keep keyboard navigation in view. Show receipt results for calculations that refer to template fields directly.
+- Keep note titles and totals readable in the compact sidebar.
 
 ## Initial version — 2026-11-02
 

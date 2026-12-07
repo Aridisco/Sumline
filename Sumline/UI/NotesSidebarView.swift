@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The system sidebar: Liquid Glass, native selection and keyboard navigation come from `List(.sidebar)`.
+/// Native selection and keyboard navigation come from `List(.sidebar)`; the ground is the flat Sumline surface, not glass.
 struct NotesSidebarView: View {
     let store: NoteStore
     let onRename: (Note) -> Void
@@ -26,6 +26,8 @@ struct NotesSidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(SumlineAppearance.sidebar)
         .overlay {
             if filteredNotes.isEmpty && query.isEmpty == false {
                 ContentUnavailableView.search(text: query)
@@ -33,7 +35,7 @@ struct NotesSidebarView: View {
         }
         .searchable(text: $query, placement: .sidebar, prompt: "Find a note")
         .safeAreaInset(edge: .bottom) {
-            Text("\(store.notes.count) notes")
+            Text(store.notes.count == 1 ? String(localized: "1 note") : String(localized: "\(store.notes.count) notes"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

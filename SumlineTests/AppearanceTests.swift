@@ -32,6 +32,21 @@ struct AppearanceTests {
         }
     }
 
+    @Test("Light text roles stay readable on receipt paper")
+    func paperContrast() {
+        for (role, tone) in Self.textTones {
+            let ratio = contrast(tone, SumlineAppearance.paperTone, (dark: false, contrast: false, minimum: 4.5))
+            #expect(ratio >= 4.5, "\(role) is \(ratio):1 on paper")
+        }
+    }
+
+    @Test("Selected editor text stays readable in every appearance")
+    func selectedTextContrast() {
+        for mode in Self.modes {
+            #expect(contrast(SumlineAppearance.editorSelectionInkTone, SumlineAppearance.editorSelectionFillTone, mode) >= mode.minimum)
+        }
+    }
+
     @Test("Suggested text stays readable but quieter than comments")
     func ghostContrast() {
         for mode in Self.modes {
@@ -48,7 +63,7 @@ struct AppearanceTests {
         #expect(regular.familyName == "Spline Sans Mono")
         #expect(regular.isFixedPitch)
         #expect(SumlineAppearance.editorFont(size: 15, weight: .medium).fontName.hasSuffix("-Medium"))
-        #expect(SumlineAppearance.headingFont(size: 15).fontName.hasSuffix("-SemiBold"))
+        #expect(SumlineAppearance.sectionFont(size: 15).fontName.hasSuffix("-SemiBold"))
     }
 
     private func contrast(_ a: SumlineAppearance.Tone, _ b: SumlineAppearance.Tone, _ mode: Mode) -> Double {

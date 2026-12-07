@@ -67,8 +67,14 @@ nonisolated struct NoteVariables: Equatable, Sendable {
         return ["sum", "total", "subtotal", "avg", "average"].contains(body) || body.hasPrefix("sum in ")
     }
 
+    /// The line a note is summed up by in the sidebar: its last total (`sum`, `total`, …), else its last result.
+    static func headline(of lines: [CalculationLine]) -> CalculationLine? {
+        let results = lines.filter { $0.result != nil }
+        return results.last { isAggregate($0.source) } ?? results.last
+    }
+
     /// `name` in `name = …` (letters, digits and `_`, starting with a letter or `_`), not `==`.
-    private static func assignedName(in line: String) -> String? {
+    static func assignedName(in line: String) -> String? {
         let body = SyntaxHighlighter.body(of: line).drop { $0.isWhitespace }
         guard let first = body.first, first.isASCII, first.isLetter || first == "_" else { return nil }
         let name = body.prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
