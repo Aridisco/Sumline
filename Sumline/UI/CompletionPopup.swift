@@ -128,11 +128,11 @@ private final class CompletionRow: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         if isSelected {
-            SumlineAppearance.accentColor.setFill()
+            SumlineAppearance.selectionColor.withAlphaComponent(0.16).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 9, yRadius: 9).fill()
         }
-        let primary: NSColor = isSelected ? .white : .labelColor
-        let dimmed: NSColor = isSelected ? NSColor.white.withAlphaComponent(0.7) : .secondaryLabelColor
+        let primary: NSColor = .labelColor
+        let dimmed: NSColor = .secondaryLabelColor
         let text = NSMutableAttributedString(string: candidate, attributes: [.font: font, .foregroundColor: primary])
         if candidate.lowercased().hasPrefix(typed.lowercased()) {
             text.addAttribute(.foregroundColor, value: dimmed, range: NSRange(location: 0, length: (typed as NSString).length))

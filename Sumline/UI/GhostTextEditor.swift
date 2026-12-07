@@ -41,7 +41,7 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 28, height: 26)
         textView.baseFontSize = fontSize
         textView.textColor = SumlineAppearance.inkColor
-        textView.insertionPointColor = SumlineAppearance.accentColor
+        textView.insertionPointColor = SumlineAppearance.cursorColor
         textView.setAccessibilityLabel("Calculation editor")
         textView.setAccessibilityIdentifier("Calculation editor")
         context.coordinator.isApplyingExternalText = true
@@ -515,7 +515,7 @@ final class PredictiveTextView: NSTextView {
         let point = NSPoint(x: origin.x + precedingRect.maxX, y: origin.y + precedingRect.minY)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: textStorage.attribute(.font, at: caret - 1, effectiveRange: nil) ?? SumlineAppearance.editorFont(size: baseFontSize),
-            .foregroundColor: SumlineAppearance.inkSecondaryColor.withAlphaComponent(0.6 * ghostOpacity)
+            .foregroundColor: SumlineAppearance.ghostColor.withAlphaComponent(ghostOpacity)
         ]
         NSAttributedString(string: ghostReplacesLine ? "  → \(ghostText)" : ghostText, attributes: attributes).draw(at: point)
     }
@@ -534,7 +534,7 @@ final class PredictiveTextView: NSTextView {
         styleHeadings()
     }
 
-    /// `#` lines (skipped by the engine) render as serif headings; every other line gets the editor font back and its tokens colored.
+    /// `#` lines (skipped by the engine) render as semibold headings; every other line gets the editor font back and its tokens colored.
     /// With `dirty` (the range just edited) only its lines are restyled, or everything from there down when
     /// `definitionsChanged`, since a new `x = …` recolors the lines that use `x`. Without it, the whole note.
     func styleHeadings(dirty: NSRange? = nil, definitionsChanged: Bool = true) {
@@ -542,6 +542,7 @@ final class PredictiveTextView: NSTextView {
         let text = string as NSString
         let body = SumlineAppearance.editorFont(size: baseFontSize)
         let heading = SumlineAppearance.headingFont(size: baseFontSize)
+        let variable = SumlineAppearance.editorFont(size: baseFontSize, weight: SumlineAppearance.variableWeight)
         var region = NSRange(location: 0, length: text.length)
         var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
         if let dirty, previewRanges == nil, NSMaxRange(dirty) <= text.length {
@@ -557,11 +558,13 @@ final class PredictiveTextView: NSTextView {
         // Not `textColor`: it reports the colors the tokens have now, not the base ink.
         let ink = SumlineAppearance.inkColor
         text.enumerateSubstrings(in: region, options: [.byLines, .substringNotRequired]) { _, range, enclosing, _ in
-            textStorage.addAttribute(.font, value: isHeading(range) ? heading : body, range: enclosing)
+            let headingLine = isHeading(range)
+            textStorage.addAttribute(.font, value: headingLine ? heading : body, range: enclosing)
             textStorage.addAttribute(.foregroundColor, value: ink, range: enclosing)
             for span in SyntaxHighlighter.spans(in: text.substring(with: range), scope: &scope) {
-                textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.syntaxColor(for: span.role),
-                                         range: NSRange(location: range.location + span.range.location, length: span.range.length))
+                let spanRange = NSRange(location: range.location + span.range.location, length: span.range.length)
+                textStorage.addAttribute(.foregroundColor, value: SumlineAppearance.syntaxColor(for: span.role), range: spanRange)
+                if span.role == .variable, headingLine == false { textStorage.addAttribute(.font, value: variable, range: spanRange) }
             }
         }
         for range in previewRanges ?? [] where NSMaxRange(range) <= text.length {
