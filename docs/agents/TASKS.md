@@ -18,7 +18,7 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 | SUM-000 | Agent documentation initialization | Claude | P1 | DONE | M1 |
 | SUM-001 | Run UI tests and record results | Claude | P1 | DONE | M1 |
 | SUM-002 | Measure test coverage | Codex | P2 | IN_REVIEW | M1 |
-| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | BLOCKED | M1/M4 |
+| SUM-003 | Verify CI on GitHub with Xcode 27 | Codex | P1 | IN_REVIEW | M1/M4 |
 | SUM-004 | Fix Swift concurrency warnings | Codex | P1 | READY | M2 |
 | SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | IN_REVIEW | M2 |
 | SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | BACKLOG | M2 |
@@ -72,6 +72,7 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 - **Acceptance:** CI state documented; any workflow change green on a branch before merge.
 - **2026-11-24 (Claude):** Both runs ever made failed before any step: no hosted macOS runner acquired the job (runs 41863120319, 45420757981). Blocked on a maintainer decision about the runner (see AUDIT A-003).
 - **2026-12-02 (Claude) · still BLOCKED, proposal ready:** No new runs since 2026-11-24 (public API: 2 runs, both failed before any step). `gh` token invalid, so only the public API was readable. `actions/runner-images` README now lists an Xcode 27 arm64 image with labels `xcode-27` / `xcode-27-xlarge` (macOS 27.0.1, Xcode 27 GA announced). `macos-latest` still maps to macOS 26, so the current `ci.yml` would not build even with capacity. Proposed change: `runs-on: xcode-27` and drop the `xcode-select` step (Xcode 27 is the image's Xcode). To verify: push a `codex/sum-003-ci-xcode-27` branch and watch the run; needs maintainer approval to push. Unknown: whether `xcode-27` is free for this repo/plan and whether capacity is better than `macos-latest`.
+- **2026-12-02 (Claude) · IN_REVIEW:** PR #1 (`codex/sum-003-ci-xcode-27`, `ci.yml` → `runs-on: xcode-27`, no `xcode-select`). Run 46916719435: success. Runner label `xcode-27` acquired; checkout and `Unit tests` steps ran and passed. Test count not read (job logs need auth). Merge of PR #1 is up to the maintainer; SUM-011 (UI tests in CI) is now unblocked.
 
 ### SUM-004 · Fix Swift concurrency warnings
 - **Owner:** Codex · **Reviewer:** Claude · **Finding:** A-001
