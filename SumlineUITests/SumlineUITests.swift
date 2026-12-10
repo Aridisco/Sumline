@@ -311,6 +311,36 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testSidebarFiltersByDisplayedTotal() {
+        let app = launchApp(arguments: ["-inspectorAtLaunch", "hidden"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("# Heavy luggage\n20 kg\n40 kg\nsum")
+        app.typeKey("n", modifierFlags: .command)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.textFields["templateSearch"].waitForNonExistence(timeout: 3))
+        editor.click()
+        editor.typeText("# Light luggage\n20 kg\n15 kg\nsum")
+        app.typeKey("s", modifierFlags: [.command, .control])
+        let sidebar = app.descendants(matching: .any)["notesSidebar"]
+        let heavy = sidebar.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Heavy luggage, modified '")).firstMatch
+        let light = sidebar.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Light luggage, modified '")).firstMatch
+        XCTAssertTrue(heavy.waitForExistence(timeout: 3))
+        XCTAssertTrue(light.exists)
+        let search = app.searchFields.firstMatch
+        search.click()
+        search.typeText("< 50 kg")
+        XCTAssertTrue(heavy.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(light.exists)
+        search.typeKey("a", modifierFlags: .command)
+        search.typeText("> 50 kg")
+        XCTAssertTrue(heavy.waitForExistence(timeout: 3))
+        XCTAssertTrue(light.waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
     func testUpdateECBUsesFakeRates() {
         for fails in ["NO", "YES"] {
             let app = launchApp(arguments: ["-uiTestECBFailure", fails,

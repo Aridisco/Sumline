@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Search notes by their sidebar totals with comparisons such as `> 1,000 EUR`, `< 50 kg`, or `= 16:30`.
 - Calculation errors underline the affected expression. Fix with SumTools appears on the active error and opens a correction for review.
 - Update ECB rates on demand, start with the inspector hidden, or apply SumTools changes with its effect turned off.
 - Copy an explanation’s summary and steps. Open the last note from the menu bar, with its total shown beside the title.

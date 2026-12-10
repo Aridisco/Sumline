@@ -116,6 +116,16 @@ A definition line works below it in the same note and shows no result. Functions
 | `fromunix 1700000000` | A Unix timestamp as a local date and time |
 | `2:30 pm HKT in Berlin`, `9:00 in New York`, `now in Tokyo` | The time in another zone (abbreviations, IANA names like `Europe/Rome`, or city names) |
 
+## Searching note totals
+
+Start a sidebar search with `>`, `<`, or `=` to compare the result shown beside each note. The sidebar uses the last total in the note, or the last result when there is no total.
+
+- `> 1,000 €` finds totals above 1,000 euros, using the current rates to compare other currencies.
+- `< 50 kg` finds totals below 50 kilograms, including totals written in compatible units.
+- `= 16:30` matches a result displayed at 16:30 in that result’s time zone.
+
+Notes without a result or with incompatible units are excluded.
+
 ## Templates
 
 A template is a note with fields written as `{{Name}}`: `Rent = {{Rent}}`. A field is just a name; the same name used twice is asked once. Pick a template in the ⌘N gallery (the preview shows example values and their results), fill in every field (Create stays off until you do) and Sumline makes a new note. Turn any note into your own template with More › Save as Template; its `{{…}}` become the fields. Your templates are saved in `templates.json` next to your notes. With Apple Intelligence on, the gallery can also write one from a description; only lines that calculate are kept.

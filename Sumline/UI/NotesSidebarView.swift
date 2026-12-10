@@ -6,6 +6,7 @@ struct NotesSidebarView: View {
     let onRename: (Note) -> Void
     let onDelete: (Note) -> Void
     @State private var query = ""
+    @Environment(CurrencyRateStore.self) private var rates
 
     var body: some View {
         let matches = filteredNotes
@@ -67,6 +68,9 @@ struct NotesSidebarView: View {
 
     private var filteredNotes: [Note] {
         guard query.isEmpty == false else { return store.notes }
+        if let comparison = NoteTotalQuery(query, rates: rates.current) {
+            return store.notes.filter { comparison.matches(document: $0.text) }
+        }
         return store.notes.filter { note in
             note.title.localizedCaseInsensitiveContains(query) ||
                 note.text.localizedCaseInsensitiveContains(query) ||

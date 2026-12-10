@@ -83,3 +83,80 @@ nonisolated struct NoteVariables: Equatable, Sendable {
         return String(name)
     }
 }
+
+/// A comparison typed in the notes search field. Both operands come from the calculator engine.
+nonisolated struct NoteTotalQuery {
+    private enum Operation: Character {
+        case above = ">"
+        case below = "<"
+        case equals = "="
+    }
+
+    private enum Threshold {
+        case value(CalculationValue)
+        case clock(Int)
+    }
+
+    private let operation: Operation
+    private let threshold: Threshold?
+    private let engine: CalculatorEngine
+    private let converter: UnitConverter
+    private let now: Date
+
+    init?(_ query: String, rates: CurrencyRates, now: Date = .now) {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = query.first, let operation = Operation(rawValue: first) else { return nil }
+        let expression = query.dropFirst().trimmingCharacters(in: .whitespaces)
+        let engine = CalculatorEngine(rates: rates)
+        self.operation = operation
+        self.engine = engine
+        converter = UnitConverter(rates: rates, emPixels: SumlineSettings.emPixels, ppi: SumlineSettings.ppi)
+        self.now = now
+
+        if expression.wholeMatch(of: /[0-9]{1,2}:[0-9]{2}/) != nil {
+            // Read a zone-free threshold as a wall-clock time, independent of the Mac's time zone.
+            threshold = engine.evaluate(document: "\(expression) UTC in UTC", now: now).first?.result
+                .flatMap(Self.clockMinutes).map(Threshold.clock)
+        } else if !expression.isEmpty, !expression.contains(where: \.isNewline) {
+            threshold = engine.evaluate(document: expression, now: now).first?.result.map(Threshold.value)
+        } else {
+            threshold = nil
+        }
+    }
+
+    func matches(document: String) -> Bool {
+        guard let threshold,
+              let value = NoteVariables.headline(of: engine.evaluate(document: document, now: now))?.result else { return false }
+        switch threshold {
+        case .clock(let minutes):
+            guard let actual = Self.clockMinutes(value) else { return false }
+            return compares(Double(actual), to: Double(minutes))
+        case .value(let target):
+            if let date = target.date {
+                guard let actual = value.date else { return false }
+                return compares(actual.timeIntervalSince1970, to: date.timeIntervalSince1970)
+            }
+            guard value.date == nil, value.units.isEmpty == target.units.isEmpty else { return false }
+            if value.units == target.units { return compares(value.amount, to: target.amount) }
+            guard let converted = try? converter.converted(value, to: target.units) else { return false }
+            return compares(converted.amount, to: target.amount)
+        }
+    }
+
+    private func compares(_ value: Double, to target: Double) -> Bool {
+        switch operation {
+        case .above: value > target
+        case .below: value < target
+        case .equals: abs(value - target) <= 4 * max(value.ulp, target.ulp)
+        }
+    }
+
+    private static func clockMinutes(_ value: CalculationValue) -> Int? {
+        guard let date = value.date, value.timeZone != nil || value.format == .dateTime else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = value.timeZone ?? .current
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        guard let hour = parts.hour, let minute = parts.minute else { return nil }
+        return hour * 60 + minute
+    }
+}

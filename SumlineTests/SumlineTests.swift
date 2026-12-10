@@ -328,6 +328,32 @@ struct SumlineTests {
         #expect((dependency.source as NSString).substring(with: try #require(dependency.errorRange)) == "fuel")
     }
 
+    @Test("Total search uses the sidebar headline and compatible units")
+    func searchesNoteTotals() throws {
+        let rates = CurrencyRates(perEuro: ["usd": 1.2], date: nil, source: "Test", isStale: false)
+        let above = try #require(NoteTotalQuery("> 1,000 €", rates: rates))
+        #expect(above.matches(document: "700 EUR\n500 EUR\nsum\n1 EUR"))
+        #expect(!above.matches(document: "100 EUR\n200 EUR\nsum\n4,000 EUR"))
+        #expect(above.matches(document: "1,440 USD"))
+        #expect(!above.matches(document: "2,000 kg"))
+        #expect(!above.matches(document: "2,000"))
+        #expect(!above.matches(document: "# No total"))
+
+        let below = try #require(NoteTotalQuery("< 50 kg", rates: rates))
+        #expect(below.matches(document: "35,000 g"))
+        #expect(!below.matches(document: "50,000 g"))
+        #expect(NoteTotalQuery("trip", rates: rates) == nil)
+    }
+
+    @Test("A clock search uses the time displayed with a note's result")
+    func searchesClockTotals() throws {
+        let query = try #require(NoteTotalQuery("= 16:30", rates: .builtIn))
+        #expect(query.matches(document: "16:30 UTC in UTC"))
+        #expect(!query.matches(document: "16:31 UTC in UTC"))
+        #expect(!query.matches(document: "today"))
+        #expect(!query.matches(document: "16.5"))
+    }
+
     @Test("The inspector launch setting can override its last state")
     func inspectorLaunchSetting() throws {
         let name = "SumlineInspectorTests-\(UUID())"
