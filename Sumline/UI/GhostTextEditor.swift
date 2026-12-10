@@ -706,12 +706,17 @@ final class PredictiveTextView: NSTextView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawHeadingDecorations()
-        if string.isEmpty {
-            let padding = textContainer?.lineFragmentPadding ?? 0
+        if string.isEmpty, let textContainer {
+            let padding = textContainer.lineFragmentPadding
+            let origin = textContainerOrigin
+            let width = max(0, textContainer.containerSize.width - 2 * padding)
             NSAttributedString(string: String(localized: "Type a calculation, like 20 EUR in USD"), attributes: [
                 .font: SumlineAppearance.editorFont(size: baseFontSize),
                 .foregroundColor: SumlineAppearance.inkSecondaryColor
-            ]).draw(at: NSPoint(x: textContainerOrigin.x + padding, y: textContainerOrigin.y))
+            ]).draw(
+                with: NSRect(x: origin.x + padding, y: origin.y, width: width, height: max(0, bounds.height - origin.y)),
+                options: [.usesLineFragmentOrigin, .usesFontLeading]
+            )
         }
         guard let ghostText, isEligibleForPrediction, ghostText.isEmpty == false else { return }
         // Drawn right after the character before the caret, so it follows the caret's line.

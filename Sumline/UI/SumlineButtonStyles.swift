@@ -28,7 +28,7 @@ struct SumlineSecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Toolbar icons without glass. Hover, press and the "on" state fill a rectangle concentric with the window's corner.
+/// Toolbar icons with a fill on hover, press or while selected.
 struct SumlineToolbarButtonStyle: ButtonStyle {
     var isOn = false
     @State private var isHovering = false
@@ -38,8 +38,7 @@ struct SumlineToolbarButtonStyle: ButtonStyle {
             .labelStyle(.iconOnly)
             .foregroundStyle(isOn ? SumlineAppearance.accent : SumlineAppearance.inkSecondary)
             .frame(width: 36, height: 36) // 24 pt icon + 6 pt around it
-            // The window's corner is about 16 pt and the button sits 6 pt in from it: 16 − 6 = 10 keeps them concentric.
-            .background(fill(pressed: configuration.isPressed), in: RoundedRectangle(cornerRadius: 10))
+            .background(fill(pressed: configuration.isPressed), in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.large))
             .contentShape(Rectangle())
             // The toolbar centres its items 26 pt down; holding the button to the top of a 40 pt row puts it 6 pt from the edge.
             .frame(height: 40, alignment: .top)
@@ -52,19 +51,17 @@ struct SumlineToolbarButtonStyle: ButtonStyle {
     }
 }
 
-/// Shows or hides the inspector. Sits in the window toolbar while the inspector is closed and in the inspector's
-/// own toolbar while it is open, so the actions over the editor travel with the column as it opens and closes.
 struct InspectorToggle: View {
-    @Binding var isPresented: Bool
+    let isPresented: Bool
+    let action: () -> Void
 
     var body: some View {
-        Button { isPresented.toggle() } label: {
+        Button(action: action) {
             Label("Inspector", image: "IconInspector")
         }
         .buttonStyle(SumlineToolbarButtonStyle(isOn: isPresented))
-        // The system leaves less room on the right than above; this evens them so the corner stays concentric.
+        // Align to the other toolbar controls.
         .padding(.trailing, 2)
-        .keyboardShortcut("i", modifiers: [.command, .option])
         .help(isPresented ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
         .accessibilityAddTraits(isPresented ? .isSelected : [])
         .accessibilityIdentifier("toggleInspector")

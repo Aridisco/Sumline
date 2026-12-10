@@ -98,6 +98,7 @@ struct CalculatorWorkspaceView: View {
             exportPDF: { export(as: .pdf) },
             printNote: printNote,
             openSumTools: openSumTools,
+            toggleInspector: toggleInspector,
             renameNote: store.selectedNote.map { note in { startRename(note) } },
             duplicateNote: store.selectedNote.map { note in { store.duplicate(note.id) } },
             deleteNote: store.selectedNote.map { note in { deleting = note } },
@@ -229,7 +230,7 @@ struct CalculatorWorkspaceView: View {
         }
         ToolbarItem { toolbarActions }
         .sharedBackgroundVisibility(.hidden)
-        ToolbarItem { InspectorToggle(isPresented: $showsInspector) }
+        ToolbarItem { InspectorToggle(isPresented: showsInspector, action: toggleInspector) }
         .sharedBackgroundVisibility(.hidden)
     }
 
@@ -305,6 +306,14 @@ struct CalculatorWorkspaceView: View {
     /// Sidebar 248 + editor and results 420 + inspector 296.
     private var isTooNarrowForBothPanels: Bool {
         windowWidth < 964
+    }
+
+    private func toggleInspector() {
+        if !showsInspector, isTooNarrowForBothPanels {
+            inspectorOpenedLast = true
+            columnVisibility = .detailOnly
+        }
+        showsInspector.toggle()
     }
 
     /// ⌘N and the toolbar button open the gallery; Blank is preselected, so Return still makes an empty note.

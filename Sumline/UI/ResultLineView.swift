@@ -45,6 +45,8 @@ struct ResultLineView: View {
                 // Totals (`sum`, `total`, …) are the one place results take the lime, a size up.
                 let isTotal = NoteVariables.isAggregate(line.source)
                 styled(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result, isTotal: isTotal)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .onTapGesture { onCopy(line) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")

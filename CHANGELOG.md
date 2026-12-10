@@ -16,6 +16,8 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Settings with General, AI and Behavior tabs; new app icon (2026-11-03).
 
 ### Changed
+- The Colonna app icon uses the Sumline “i” with its lime bar. The notes sidebar shows matching and total counts during a search.
+- The View menu opens and closes the inspector with ⌥⌘I. In narrow windows, the results column makes room for larger type and the empty editor prompt wraps.
 - The line explanation sheet shows the line number, the note, the expression, numbered steps with the result on the right, the summary under "In words" and a Done button.
 - The extracted receipt sheet looks like a printed receipt: merchant at the top, items and totals with amounts aligned on the right with two decimals, and Cancel and Add to Note with their keys.
 - The AI proposal sheets (Suggested Fix, Suggestion to Review, Scenario to Review) use the same layout as the other sheets: title and reason at the top, the proposed lines in the editor font, and Cancel and the confirm button with their keys. Escape cancels. When the AI has no lines to offer, the sheet says so for every kind of proposal and Return or Escape closes it.

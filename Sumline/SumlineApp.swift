@@ -28,7 +28,9 @@ struct SumlineApp: App {
                     await rates.refreshIfNeeded()
                 }
         }
-        .defaultSize(width: 1360, height: 855) // ≥ sidebar 248 + detail min 420 + inspector 280 (948), so opening the sidebar never has to grow the window mid-animation
+        // The sidebar and inspector can both open without growing the default window.
+        .defaultSize(width: testWindowWidth ?? 1360, height: 855)
+        .restorationBehavior(testWindowWidth == nil ? .automatic : .disabled)
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
@@ -66,6 +68,16 @@ struct SumlineApp: App {
             Image("MenuBarSymbol")
                 .accessibilityLabel("Sumline")
         }
+    }
+
+    private var testWindowWidth: CGFloat? {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] == "1" {
+            let width = UserDefaults.standard.double(forKey: "uiTestWindowWidth")
+            if width > 0 { return CGFloat(width) }
+        }
+        #endif
+        return nil
     }
 }
 

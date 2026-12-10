@@ -9,6 +9,7 @@ struct NoteCommands {
     let exportPDF: () -> Void
     let printNote: () -> Void
     let openSumTools: () -> Void
+    let toggleInspector: () -> Void
     /// nil when no note is selected, which disables the menu item.
     let renameNote: (() -> Void)?
     let duplicateNote: (() -> Void)?
@@ -73,6 +74,11 @@ struct NoteMenuCommands: Commands {
             Button("Print…") { noteCommands?.printNote() }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(noteCommands?.saveAsTemplate == nil)
+        }
+        CommandGroup(after: .sidebar) {
+            Button("Inspector") { noteCommands?.toggleInspector() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(noteCommands == nil)
         }
     }
 }

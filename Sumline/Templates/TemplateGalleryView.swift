@@ -155,8 +155,7 @@ struct TemplateGalleryView: View {
                 }
                 .overlay {
                     if visible.isEmpty {
-                        ContentUnavailableView.search(text: query)
-                            .padding(10)
+                        SearchEmptyState(query: query)
                             .accessibilityIdentifier("templateNoResults")
                     }
                 }

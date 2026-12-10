@@ -19,10 +19,12 @@ final class SumlineScreenshotTests: XCTestCase {
     /// The selected note of R03, typed after `mainNote` so the sidebar lists both.
     private static let tripNote = "# Lisbon trip\n# Expenses\nflights = 2 * 189 EUR\nhotel = 3 * 120 EUR\ntram = 6 * 3.10 EUR\ndinners = 3 * 2 * 28 EUR\n// tips and surprises\nextra = 10% of (flights + hotel)\ntotal = sum\neach = total / 2"
 
-    private func launch(_ arguments: [String], sidebar: String = "closed", completionList: String = "NO") -> XCUIApplication {
+    private func launch(_ arguments: [String], sidebar: String = "closed", completionList: String = "NO",
+                        windowWidth: Int = 1360) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", sidebar,
-                               "-aiEnabled", "NO", "-inlineSuggestions", "NO", "-completionList", completionList] + arguments
+                               "-aiEnabled", "NO", "-inlineSuggestions", "NO", "-completionList", completionList,
+                               "-uiTestWindowWidth", String(windowWidth)] + arguments
         app.launchEnvironment["SUMLINE_UI_TESTING"] = "1"
         app.launch()
         return app
@@ -91,8 +93,134 @@ final class SumlineScreenshotTests: XCTestCase {
             editor.typeKey(.rightArrow, modifierFlags: .command)
             XCTAssertTrue(app.descendants(matching: .any)["notesSidebar"].waitForExistence(timeout: 2))
             attach(app, "C-\(mode.name)")
+            if mode.name == "dark" {
+                let search = app.searchFields.firstMatch
+                XCTAssertTrue(search.waitForExistence(timeout: 3))
+                search.click()
+                search.typeText("october")
+                let trip = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Lisbon trip, modified '")).firstMatch
+                XCTAssertTrue(trip.waitForNonExistence(timeout: 3))
+                XCTAssertTrue(app.staticTexts["1 of 2 notes"].exists)
+                attach(app, "C-dark-search")
+                search.typeKey("a", modifierFlags: .command)
+                search.typeText("zzzz")
+                XCTAssertTrue(app.staticTexts["No Results for “zzzz”"].waitForExistence(timeout: 3))
+                XCTAssertTrue(app.staticTexts["0 of 2 notes"].exists)
+                attach(app, "C-dark-no-results")
+                search.typeKey("a", modifierFlags: .command)
+                search.typeKey(.delete, modifierFlags: [])
+                XCTAssertTrue(trip.waitForExistence(timeout: 3))
+                trip.rightClick()
+                let rename = app.menuItems["Rename…"]
+                XCTAssertTrue(rename.waitForExistence(timeout: 3))
+                let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                attachment.name = "C-dark-context-menu"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+                app.typeKey(.escape, modifierFlags: [])
+            }
             app.terminate()
         }
+    }
+
+    @MainActor
+    private func captureExistingStates(_ app: XCUIApplication, mode: String, auditing: Bool) throws {
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(editor.value as? String ?? "", "")
+        attach(app, "N-empty-\(mode)")
+        if auditing { try audit(app) }
+
+        editor.typeText("distance = 14000 km\nfuel = distance * tic * 1.85 EUR/L\ntotal = fuel + 540 EUR")
+        editor.typeKey(.upArrow, modifierFlags: [])
+        editor.typeKey(.rightArrow, modifierFlags: .command)
+        let fix = app.buttons["correct-1"]
+        XCTAssertTrue(fix.waitForExistence(timeout: 3))
+        XCTAssertTrue(fix.label.contains("tic"))
+        let error = app.descendants(matching: .any)["caretLineError"].firstMatch
+        XCTAssertTrue(error.waitForExistence(timeout: 3))
+        attach(app, "N-error-\(mode)")
+        if auditing {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "N-error-accessibility-tree"
+            tree.lifetime = .keepAlways
+            add(tree)
+            try audit(app)
+        }
+
+        app.typeKey("n", modifierFlags: .command)
+        let search = app.textFields["templateSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        search.click()
+        search.typeText("zzzznotemplate")
+        XCTAssertTrue(app.descendants(matching: .any)["templateNoResults"].firstMatch.waitForExistence(timeout: 3))
+        attach(app, "N-gallery-no-results-\(mode)")
+        if auditing {
+            let tree = XCTAttachment(string: app.debugDescription)
+            tree.name = "N-search-accessibility-tree"
+            tree.lifetime = .keepAlways
+            add(tree)
+            try audit(app, sheet: app.windows.firstMatch.sheets.firstMatch)
+        }
+    }
+
+    @MainActor
+    func testScreenshotExistingStates() throws {
+        for mode in Self.modes {
+            let app = launch(mode.arguments + ["-inspectorVisible", "NO", "-errorBar", "YES"], windowWidth: 670)
+            defer { app.terminate() }
+            try captureExistingStates(app, mode: mode.name, auditing: mode.name == "light")
+        }
+    }
+
+    @MainActor
+    func testScreenshotNarrowWindow() throws {
+        for mode in Self.modes {
+            let app = launch(mode.arguments + ["-inspectorVisible", "NO"], windowWidth: 590)
+            defer { app.terminate() }
+            let editor = app.textViews["Calculation editor"]
+            XCTAssertTrue(editor.waitForExistence(timeout: 10))
+            XCTAssertLessThan(app.windows.firstMatch.frame.width, 600)
+
+            editor.click()
+            editor.typeKey("a", modifierFlags: .command)
+            // Separate kilometres from the currency block so the engine sums compatible values.
+            editor.typeText("# Car costs\ndistance = 14000 km\n\nfuel = 868 L * 1.85 EUR/L\ninsurance = 540 EUR\ntax = 210 EUR\nservice = 2 * 180 EUR\nyearly total: sum")
+            let result = app.buttons["result-7"]
+            XCTAssertTrue(result.waitForExistence(timeout: 3))
+            XCTAssertTrue(result.label.contains("2,715.8"))
+            XCTAssertTrue(result.isHittable)
+            attach(app, "O-\(mode.name)")
+
+            if mode.name == "light" {
+                let tree = XCTAttachment(string: app.debugDescription)
+                tree.name = "O-accessibility-tree"
+                tree.lifetime = .keepAlways
+                add(tree)
+                try audit(app)
+            }
+        }
+    }
+
+    @MainActor
+    func testNarrowWindowPanelShortcuts() {
+        // An inspectorVisible launch argument would override the persisted state during a toggle.
+        let app = launch([], windowWidth: 670)
+        defer { app.terminate() }
+        XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 10))
+        let inspector = app.descendants(matching: .any)["inspector"]
+        let sidebar = app.descendants(matching: .any)["notesSidebar"]
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 3))
+        XCTAssertTrue(inspector.waitForNonExistence(timeout: 3))
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(inspector.waitForExistence(timeout: 3))
+        XCTAssertTrue(sidebar.waitForNonExistence(timeout: 3))
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(inspector.waitForNonExistence(timeout: 3))
     }
 
     /// Voce D: the ⌘N gallery with the tip-and-split template filled in, as in R08.
@@ -735,7 +863,7 @@ final class SumlineScreenshotTests: XCTestCase {
         let total = sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS '51.15' OR value CONTAINS '51.15'")).firstMatch
         XCTAssertTrue(total.exists, sheet.debugDescription)
 
-        try audit(app)
+        try audit(app, sheet: sheet)
         app.terminate()
     }
 

@@ -8,9 +8,10 @@ struct NotesSidebarView: View {
     @State private var query = ""
 
     var body: some View {
+        let matches = filteredNotes
         List(selection: selection) {
             Section("Notes") {
-                ForEach(filteredNotes) { note in
+                ForEach(matches) { note in
                     NoteCardView(note: note)
                         .tag(note.id)
                         .contextMenu {
@@ -29,23 +30,33 @@ struct NotesSidebarView: View {
         .scrollContentBackground(.hidden)
         .background(SumlineAppearance.sidebar)
         .overlay {
-            if filteredNotes.isEmpty && query.isEmpty == false {
-                ContentUnavailableView.search(text: query)
+            if matches.isEmpty && query.isEmpty == false {
+                SearchEmptyState(query: query)
             }
         }
         .searchable(text: $query, placement: .sidebar, prompt: "Find a note")
         .safeAreaInset(edge: .bottom) {
-            Text(store.notes.count == 1 ? String(localized: "1 note") : String(localized: "\(store.notes.count) notes"))
+            Text(noteCount(matching: matches.count))
                 .font(.caption)
                 .foregroundStyle(SumlineAppearance.inkSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
+                .background(SumlineAppearance.sidebar)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(SumlineAppearance.hairline).frame(height: 1)
+                        .accessibilityHidden(true)
+                }
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 248, max: 340)
         // Without `.contain` the identifier is copied onto the counter in the inset.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notesSidebar")
+    }
+
+    private func noteCount(matching count: Int) -> LocalizedStringKey {
+        if !query.isEmpty { return "\(count) of \(store.notes.count) notes" }
+        return count == 1 ? "1 note" : "\(count) notes"
     }
 
     private var selection: Binding<UUID?> {
@@ -62,5 +73,29 @@ struct NotesSidebarView: View {
                 note.summary.localizedCaseInsensitiveContains(query) ||
                 note.tags.contains { $0.localizedCaseInsensitiveContains(query) }
         }
+    }
+}
+
+/// The same empty search state in the notes sidebar and template gallery.
+struct SearchEmptyState: View {
+    let query: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(SumlineAppearance.emptySearchIconFont)
+                .foregroundStyle(SumlineAppearance.inkSecondary)
+                .accessibilityHidden(true)
+            Text("No Results for “\(query)”")
+                .font(SumlineAppearance.emptySearchTitleFont)
+                .foregroundStyle(SumlineAppearance.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Check the spelling or try a new search.")
+                .font(SumlineAppearance.emptySearchDetailFont)
+                .foregroundStyle(SumlineAppearance.inkSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(12)
+        .accessibilityElement(children: .contain)
     }
 }

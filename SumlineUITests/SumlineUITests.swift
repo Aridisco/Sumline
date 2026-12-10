@@ -5,7 +5,8 @@ final class SumlineUITests: XCTestCase {
     private func launchApp(arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Pin settings the tests rely on, whatever the user chose in Settings.
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", "closed"] + arguments
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", "closed",
+                               "-uiTestWindowWidth", "1360"] + arguments
         app.launchEnvironment["SUMLINE_UI_TESTING"] = "1"
         app.launch()
         return app
@@ -115,7 +116,7 @@ final class SumlineUITests: XCTestCase {
         app.buttons["toggleNotes"].click()
         XCTAssertTrue(sidebar.waitForExistence(timeout: 3))
         app.typeKey("d", modifierFlags: .command)
-        let duplicate = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "My Calculations copy")).firstMatch
+        let duplicate = sidebar.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "My Calculations copy, modified ")).firstMatch
         XCTAssertTrue(duplicate.waitForExistence(timeout: 3))
         app.typeKey(.delete, modifierFlags: [.command, .shift])
         let delete = app.sheets.buttons["Delete"]
@@ -236,7 +237,8 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 2))
         search.click()
         search.typeText("My Calculations")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "My Calculations")).firstMatch.waitForExistence(timeout: 2))
+        let note = sidebar.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "My Calculations, modified ")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 2))
 
         app.typeKey("s", modifierFlags: [.command, .control])
         XCTAssertTrue(sidebar.waitForNonExistence(timeout: 2))
@@ -372,6 +374,7 @@ final class SumlineUITests: XCTestCase {
         let editor = app.textViews["Calculation editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
         editor.click()
+        editor.typeKey("a", modifierFlags: .command)
         editor.typeText("""
         # Expenses
         flights = 2 * 189 EUR
@@ -383,7 +386,9 @@ final class SumlineUITests: XCTestCase {
         total = sum
         each = total / 2
         """)
-        XCTAssertTrue(app.descendants(matching: .any)["result-0"].waitForExistence(timeout: 2))
+        let total = app.buttons["result-7"]
+        XCTAssertTrue(total.waitForExistence(timeout: 2))
+        XCTAssertTrue(total.label.contains("998.4 EUR"), total.label)
 
         let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = name

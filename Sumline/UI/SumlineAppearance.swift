@@ -130,6 +130,10 @@ enum SumlineAppearance {
 
     // MARK: Type
 
+    static let emptySearchIconFont = Font.title2
+    static let emptySearchTitleFont = Font.headline
+    static let emptySearchDetailFont = Font.callout
+
     /// Spline Sans Mono weights used by the editor (the font is variable, 300–700).
     enum Weight: CGFloat {
         case regular = 400, medium = 500, semibold = 600

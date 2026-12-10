@@ -2,6 +2,17 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-10 · SUM-032 · Finish Colonna verification
+
+- The full macOS scheme passed: 155 unit tests, 2 existing expected issues, and 49 UI tests. This includes the sidebar no-results heading, inspector keyboard shortcut, and the 24 pt screenshots. The narrow-window total and empty-note prompt are both fully visible.
+- Result bundle: `/tmp/sumline-colonna-final.xcresult`. VoiceOver listening and system-level accessibility checks are recorded in the private project handoff.
+
+## 2026-12-10 · SUM-032 · Colonna integration and verification
+
+- Integrated the existing Colonna work and local toolbar changes into `redesign/colonna` at `f0523c1`. The unit suite ran 157 cases with two existing expected issues and no unexpected failures.
+- The working tree also contains the app icon, sidebar search and contrast changes, and the remaining screenshot and audit fixtures. Current captures and audits passed for the existing editor states and the 590-point window. The narrow-window inspector shortcut failure reproduced in both runs. The latest sidebar test also failed to find the visibly rendered no-results heading. The full UI suite is pending.
+- Test result: `/tmp/sumline-colonna-P5-states-2.xcresult`. Removed the two test preference keys after the run. The private project handoff lists the open decisions and manual checks.
+
 ## 2026-12-07 · SUM-032 · Rounded editor selection follow-up
 
 - Sampled the dark selection colors from the screenshot. The editor uses AppKit's native selection and a layout manager that draws a rounded background for each selected line. Inspector tint gives way under selected text, and light and increased-contrast palettes stay in `SumlineAppearance`.

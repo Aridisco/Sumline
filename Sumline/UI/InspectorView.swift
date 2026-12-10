@@ -133,7 +133,7 @@ struct InspectorView: View {
         }
         // The key cap is hidden on its own, so the keys go into the label.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(action) + Text(verbatim: ", \(keys)"))
+        .accessibilityLabel("\(Text(action)), \(Text(verbatim: keys))")
         .accessibilityAddTraits(.isStaticText)
     }
 

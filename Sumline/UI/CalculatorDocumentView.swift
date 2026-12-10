@@ -46,6 +46,8 @@ struct CalculatorDocumentView: View {
             GeometryReader { geometry in
                 let compact = geometry.size.width < 600
                 let editorInset: CGFloat = compact ? 23 : 51
+                let fontScale = max(1, fontSize / SumlineSettings.defaultFontSize)
+                let resultShare = min(0.44, (compact ? 0.29 : 0.36) * fontScale)
                 HStack(alignment: .top, spacing: 0) {
                     GhostTextEditor(
                         text: $text,
@@ -84,9 +86,7 @@ struct CalculatorDocumentView: View {
                         onCopy: copyResult
                     )
                     .background(alignment: .topLeading) { resultRules }
-                        // The cap grows with the text size, so a larger total is not cut to "4,700.9…".
-                        .frame(width: min(190 * max(1, fontSize / SumlineSettings.defaultFontSize),
-                                          max(92, geometry.size.width * (compact ? 0.29 : 0.36))))
+                    .frame(width: min(190 * fontScale, max(92, geometry.size.width * resultShare)))
                 }
                 .background(alignment: .topLeading) {
                     activeLine(editorInset: editorInset)
