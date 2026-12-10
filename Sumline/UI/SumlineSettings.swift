@@ -95,6 +95,7 @@ struct SumlineSettingsView: View {
 }
 
 private struct GeneralSettings: View {
+    private static let sample = "rate = 65 €/h\nbuild = 31 h * rate\nvat = 22% of build"
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
@@ -115,6 +116,7 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Form {
+            Section { displayPreview }
             Section("Display") {
                 Picker("Appearance", selection: $appearance) {
                     Text("System").tag("system")
@@ -169,6 +171,49 @@ private struct GeneralSettings: View {
         }
         .settingsFormStyle()
         .onChange(of: appearance) { SumlineSettings.apply(appearance: appearance) }
+    }
+
+    private var displayPreview: some View {
+        let lines = CalculatorEngine(rates: rates.current, functionLibrary: "").evaluate(document: Self.sample)
+        let notation = NumberNotation(rawValue: notation) ?? .standard
+        let regular = Font(SumlineAppearance.editorFont(size: fontSize) as CTFont)
+        let variable = Font(SumlineAppearance.editorFont(size: fontSize, weight: SumlineAppearance.variableWeight) as CTFont)
+        var scope = SyntaxScope()
+        let labels = lines.map { line in
+            var label = AttributedString(line.source)
+            label.font = regular
+            label.foregroundColor = SumlineAppearance.ink
+            for span in SyntaxHighlighter.spans(in: line.source, scope: &scope) {
+                guard let range = Range(span.range, in: line.source),
+                      let start = AttributedString.Index(range.lowerBound, within: label),
+                      let end = AttributedString.Index(range.upperBound, within: label) else { continue }
+                label[start..<end].foregroundColor = Color(nsColor: SumlineAppearance.syntaxColor(for: span.role))
+                if span.role == .variable { label[start..<end].font = variable }
+            }
+            return label
+        }
+        return VStack(spacing: 6) {
+            ForEach(lines) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(labels[line.id])
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if let result = line.formattedResult(precision: precision, notation: notation) {
+                        Text(verbatim: result)
+                            .font(regular)
+                            .foregroundStyle(SumlineAppearance.result)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .layoutPriority(1)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Display preview")
+        .accessibilityIdentifier("displayPreview")
     }
 }
 

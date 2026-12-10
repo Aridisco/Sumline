@@ -270,6 +270,9 @@
     "Display" : {
 
     },
+    "Display preview" : {
+      "comment" : "Accessibility label for the live calculation preview in General settings."
+    },
     "Done" : {
       "comment" : "Button that closes the line explanation sheet."
     },

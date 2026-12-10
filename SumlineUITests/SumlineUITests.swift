@@ -364,6 +364,32 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testGeneralPreviewUsesEditorDisplaySettings() {
+        for (size, precision, notation, total) in [
+            ("15", "2", "standard", "443.3 EUR"),
+            ("24", "1", "scientific", "4.4 × 10² EUR"),
+            ("24", "0", "standard", "443 EUR"),
+        ] {
+            let app = launchApp(arguments: ["-fontSize", size, "-precision", precision, "-notation", notation])
+            defer { app.terminate() }
+            XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
+            app.typeKey(",", modifierFlags: .command)
+            let general = app.toolbars.buttons["General"]
+            XCTAssertTrue(general.waitForExistence(timeout: 5))
+            general.click()
+            let window = app.windows["General"]
+            let preview = window.descendants(matching: .any)["displayPreview"].firstMatch
+            XCTAssertTrue(preview.waitForExistence(timeout: 3))
+            let result = preview.staticTexts[total]
+            XCTAssertTrue(result.exists, preview.debugDescription)
+            let screenshot = XCTAttachment(screenshot: window.screenshot())
+            screenshot.name = "Phase-D-\(size)pt-\(precision)-\(notation)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
+    }
+
+    @MainActor
     func testContextualActionsReplaceTheRemovedCommandBar() throws {
         let app = launchApp()
         let editor = app.textViews["Calculation editor"]
