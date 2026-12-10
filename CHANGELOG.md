@@ -5,6 +5,8 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Update ECB rates on demand, start with the inspector hidden, or apply SumTools changes with its effect turned off.
+- Copy an explanation’s summary and steps. Open the last note from the menu bar, with its total shown beside the title.
 - Template gallery on ⌘N with built-in and user templates, `{{Field}}` placeholders and live previews (2026-11-05 to 2026-11-09).
 - `subtotal`, click-to-copy results, export as Markdown and PDF, user-defined functions `f(x) = …` and a global function library (2026-11-05).
 - Editor syntax colors, scientific/engineering notation setting and a completion list for variables, units and functions (2026-11-06, 2026-11-08).

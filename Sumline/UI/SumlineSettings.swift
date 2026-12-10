@@ -10,6 +10,7 @@ nonisolated enum SumlineSettings {
     /// "standard", "scientific" or "engineering" (`NumberNotation`).
     static let notationKey = "notation"
     static let inspectorVisibleKey = "inspectorVisible"
+    static let inspectorAtLaunchKey = "inspectorAtLaunch"
     static let defaultPrecision = 4
     static let defaultFontSize = 15.0
     static let emPixelsKey = "emPixels"
@@ -25,8 +26,7 @@ nonisolated enum SumlineSettings {
     static let unitRewritesKey = "unitRewrites"
     static let suggestionDelayKey = "suggestionDelay"
     static let defaultSuggestionDelay = 0.34
-    /// "terracotta" (shown as Lime, its first name kept so saved preferences still match) or "multicolor":
-    /// the wave SumTools plays on applied changes.
+    /// The saved raw value of TextWaveTiming.Effect.
     static let sumToolsEffectKey = "sumToolsEffect"
     /// "short", "medium" or "slow" (`TextWaveTiming.Speed`).
     static let sumToolsSpeedKey = "sumToolsSpeed"
@@ -50,6 +50,11 @@ nonisolated enum SumlineSettings {
     nonisolated static var ppi: Double { max(1, UserDefaults.standard.object(forKey: ppiKey) as? Double ?? defaultPPI) }
 
     nonisolated static var notation: NumberNotation { NumberNotation(rawValue: UserDefaults.standard.string(forKey: notationKey) ?? "") ?? .standard }
+
+    static func inspectorStartsVisible(in defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.string(forKey: inspectorAtLaunchKey) != "hidden" else { return false }
+        return defaults.object(forKey: inspectorVisibleKey) == nil || defaults.bool(forKey: inspectorVisibleKey)
+    }
 
     /// Missing means on; `bool(forKey:)` also reads a `-completionList NO` launch argument, which `object as? Bool` would not.
     nonisolated static var isCompletionListOn: Bool {
@@ -128,7 +133,22 @@ private struct GeneralSettings: View {
                 TextField("Screen density (ppi)", value: $ppi, format: .number)
             }
             Section("Exchange rates") {
-                Text(rates.current.summary)
+                HStack {
+                    if rates.isUpdatingECB {
+                        Text("Updating…")
+                    } else {
+                        Text(rates.current.summary)
+                    }
+                    Spacer()
+                    Button("Update now") {
+                        Task { await rates.refreshECBNow() }
+                    }
+                    .disabled(rates.isUpdatingECB)
+                }
+                if rates.ecbUpdateFailed {
+                    Text("Couldn’t update ECB rates.")
+                        .foregroundStyle(SumlineAppearance.error)
+                }
             }
             Section {
                 TextEditor(text: $functionLibrary)
@@ -158,7 +178,7 @@ private struct AISettings: View {
     @AppStorage(SumlineSettings.inlineSourceKey) private var inlineSource = "aiAndRules"
     @AppStorage(SumlineSettings.unitRewritesKey) private var unitRewrites = true
     @AppStorage(SumlineSettings.suggestionDelayKey) private var delay = SumlineSettings.defaultSuggestionDelay
-    @AppStorage(SumlineSettings.sumToolsEffectKey) private var effect = "terracotta"
+    @AppStorage(SumlineSettings.sumToolsEffectKey) private var effect = TextWaveTiming.Effect.lime.rawValue
     @AppStorage(SumlineSettings.sumToolsSpeedKey) private var speed = TextWaveTiming.Speed.medium.rawValue
     @State private var tryToken = 0
 
@@ -197,8 +217,9 @@ private struct AISettings: View {
             }
             Section("SumTools") {
                 Picker("Effect when applying", selection: $effect) {
-                    Text("Lime").tag("terracotta")
-                    Text("Multicolor").tag("multicolor")
+                    Text("Lime").tag(TextWaveTiming.Effect.lime.rawValue)
+                    Text("Multicolor").tag(TextWaveTiming.Effect.multicolor.rawValue)
+                    Text("Off").tag(TextWaveTiming.Effect.off.rawValue)
                 }
                 .pickerStyle(.segmented)
                 Picker("Speed", selection: $speed) {
@@ -206,6 +227,7 @@ private struct AISettings: View {
                     Text("Medium").tag(TextWaveTiming.Speed.medium.rawValue)
                     Text("Slow").tag(TextWaveTiming.Speed.slow.rawValue)
                 }
+                .disabled(TextWaveTiming.Effect.saved(effect) == .off)
                 HStack(alignment: .top) {
                     WaveSampleView(playToken: tryToken)
                         .frame(height: 70)
@@ -220,6 +242,7 @@ private struct AISettings: View {
 
 private struct BehaviorSettings: View {
     @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
+    @AppStorage(SumlineSettings.inspectorAtLaunchKey) private var inspectorAtLaunch = "last"
     @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
     @AppStorage(SumlineSettings.completionListKey) private var completionList = true
@@ -235,6 +258,11 @@ private struct BehaviorSettings: View {
                     Text("Closed").tag("closed")
                     Text("Open").tag("open")
                     Text("As I left it").tag("last")
+                }
+                .pickerStyle(.segmented)
+                Picker("Inspector at launch", selection: $inspectorAtLaunch) {
+                    Text("As I left it").tag("last")
+                    Text("Hidden").tag("hidden")
                 }
                 .pickerStyle(.segmented)
                 Toggle("Show Sumline in the menu bar", isOn: $menuBarIcon)

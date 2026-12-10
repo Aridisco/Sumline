@@ -11,20 +11,21 @@ import AppKit
 @main
 struct SumlineApp: App {
     @State private var commandCenter = SumlineCommandCenter()
-    @State private var rates = CurrencyRateStore()
+    @State private var rates = Self.makeRateStore()
+    @State private var notes = ContentView.makeNoteStore()
     @AppStorage(SumlineSettings.appearanceKey) private var appearance = "system"
     @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            ContentView()
+            ContentView(store: notes)
                 .containerBackground(SumlineAppearance.canvas, for: .window)
                 .environment(commandCenter)
                 .environment(rates)
                 .onAppear { SumlineSettings.apply(appearance: appearance) }
                 .task {
                     // UI tests stay offline so results are deterministic.
-                    guard ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] != "1" else { return }
+                    guard !ContentView.isTesting else { return }
                     await rates.refreshIfNeeded()
                 }
         }
@@ -61,12 +62,32 @@ struct SumlineApp: App {
         }
 
         MenuBarExtra(isInserted: $menuBarIcon) {
-            SumlineMenuBarActions()
+            SumlineMenuBarActions(notes: notes)
                 .environment(commandCenter)
+                .environment(rates)
         } label: {
             // The title-and-image initializer names the status item after the asset ("MenuBarSymbol").
             Image("MenuBarSymbol")
                 .accessibilityLabel("Sumline")
+        }
+    }
+
+    private static func makeRateStore() -> CurrencyRateStore {
+        guard ContentView.isTesting else { return CurrencyRateStore() }
+        let directory = URL.temporaryDirectory.appending(path: "SumlineUITestRates-\(UUID())")
+        let fails = UserDefaults.standard.bool(forKey: "uiTestECBFailure")
+        return CurrencyRateStore(
+            cacheURL: directory.appending(path: "rates.json"),
+            cryptoCacheURL: directory.appending(path: "crypto.json")
+        ) { request in
+            let date = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))
+            let xml = """
+            <Cube><Cube time="\(date)"><Cube currency="USD" rate="1.25"/></Cube></Cube>
+            """
+            let response = HTTPURLResponse(url: request.url ?? CurrencyRateStore.feedURL,
+                                           statusCode: fails ? 503 : 200, httpVersion: nil, headerFields: nil)
+            guard let response else { throw URLError(.badServerResponse) }
+            return (Data(xml.utf8), response)
         }
     }
 
@@ -82,10 +103,23 @@ struct SumlineApp: App {
 }
 
 private struct SumlineMenuBarActions: View {
+    let notes: NoteStore
     @Environment(\.openWindow) private var openWindow
     @Environment(SumlineCommandCenter.self) private var commandCenter
+    @Environment(CurrencyRateStore.self) private var rates
+    @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
+    @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
 
     var body: some View {
+        if let note = notes.selectedNote {
+            Button {
+                notes.select(note)
+                showMainWindow(openWindow)
+            } label: {
+                Text(verbatim: menuTitle(for: note))
+            }
+            Divider()
+        }
         Button("Turn Clipboard into Calculation") {
             perform(.calculation)
         }
@@ -102,6 +136,15 @@ private struct SumlineMenuBarActions: View {
             perform(.scenario)
         }
         .keyboardShortcut("s", modifiers: [.command, .option])
+    }
+
+    private func menuTitle(for note: Note) -> String {
+        let lines = CalculatorEngine(rates: rates.current).evaluate(document: note.text)
+        let total = NoteVariables.headline(of: lines)?.formattedResult(
+            precision: precision,
+            notation: NumberNotation(rawValue: notation) ?? .standard
+        )
+        return total.map { "\(note.title)    \($0)" } ?? note.title
     }
 
     private func perform(_ action: SumlineClipboardAction) {

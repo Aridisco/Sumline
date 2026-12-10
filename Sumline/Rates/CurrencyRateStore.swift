@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class CurrencyRateStore {
     private(set) var current: CurrencyRates
+    private(set) var isUpdatingECB = false
+    private(set) var ecbUpdateFailed = false
     @ObservationIgnored private var fiat: CurrencyRates
     @ObservationIgnored private var crypto: CurrencyRates?
     @ObservationIgnored private let cacheURL: URL
@@ -42,14 +44,34 @@ final class CurrencyRateStore {
 
     /// Fetches at most every 6 hours; on failure keeps the last rates and only re-evaluates their staleness.
     func refreshIfNeeded(now: Date = .now) async {
-        defer { current = fiat.marked(asOf: now).merged(with: crypto, asOf: now) }
-        if let fetchedAt, now.timeIntervalSince(fetchedAt) < 6 * 3_600 { return }
+        guard !isUpdatingECB else { return }
+        if let fetchedAt, now.timeIntervalSince(fetchedAt) < 6 * 3_600 {
+            current = fiat.marked(asOf: now).merged(with: crypto, asOf: now)
+            return
+        }
+        _ = await updateECB(now: now)
+    }
+
+    func refreshECBNow(now: Date = .now) async {
+        guard !isUpdatingECB else { return }
+        ecbUpdateFailed = false
+        ecbUpdateFailed = !(await updateECB(now: now))
+    }
+
+    private func updateECB(now: Date) async -> Bool {
+        isUpdatingECB = true
+        defer {
+            current = fiat.marked(asOf: now).merged(with: crypto, asOf: now)
+            isUpdatingECB = false
+        }
         guard let (data, response) = try? await fetch(URLRequest(url: Self.feedURL, timeoutInterval: 10)),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let rates = CurrencyRates.parseECB(String(decoding: data, as: UTF8.self)) else { return }
+              let rates = CurrencyRates.parseECB(String(decoding: data, as: UTF8.self)) else { return false }
         fetchedAt = now
         fiat = rates
+        ecbUpdateFailed = false
         Self.write(Cache(rates: rates, fetchedAt: now), to: cacheURL)
+        return true
     }
 
     /// Called when a note uses a crypto unit. At most one request every 5 minutes (CoinGecko's free tier is rate limited);

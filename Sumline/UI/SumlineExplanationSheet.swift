@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// R07 "Explaining a line": the line, the engine's numbered steps, the summary in words, Done.
@@ -44,6 +45,8 @@ struct SumlineExplanationSheet: View {
             hairline
             HStack {
                 Spacer()
+                Button("Copy steps", action: copySteps)
+                    .buttonStyle(SumlineSecondaryButtonStyle())
                 Button { dismiss() } label: { HStack(spacing: 8) { Text("Done"); KeyCap(key: "↩") } }
                     .buttonStyle(SumlinePrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
@@ -53,6 +56,13 @@ struct SumlineExplanationSheet: View {
         .onExitCommand { dismiss() }
         .frame(width: 560)
         .background(SumlineAppearance.sidebar)
+    }
+
+    private func copySteps() {
+        let steps = explanation.steps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+        let text = [explanation.summary, steps].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     private var hairline: some View {

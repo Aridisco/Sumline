@@ -16,7 +16,8 @@ struct CalculatorWorkspaceView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
     @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
     @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
-    @AppStorage(SumlineSettings.inspectorVisibleKey) private var showsInspector = true
+    @AppStorage(SumlineSettings.inspectorVisibleKey) private var lastInspectorOpen = true
+    @State private var showsInspector = SumlineSettings.inspectorStartsVisible()
     @State private var windowWidth: CGFloat = .infinity
     @State private var inspectorOpenedLast = true
     @State private var showingSumTools = false
@@ -153,6 +154,7 @@ struct CalculatorWorkspaceView: View {
         }
         // Notes and inspector together need room for the editor too; when there isn't, the newest one wins.
         .onChange(of: showsInspector) {
+            lastInspectorOpen = showsInspector
             guard showsInspector else { return }
             inspectorOpenedLast = true
             if columnVisibility != .detailOnly, isTooNarrowForBothPanels { columnVisibility = .detailOnly }

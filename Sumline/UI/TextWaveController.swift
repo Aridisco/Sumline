@@ -3,6 +3,16 @@ import QuartzCore
 
 /// When each letter's wave starts: a diagonal from the top-left letter to the bottom-right one.
 nonisolated enum TextWaveTiming {
+    enum Effect: String {
+        case lime = "terracotta"
+        case multicolor
+        case off
+
+        static func saved(_ value: String?) -> Self {
+            value.flatMap(Self.init(rawValue:)) ?? .lime
+        }
+    }
+
     enum Speed: String, CaseIterable {
         case short, medium, slow
 
@@ -52,7 +62,9 @@ final class TextWaveController {
     func play(ranges: [NSRange]) {
         finish()
         let defaults = UserDefaults.standard
-        guard defaults.object(forKey: SumlineSettings.animationsKey) == nil || defaults.bool(forKey: SumlineSettings.animationsKey),
+        let effect = TextWaveTiming.Effect.saved(defaults.string(forKey: SumlineSettings.sumToolsEffectKey))
+        guard effect != .off,
+              defaults.object(forKey: SumlineSettings.animationsKey) == nil || defaults.bool(forKey: SumlineSettings.animationsKey),
               let textView, let layoutManager = textView.layoutManager, let textContainer = textView.textContainer,
               let storage = textView.textStorage, let window = textView.window else { return }
         var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -60,7 +72,7 @@ final class TextWaveController {
         if defaults.bool(forKey: "waveReduceMotion") { reduceMotion = true } // `-waveReduceMotion YES`, to check it without the system setting
         #endif
         let speed = TextWaveTiming.Speed(rawValue: defaults.string(forKey: SumlineSettings.sumToolsSpeedKey) ?? "") ?? .medium
-        let multicolor = defaults.string(forKey: SumlineSettings.sumToolsEffectKey) == "multicolor"
+        let multicolor = effect == .multicolor
         let scale = window.backingScaleFactor
         layoutManager.ensureLayout(for: textContainer)
 

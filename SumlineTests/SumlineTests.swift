@@ -282,6 +282,53 @@ struct SumlineTests {
         #expect(engine.evaluate(document: "1 GBP in EUR")[0].message == CalculatorError.missingRate("GBP").localizedDescription)
     }
 
+    @Test("Manual ECB refresh bypasses freshness and preserves the cache on failure")
+    @MainActor
+    func manualECBRefresh() async {
+        let directory = URL.temporaryDirectory.appending(path: "SumlineRatesTests-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let requests = OSAllocatedUnfairLock(initialState: 0)
+        let store = CurrencyRateStore(cacheURL: directory.appending(path: "rates.json"),
+                                      cryptoCacheURL: directory.appending(path: "crypto.json")) { request in
+            let count = requests.withLock { value in value += 1; return value }
+            let xml = "<Cube time='2026-12-10'><Cube currency='USD' rate='1.25'/></Cube>"
+            guard let url = request.url,
+                  let response = HTTPURLResponse(url: url, statusCode: count == 2 ? 503 : 200,
+                                                 httpVersion: nil, headerFields: nil) else {
+                throw URLError(.badServerResponse)
+            }
+            return (Data(xml.utf8), response)
+        }
+        let now = Date()
+        await store.refreshIfNeeded(now: now)
+        await store.refreshIfNeeded(now: now.addingTimeInterval(60))
+        #expect(requests.withLock { $0 } == 1)
+        #expect(store.current.perEuro["usd"] == 1.25)
+        await store.refreshECBNow(now: now.addingTimeInterval(60))
+        #expect(requests.withLock { $0 } == 2)
+        #expect(store.ecbUpdateFailed)
+        #expect(store.current.perEuro["usd"] == 1.25)
+        await store.refreshECBNow(now: now.addingTimeInterval(120))
+        #expect(requests.withLock { $0 } == 3)
+        #expect(!store.ecbUpdateFailed)
+        #expect(!store.isUpdatingECB)
+    }
+
+    @Test("The inspector launch setting can override its last state")
+    func inspectorLaunchSetting() throws {
+        let name = "SumlineInspectorTests-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set(false, forKey: SumlineSettings.inspectorVisibleKey)
+        #expect(!SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set(true, forKey: SumlineSettings.inspectorVisibleKey)
+        defaults.set("hidden", forKey: SumlineSettings.inspectorAtLaunchKey)
+        #expect(!SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set("last", forKey: SumlineSettings.inspectorAtLaunchKey)
+        #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
+    }
+
     @Test("Copy all puts each result after its line, tab-separated")
     func clipboardTextIncludesResults() {
         let lines = engine.evaluate(document: "# Trip\nPeople = 2\nnote text\n\nPeople * 3")
@@ -406,6 +453,26 @@ struct SumlineTests {
         reloaded.importText("# Imported\n5 * 6", named: "  ")
         #expect(reloaded.selectedNote?.title == "Imported")
         #expect(reloaded.selectedNote?.summary == "# Imported\n5 * 6")
+    }
+
+    @Test("The last opened note is restored from preferences")
+    @MainActor
+    func restoresLastOpenedNote() throws {
+        let name = "SumlineLastNoteTests-\(UUID())"
+        let file = URL.temporaryDirectory.appending(path: "\(name).json")
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: file)
+        }
+        let store = NoteStore(fileURL: file, selectionDefaults: defaults)
+        store.importText("10 EUR", named: "First")
+        let first = try #require(store.selectedNote)
+        store.importText("20 EUR", named: "Second")
+        store.select(first)
+        let reloaded = NoteStore(fileURL: file, selectionDefaults: defaults)
+        #expect(reloaded.notes.first?.title == "Second")
+        #expect(reloaded.selectedNote?.id == first.id)
     }
 
     @Test("Creating a scenario copies the note without modifying the original")

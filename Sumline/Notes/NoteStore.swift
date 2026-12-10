@@ -4,9 +4,17 @@ import Observation
 @MainActor
 @Observable
 final class NoteStore {
+    static let lastOpenedNoteKey = "lastOpenedNote"
     @ObservationIgnored private let fileURL: URL
+    @ObservationIgnored private let selectionDefaults: UserDefaults?
     var notes: [Note]
-    var selectedID: UUID?
+    var selectedID: UUID? {
+        didSet {
+            if oldValue != selectedID {
+                selectionDefaults?.set(selectedID?.uuidString, forKey: Self.lastOpenedNoteKey)
+            }
+        }
+    }
     var saveError: String?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
@@ -14,15 +22,17 @@ final class NoteStore {
         URL.applicationSupportDirectory.appending(path: "Sumline/notes.json")
     }
 
-    init(fileURL: URL = NoteStore.defaultFileURL) {
+    init(fileURL: URL = NoteStore.defaultFileURL, selectionDefaults: UserDefaults? = nil) {
         self.fileURL = fileURL
+        self.selectionDefaults = selectionDefaults
         var loadError: String?
         notes = Self.load(from: fileURL, loadError: &loadError)
         saveError = loadError
         if notes.isEmpty {
             notes = [.starter]
         }
-        selectedID = notes.first?.id
+        let lastID = selectionDefaults?.string(forKey: Self.lastOpenedNoteKey).flatMap(UUID.init(uuidString:))
+        selectedID = notes.first { $0.id == lastID }?.id ?? notes.first?.id
     }
 
     var selectedNote: Note? {

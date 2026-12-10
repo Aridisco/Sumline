@@ -9,26 +9,31 @@ import AppKit
 import SwiftUI
 
 struct ContentView: View {
-    @State private var store: NoteStore
+    let store: NoteStore
     @State private var templates: TemplateStore
     @Environment(\.openWindow) private var openWindow
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
 
-    init() {
-        // Unit tests run inside the app too: never let a test run read or overwrite the real notes file,
-        // which a Sumline window open at the same time would also be saving.
-        let environment = ProcessInfo.processInfo.environment
-        if environment["SUMLINE_UI_TESTING"] == "1" || environment["XCTestConfigurationFilePath"] != nil {
-            let file = URL.temporaryDirectory.appending(path: "SumlineUITests-notes.json")
+    init(store: NoteStore) {
+        self.store = store
+        if Self.isTesting {
             let templatesFile = URL.temporaryDirectory.appending(path: "SumlineUITests-templates.json")
-            try? FileManager.default.removeItem(at: file)
             try? FileManager.default.removeItem(at: templatesFile)
-            _store = State(initialValue: NoteStore(fileURL: file))
             _templates = State(initialValue: TemplateStore(fileURL: templatesFile))
         } else {
-            _store = State(initialValue: NoteStore())
             _templates = State(initialValue: TemplateStore())
         }
+    }
+
+    static var isTesting: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["SUMLINE_UI_TESTING"] == "1" || environment["XCTestConfigurationFilePath"] != nil
+    }
+
+    static func makeNoteStore() -> NoteStore {
+        guard isTesting else { return NoteStore(selectionDefaults: .standard) }
+        let file = URL.temporaryDirectory.appending(path: "SumlineUITests-\(UUID()).json")
+        return NoteStore(fileURL: file)
     }
 
     var body: some View {
@@ -57,7 +62,7 @@ func showMainWindow(_ openWindow: OpenWindowAction) {
 }
 
 #Preview {
-    ContentView()
+    ContentView(store: NoteStore())
         .environment(SumlineCommandCenter())
         .environment(CurrencyRateStore())
 }

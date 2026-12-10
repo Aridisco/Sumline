@@ -439,13 +439,20 @@ final class SumlineScreenshotTests: XCTestCase {
     @MainActor
     func testAccessibilityMenuBar() throws {
         let app = launch(["-appearance", "light", "-menuBarIcon", "YES"])
-        XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("# Trip\n5 EUR\n7 EUR\nsum")
+        XCTAssertTrue(app.buttons["result-3"].waitForExistence(timeout: 3))
         let item = app.statusItems.firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         // VoiceOver reads a status item's title; it was "MenuBarSymbol" (the asset name) before iteration 54.
         XCTAssertEqual(item.title, "Sumline", item.debugDescription)
         try audit(app)
         item.click()
+        let lastNote = app.menuItems["Trip    12 EUR"]
+        XCTAssertTrue(lastNote.waitForExistence(timeout: 3))
         let actions = ["Turn Clipboard into Calculation", "Add Clipboard to Note", "Explain Clipboard", "Create Scenario from Clipboard"]
         XCTAssertTrue(app.menuItems[actions[0]].waitForExistence(timeout: 3))
         for action in actions {
@@ -459,6 +466,10 @@ final class SumlineScreenshotTests: XCTestCase {
         let mainWindows = app.windows.matching(NSPredicate(format: "identifier BEGINSWITH 'main'"))
         let before = mainWindows.count
         XCTAssertEqual(before, 1)
+        lastNote.click()
+        XCTAssertEqual(mainWindows.count, before)
+        XCTAssertTrue((editor.value as? String ?? "").hasPrefix("# Trip"))
+        item.click()
         app.menuItems["Add Clipboard to Note"].click()
         XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
         XCTAssertEqual(mainWindows.count, before)
@@ -473,8 +484,8 @@ final class SumlineScreenshotTests: XCTestCase {
         let expected: [String: (texts: [String], controls: [XCUIElement.ElementType: Int])] = [
             "General": (["Font size: 15 pt", "Decimal places: 2", "Number notation"], [.stepper: 2, .popUpButton: 1]),
             "AI": (["Use Apple Intelligence", "Suggestions from", "Wait before suggesting", "Speed"],
-                   [.switch: 3, .slider: 1, .popUpButton: 2, .radioButton: 2]),
-            "Behavior": (["Show Sumline in the menu bar", "Tint lines that have an error", "Animations"], [.switch: 7, .radioButton: 3]),
+                   [.switch: 3, .slider: 1, .popUpButton: 2, .radioButton: 3]),
+            "Behavior": (["Show Sumline in the menu bar", "Tint lines that have an error", "Animations"], [.switch: 7, .radioButton: 5]),
         ]
         for suggestions in ["NO", "YES"] {
             let app = launch(["-appearance", "light", "-inlineSuggestions", suggestions])

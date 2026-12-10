@@ -268,6 +268,51 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testCopyExplanationSteps() {
+        let restoreClipboard = restoreClipboardAfterTest()
+        defer { restoreClipboard() }
+        let app = launchApp(arguments: ["-aiEnabled", "NO"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("# Copy steps\n20 * 3")
+        let result = app.descendants(matching: .any)["result-1"]
+        XCTAssertTrue(result.waitForExistence(timeout: 3))
+        result.rightClick()
+        app.windows.firstMatch.menus["result-1"].menuItems["Explain"].click()
+        let copy = app.buttons["Copy steps"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.click()
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        XCTAssertTrue(text.contains("Calculated by Sumline."), text)
+        XCTAssertTrue(text.contains("Result: 60"), text)
+    }
+
+    @MainActor
+    func testUpdateECBUsesFakeRates() {
+        for fails in ["NO", "YES"] {
+            let app = launchApp(arguments: ["-uiTestECBFailure", fails,
+                                            "-inspectorAtLaunch", "hidden", "-inspectorVisible", "YES"])
+            defer { app.terminate() }
+            XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
+            XCTAssertFalse(app.descendants(matching: .any)["inspector"].exists)
+            app.typeKey(",", modifierFlags: .command)
+            let general = app.toolbars.buttons["General"]
+            XCTAssertTrue(general.waitForExistence(timeout: 5))
+            general.click()
+            let update = app.windows["General"].buttons["Update now"]
+            XCTAssertTrue(update.waitForExistence(timeout: 3))
+            update.click()
+            let text = fails == "YES" ? "Couldn’t update ECB rates." : "ECB rates"
+            let status = app.windows["General"].staticTexts.matching(
+                NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", text, text)
+            ).firstMatch
+            XCTAssertTrue(status.waitForExistence(timeout: 3), app.windows["General"].debugDescription)
+        }
+    }
+
+    @MainActor
     func testContextualActionsReplaceTheRemovedCommandBar() throws {
         let app = launchApp()
         let editor = app.textViews["Calculation editor"]

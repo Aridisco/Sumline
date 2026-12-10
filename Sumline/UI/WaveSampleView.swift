@@ -39,6 +39,11 @@ struct WaveSampleView: NSViewRepresentable {
         func play() {
             pending?.cancel()
             wave?.finish()
+            let effect = TextWaveTiming.Effect.saved(UserDefaults.standard.string(forKey: SumlineSettings.sumToolsEffectKey))
+            if effect == .off {
+                show(WaveSampleView.after, green: [])
+                return
+            }
             let changed = TextDiff.changedRanges(from: WaveSampleView.before, to: WaveSampleView.after)
             show(WaveSampleView.after, green: changed)
             // A moment in green, as in the editor's preview, then the wave as Tab plays it.
