@@ -72,6 +72,7 @@ struct CalculatorDocumentView: View {
                         horizontalInset: editorInset,
                         titleCaption: titleCaption,
                         showsSectionNumbers: sectionNumbers,
+                        errorRanges: preview == nil ? CalculationLine.documentErrorRanges(lines) : [],
                         highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil
                     )
                     .background(alignment: .topLeading) { if errorHighlight, preview == nil { errorLineHighlights } }
@@ -96,9 +97,17 @@ struct CalculatorDocumentView: View {
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
             if errorBar, displayedLines.indices.contains(caretLine), let message = displayedLines[caretLine].message {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .foregroundStyle(SumlineAppearance.error)
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .foregroundStyle(SumlineAppearance.error)
+                        .accessibilityLabel("Error on line \(caretLine + 1): \(message)")
+                        .accessibilityIdentifier("caretLineError")
+                    if preview == nil, lines.indices.contains(caretLine) {
+                        Button("Fix with SumTools") { onCorrect(lines[caretLine], text, lines) }
+                            .buttonStyle(SumlineSecondaryButtonStyle())
+                    }
+                }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 28)
                     .padding(.vertical, 8)
@@ -106,8 +115,6 @@ struct CalculatorDocumentView: View {
                     .overlay(alignment: .top) {
                         Rectangle().fill(SumlineAppearance.hairline).frame(height: 1)
                     }
-                    .accessibilityLabel("Error on line \(caretLine + 1): \(message)")
-                    .accessibilityIdentifier("caretLineError")
             }
         }
         .background(SumlineAppearance.canvas)

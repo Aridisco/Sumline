@@ -290,6 +290,27 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testFixWithSumToolsOnlyFollowsTheActiveError() {
+        let app = launchApp(arguments: ["-aiEnabled", "NO", "-errorBar", "YES"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("tickets = 10 EUR\nfuel = tic * 2\n// End")
+        let fix = app.buttons["Fix with SumTools"]
+        XCTAssertFalse(fix.exists)
+        editor.typeKey(.upArrow, modifierFlags: [])
+        XCTAssertTrue(fix.waitForExistence(timeout: 3))
+        fix.click()
+        let replace = app.buttons["Replace Line"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        XCTAssertTrue((editor.value as? String ?? "").contains("fuel = tic * 2"))
+        replace.click()
+        let corrected = NSPredicate { _, _ in (editor.value as? String ?? "").contains("fuel = tickets * 2") }
+        wait(for: [expectation(for: corrected, evaluatedWith: nil)], timeout: 3)
+    }
+
+    @MainActor
     func testUpdateECBUsesFakeRates() {
         for fails in ["NO", "YES"] {
             let app = launchApp(arguments: ["-uiTestECBFailure", fails,

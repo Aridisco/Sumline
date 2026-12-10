@@ -29,6 +29,7 @@ struct GhostTextEditor: NSViewRepresentable {
     /// Under the note's title: its summary and when it was edited.
     var titleCaption: String?
     var showsSectionNumbers = true
+    var errorRanges: [NSRange] = []
     /// The inspector's variable: its uses get a lime tint.
     var highlightedVariable: String?
 
@@ -75,6 +76,7 @@ struct GhostTextEditor: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? PredictiveTextView else { return }
         let coordinator = context.coordinator
+        textView.errorRanges = errorRanges
         if textView.textContainerInset.width != horizontalInset {
             textView.textContainerInset = NSSize(width: horizontalInset, height: textView.textContainerInset.height)
         }
@@ -706,6 +708,7 @@ final class PredictiveTextView: NSTextView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawHeadingDecorations()
+        drawErrorUnderlines(in: dirtyRect)
         if string.isEmpty, let textContainer {
             let padding = textContainer.lineFragmentPadding
             let origin = textContainerOrigin
@@ -733,6 +736,41 @@ final class PredictiveTextView: NSTextView {
             .foregroundColor: SumlineAppearance.ghostColor.withAlphaComponent(ghostOpacity)
         ]
         NSAttributedString(string: ghostReplacesLine ? "  → \(ghostText)" : ghostText, attributes: attributes).draw(at: point)
+    }
+
+    var errorRanges: [NSRange] = [] {
+        didSet { if oldValue != errorRanges { needsDisplay = true } }
+    }
+
+    private func drawErrorUnderlines(in dirtyRect: NSRect) {
+        guard !errorRanges.isEmpty, let layoutManager, let textContainer else { return }
+        layoutManager.ensureLayout(for: textContainer)
+        let origin = textContainerOrigin
+        let length = string.utf16.count
+        SumlineAppearance.errorColor.setStroke()
+        for range in errorRanges where range.length > 0 && NSMaxRange(range) <= length {
+            let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, _, fragment, _ in
+                let visible = NSIntersectionRange(glyphs, fragment)
+                guard visible.length > 0 else { return }
+                let bounds = layoutManager.boundingRect(forGlyphRange: visible, in: textContainer)
+                    .offsetBy(dx: origin.x, dy: origin.y)
+                guard bounds.intersects(dirtyRect) else { return }
+                let baseline = origin.y + line.minY + layoutManager.location(forGlyphAt: visible.location).y
+                let path = NSBezierPath()
+                path.lineWidth = 1.25
+                path.move(to: NSPoint(x: bounds.minX, y: baseline + 2.5))
+                var x = bounds.minX
+                while x < bounds.maxX {
+                    let end = min(x + 4, bounds.maxX)
+                    path.curve(to: NSPoint(x: end, y: baseline + 2.5),
+                               controlPoint1: NSPoint(x: x + 1, y: baseline + 0.75),
+                               controlPoint2: NSPoint(x: end - 1, y: baseline + 4.25))
+                    x = end
+                }
+                path.stroke()
+            }
+        }
     }
 
     func setContent(_ value: String) {

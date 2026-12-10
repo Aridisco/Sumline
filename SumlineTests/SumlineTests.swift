@@ -314,6 +314,20 @@ struct SumlineTests {
         #expect(!store.isUpdatingECB)
     }
 
+    @Test("Error ranges locate the original token and fall back to the expression")
+    func diagnosticRanges() throws {
+        let text = "# 🧾 Costs\n fuel: cost = \"per trip\" tic * 2 // leave the note alone\ncharge = 20 / 0"
+        let lines = engine.evaluate(document: text)
+        let ranges = CalculationLine.documentErrorRanges(lines)
+        #expect(ranges.count == 2)
+        let source = text as NSString
+        #expect(source.substring(with: try #require(ranges.first)) == "tic")
+        #expect(source.substring(with: try #require(ranges.last)) == "20 / 0")
+
+        let dependency = engine.evaluate(document: "fuel = 8 / 0\ntotal = fuel * 3")[1]
+        #expect((dependency.source as NSString).substring(with: try #require(dependency.errorRange)) == "fuel")
+    }
+
     @Test("The inspector launch setting can override its last state")
     func inspectorLaunchSetting() throws {
         let name = "SumlineInspectorTests-\(UUID())"
