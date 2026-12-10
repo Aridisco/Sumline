@@ -35,7 +35,9 @@ struct NoteCardView: View {
             }
         }
         .padding(.vertical, 5)
+        .foregroundStyle(SumlineAppearance.ink)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("\(note.title), modified \(note.modifiedAt.formatted(date: .abbreviated, time: .shortened)), \(lineCountLabel)\(total.map { ", total \($0)" } ?? "")")
     }
 
@@ -47,10 +49,13 @@ struct NoteCardView: View {
     }
 
     private var detail: some View {
-        Text("\(note.modifiedAt, format: .relative(presentation: .named)) · \(lineCountLabel)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
+        // Redraw every minute, or "now" would stay "now" until something else invalidates the row.
+        TimelineView(.everyMinute) { _ in
+            Text("\(note.modifiedAt, format: .relative(presentation: .named)) · \(lineCountLabel)")
+                .font(.caption)
+                .foregroundStyle(SumlineAppearance.inkSecondary)
+                .lineLimit(1)
+        }
     }
 
     @ViewBuilder

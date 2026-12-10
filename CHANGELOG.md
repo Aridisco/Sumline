@@ -16,12 +16,29 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Settings with General, AI and Behavior tabs; new app icon (2026-11-03).
 
 ### Changed
+- The line explanation sheet shows the line number, the note, the expression, numbered steps with the result on the right, the summary under "In words" and a Done button.
+- The extracted receipt sheet looks like a printed receipt: merchant at the top, items and totals with amounts aligned on the right with two decimals, and Cancel and Add to Note with their keys.
+- The AI proposal sheets (Suggested Fix, Suggestion to Review, Scenario to Review) use the same layout as the other sheets: title and reason at the top, the proposed lines in the editor font, and Cancel and the confirm button with their keys. Escape cancels. When the AI has no lines to offer, the sheet says so for every kind of proposal and Return or Escape closes it.
+- Settings group their options in named sections (Display, Exchange rates, Functions; Apple Intelligence, Suggestions, SumTools; Launch, Editor, Errors, Motion). Appearance, the SumTools effect and the sidebar at launch are segmented controls. Section notes and the suggestion delay value use the darker secondary ink, so they meet text contrast. With Apple Intelligence off, "Suggestions from" shows "Rules only", the source actually in use.
+- The menu bar icon is the Sumline "i" as a template symbol, so it follows the menu bar's light or dark look. VoiceOver names it "Sumline" instead of the image file name. Menu bar actions bring the open window forward instead of opening a new empty one.
+- The inspector's variable highlight is a small rounded chip around each use instead of a full-height block.
 - Use a rounded green highlight for selected text in the editor, with colors for light, dark and increased contrast.
 - Warm ivory and clay theme with serif headings; system sidebar and toolbar with Liquid Glass; plainer interface copy (2026-11-03).
 - Precise engine error messages, and lines that depend on a broken variable point at the line that broke (2026-11-03).
 - Obvious fixes work without AI and replace the broken line (2026-11-03).
 
 ### Fixed
+- In light mode, a SumTools tile you press now shows a dark accent border instead of a faint lime one.
+- In light mode, the ring around the selected template in the gallery now uses the dark accent, so you can see which template is selected.
+- The "modified" time in the notes sidebar now updates every minute instead of staying at "now".
+- In a narrow inspector, a long line in "Used in" or "In this note" now shortens its name or source text instead of cutting the value.
+- In a narrow inspector, a long total in the SumTools proposal receipt now keeps its value and shortens the label instead.
+- With a large editor text size, the results column widens so the total is no longer cut short ("4,700.9…").
+- VoiceOver names the completion list "Suggestions", and each name in it is a button that can be pressed to insert it.
+- In the completion list, VoiceOver now reads the selected name when you move with the arrows or the list narrows, and the selected row uses the editor selection color, so the typed part stays readable in dark mode.
+- The explanation sheet now closes with Escape, its Done button matches the other sheets, VoiceOver reads its header as a heading, and the "In words" box has a visible border.
+- VoiceOver reads each step of the explanation sheet as one text, and the result step now includes its value.
+- The extracted receipt shows a unit price as "@ 1.50 EUR" when the line total is missing, so it is no longer read as the total, and the paper keeps a border when Increase Contrast is on.
 - Skip hidden Markdown markers when moving the caret. Backspace at the start of a heading now removes its formatting and preserves the line break.
 - Keep the editor usable when the notes window is resized, and show long titles and their captions in the right order.
 - Keep the template preview and creation action in sync with search and categories. Adapt the gallery to narrow windows and keep keyboard navigation in view. Show receipt results for calculations that refer to template fields directly.

@@ -84,7 +84,9 @@ struct CalculatorDocumentView: View {
                         onCopy: copyResult
                     )
                     .background(alignment: .topLeading) { resultRules }
-                        .frame(width: min(190, max(92, geometry.size.width * (compact ? 0.29 : 0.36))))
+                        // The cap grows with the text size, so a larger total is not cut to "4,700.9…".
+                        .frame(width: min(190 * max(1, fontSize / SumlineSettings.defaultFontSize),
+                                          max(92, geometry.size.width * (compact ? 0.29 : 0.36))))
                 }
                 .background(alignment: .topLeading) {
                     activeLine(editorInset: editorInset)
@@ -155,8 +157,14 @@ struct CalculatorDocumentView: View {
 
     /// A line's band: the 32 pt row its text sits in the middle of (line spacing hangs below the text, so it moves up by half).
     /// Always a full row: the last line's fragment has no spacing under it and would give a shorter band.
-    private func band(_ frame: CGRect) -> (y: CGFloat, height: CGFloat) {
+    /// The title's fragment also holds its caption and the gap below, so its band follows the title font instead.
+    private func band(at index: Int) -> (y: CGFloat, height: CGFloat) {
+        let frame = lineFrames[index]
         let spacing = SumlineAppearance.editorLineSpacing(for: fontSize)
+        if index == 0, (review?.text ?? text).drop(while: \.isWhitespace).hasPrefix("#") {
+            let title = SumlineAppearance.naturalLineHeight(of: SumlineAppearance.titleFont(size: fontSize))
+            return (frame.minY - spacing / 2, title + spacing)
+        }
         return (frame.minY - spacing / 2, SumlineAppearance.editorLineHeight(for: fontSize))
     }
 
@@ -164,7 +172,7 @@ struct CalculatorDocumentView: View {
     private func activeLine(editorInset: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             if preview == nil, lineFrames.indices.contains(caretLine) {
-                let (y, height) = band(lineFrames[caretLine])
+                let (y, height) = band(at: caretLine)
                 Rectangle()
                     .fill(SumlineAppearance.sidebar)
                     .frame(height: height)
@@ -188,7 +196,7 @@ struct CalculatorDocumentView: View {
         return ZStack(alignment: .topLeading) {
             ForEach(changed, id: \.self) { index in
                 let removed = review?.rows[index].kind == .removed
-                let (y, height) = band(lineFrames[index])
+                let (y, height) = band(at: index)
                 Rectangle()
                     .fill((removed ? SumlineAppearance.error : SumlineAppearance.mark).opacity(0.08))
                     .frame(height: height)
@@ -228,7 +236,7 @@ struct CalculatorDocumentView: View {
         let failing = displayedLines.filter { $0.message != nil && $0.id != caretLine && $0.id < lineFrames.count }
         return ZStack(alignment: .topLeading) {
             ForEach(failing) { line in
-                let (y, height) = band(lineFrames[line.id])
+                let (y, height) = band(at: line.id)
                 Rectangle()
                     .fill(SumlineAppearance.error.opacity(0.08))
                     .frame(height: height)
@@ -251,7 +259,7 @@ struct CalculatorDocumentView: View {
             guard lineFrames.indices.contains(index) else { return nil }
             let line = sourceLines[index]
             if index > 0, line.trimmingCharacters(in: .whitespaces).hasPrefix("#") { return (lineFrames[index].minY + natural / 2).rounded() }
-            if NoteVariables.isAggregate(line) { return band(lineFrames[index]).y.rounded() }
+            if NoteVariables.isAggregate(line) { return band(at: index).y.rounded() }
             return nil
         }
         return ZStack(alignment: .topLeading) {

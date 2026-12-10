@@ -225,12 +225,20 @@ enum SumlineAppearance {
         .accessibilityHighContrastVibrantLight, .accessibilityHighContrastVibrantDark,
     ]
 
+    /// `-simulateIncreasedContrast YES` (DEBUG): the appearance handed to the color provider keeps the plain aqua name.
+    #if DEBUG
+    private static let simulatesIncreasedContrast = UserDefaults.standard.bool(forKey: "simulateIncreasedContrast")
+    #else
+    private static let simulatesIncreasedContrast = false
+    #endif
+
     private static func color(_ tone: Tone) -> NSColor {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             // `bestMatch` folds the high-contrast appearances into aqua/darkAqua, so read the name and the setting.
             let isContrast = highContrastNames.contains(appearance.name)
                 || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+                || simulatesIncreasedContrast
             return rgb(tone.value(dark: isDark, contrast: isContrast))
         }
     }

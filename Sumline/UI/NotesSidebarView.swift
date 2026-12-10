@@ -37,12 +37,14 @@ struct NotesSidebarView: View {
         .safeAreaInset(edge: .bottom) {
             Text(store.notes.count == 1 ? String(localized: "1 note") : String(localized: "\(store.notes.count) notes"))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SumlineAppearance.inkSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 248, max: 340)
+        // Without `.contain` the identifier is copied onto the counter in the inset.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notesSidebar")
     }
 

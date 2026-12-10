@@ -45,6 +45,7 @@ struct SumToolsPanel: View {
         .frame(width: 360)
         .foregroundStyle(SumlineAppearance.ink)
         .background(SumlineAppearance.sidebar)
+        .background(PopoverAccessibilityLabel(label: "SumTools"))
     }
 
     private var tools: some View {
@@ -55,6 +56,7 @@ struct SumToolsPanel: View {
                     .accessibilityHidden(true)
                 TextField(SumTool.describe.title, text: $request)
                     .textFieldStyle(.plain)
+                    .accessibilityLabel(SumTool.describe.title)
                     .onSubmit { if request.isEmpty == false { onRun(.describe) } }
                 if running == .describe { ProgressView().controlSize(.small) }
             }
@@ -119,7 +121,7 @@ struct SumToolsPanel: View {
     }
 }
 
-/// A tool in the popover: a hairline tile on the editor's ground, the lime mark under the pointer's press.
+/// A tool in the popover: a hairline tile on the editor's ground, the accent ring under the pointer's press (lime mark is ~2:1 on white).
 private struct SumToolTileStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -127,8 +129,23 @@ private struct SumToolTileStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(SumlineAppearance.ink)
             .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
-            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(configuration.isPressed ? SumlineAppearance.mark : SumlineAppearance.hairline))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(configuration.isPressed ? SumlineAppearance.accent : SumlineAppearance.hairline))
             .contentShape(.rect(cornerRadius: SumlineAppearance.Radius.medium))
             .opacity(isEnabled ? 1 : 0.4)
+    }
+}
+
+/// Names the AppKit popover window, which SwiftUI's `.popover` leaves without a description for VoiceOver.
+private struct PopoverAccessibilityLabel: NSViewRepresentable {
+    let label: String
+
+    func makeNSView(context: Context) -> NSView { Probe(label: label) }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class Probe: NSView {
+        let label: String
+        init(label: String) { self.label = label; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() { window?.setAccessibilityLabel(label) }
     }
 }

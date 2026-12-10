@@ -1160,3 +1160,17 @@ struct TemplateAndExportTests {
         """)
     }
 }
+
+@Suite(.serialized)
+struct SettingsFlagTests {
+    /// `-aiEnabled NO` on the command line arrives as the string "NO", not a Bool.
+    @Test func aiFlagReadsStringValuesFromLaunchArguments() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: SumlineSettings.aiEnabledKey)
+        defer { defaults.set(saved, forKey: SumlineSettings.aiEnabledKey) }
+        defaults.set("NO", forKey: SumlineSettings.aiEnabledKey)
+        #expect(SumlineSettings.isAIEnabled == false)
+        defaults.removeObject(forKey: SumlineSettings.aiEnabledKey)
+        #expect(SumlineSettings.isAIEnabled)
+    }
+}

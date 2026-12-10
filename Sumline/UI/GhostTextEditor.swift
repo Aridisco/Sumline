@@ -374,7 +374,14 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
                }) == true {
                 return
             }
-            super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: range, color: color)
+            guard let container = textContainers.first, matches(color, SumlineAppearance.inspectedVariableFillColor) else {
+                super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: range, color: color)
+                return
+            }
+            // A chip around the text, not the full line fragment AppKit hands over.
+            for rect in UnsafeBufferPointer(start: rectArray, count: rectCount) where !rect.isEmpty {
+                drawSelection(in: rect, container: container, radius: SumlineAppearance.Radius.small)
+            }
             return
         }
 
@@ -392,7 +399,7 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         }
     }
 
-    private func drawSelection(in rect: NSRect, container: NSTextContainer) {
+    private func drawSelection(in rect: NSRect, container: NSTextContainer, radius fixedRadius: CGFloat? = nil) {
         let font = selectionFont(for: rect, in: container)
         let padding = min(7, font.pointSize / 4)
         let height = min(rect.height, defaultLineHeight(for: font) + 6)
@@ -400,7 +407,7 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         let left = max(drawingOrigin.x, rect.minX - padding)
         let top = max(drawingOrigin.y, rect.minY - lift)
         let highlight = NSRect(x: left, y: top, width: rect.maxX + padding - left, height: height)
-        let radius = min(7, highlight.height / 2)
+        let radius = min(fixedRadius ?? SumlineAppearance.Radius.medium, highlight.height / 2)
         NSBezierPath(roundedRect: highlight, xRadius: radius, yRadius: radius).fill()
     }
 

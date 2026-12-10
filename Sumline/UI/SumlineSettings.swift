@@ -59,7 +59,8 @@ nonisolated enum SumlineSettings {
     nonisolated static var functionLibrary: String { UserDefaults.standard.string(forKey: functionLibraryKey) ?? "" }
 
     /// Read outside SwiftUI views (the AI service); a missing value means the default, on.
-    nonisolated static var isAIEnabled: Bool { UserDefaults.standard.object(forKey: aiEnabledKey) as? Bool ?? true }
+    // bool(forKey:) also reads "NO" from a launch argument, which `as? Bool` treats as missing.
+    nonisolated static var isAIEnabled: Bool { UserDefaults.standard.object(forKey: aiEnabledKey) == nil || UserDefaults.standard.bool(forKey: aiEnabledKey) }
 
     @MainActor static func apply(appearance: String) {
         NSApp.appearance = switch appearance {
@@ -102,28 +103,33 @@ private struct GeneralSettings: View {
     private var libraryProblems: [String] {
         CalculatorEngine(functionLibrary: "").evaluate(document: functionLibrary).compactMap { line in
             let text = CalculatorEngine.calculableText(of: line.source)
-            if let message = line.message, UserFunction.definition(in: text) != nil { return "Line \(line.id + 1): \(message)" }
-            return text.isEmpty || UserFunction.definition(in: text) != nil ? nil : "Line \(line.id + 1) isn’t a definition like f(x) = …"
+            if let message = line.message, UserFunction.definition(in: text) != nil { return String(localized: "Line \(line.id + 1): \(message)") }
+            return text.isEmpty || UserFunction.definition(in: text) != nil ? nil : String(localized: "Line \(line.id + 1) isn’t a definition like f(x) = …")
         }
     }
 
     var body: some View {
         Form {
-            Picker("Appearance", selection: $appearance) {
-                Text("System").tag("system")
-                Text("Light").tag("light")
-                Text("Dark").tag("dark")
+            Section("Display") {
+                Picker("Appearance", selection: $appearance) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                Stepper("Font size: \(Int(fontSize)) pt", value: $fontSize, in: 10...24)
+                Stepper("Decimal places: \(precision)", value: $precision, in: 0...10)
+                Picker("Number notation", selection: $notation) {
+                    Text("Standard").tag(NumberNotation.standard.rawValue)
+                    Text("Scientific").tag(NumberNotation.scientific.rawValue)
+                    Text("Engineering").tag(NumberNotation.engineering.rawValue)
+                }
+                TextField("1 em in px", value: $emPixels, format: .number)
+                TextField("Screen density (ppi)", value: $ppi, format: .number)
             }
-            Stepper("Decimal places: \(precision)", value: $precision, in: 0...10)
-            Picker("Number notation", selection: $notation) {
-                Text("Standard").tag(NumberNotation.standard.rawValue)
-                Text("Scientific").tag(NumberNotation.scientific.rawValue)
-                Text("Engineering").tag(NumberNotation.engineering.rawValue)
+            Section("Exchange rates") {
+                Text(rates.current.summary)
             }
-            Stepper("Font size: \(Int(fontSize)) pt", value: $fontSize, in: 10...24)
-            TextField("1 em in px", value: $emPixels, format: .number)
-            TextField("Screen density (ppi)", value: $ppi, format: .number)
-            LabeledContent("Exchange rates", value: rates.current.summary)
             Section {
                 TextEditor(text: $functionLibrary)
                     .font(.body.monospaced())
@@ -137,6 +143,8 @@ private struct GeneralSettings: View {
                 Text("Functions")
             } footer: {
                 Text("One per line, like vat(x) = x * 1.22. Every note can use them; a note’s own definition wins.")
+                    // Both levels: the grouped Form shows footers at the secondary level of the style.
+                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
             }
         }
         .settingsFormStyle()
@@ -158,12 +166,16 @@ private struct AISettings: View {
         Form {
             Section {
                 Toggle("Use Apple Intelligence", isOn: $aiEnabled)
+            } header: {
+                Text("Apple Intelligence")
             } footer: {
                 Text("When off, fixes and suggestions come only from Sumline’s own rules.")
+                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
             }
-            Section("Inline suggestions") {
+            Section("Suggestions") {
                 Toggle("Show gray suggestions (Tab to accept)", isOn: $inlineSuggestions)
-                Picker("Suggestions from", selection: $inlineSource) {
+                // With Apple Intelligence off, show the source actually in use.
+                Picker("Suggestions from", selection: aiEnabled ? $inlineSource : .constant("rules")) {
                     Text("Apple Intelligence and rules").tag("aiAndRules")
                     Text("Rules only").tag("rules")
                 }
@@ -178,6 +190,7 @@ private struct AISettings: View {
                         Text("\(delay.formatted(.number.precision(.fractionLength(2)))) s")
                             .monospacedDigit()
                             .frame(width: 48, alignment: .trailing)
+                            .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
                     }
                 }
                 .disabled(inlineSuggestions == false)
@@ -187,6 +200,7 @@ private struct AISettings: View {
                     Text("Lime").tag("terracotta")
                     Text("Multicolor").tag("multicolor")
                 }
+                .pickerStyle(.segmented)
                 Picker("Speed", selection: $speed) {
                     Text("Short").tag(TextWaveTiming.Speed.short.rawValue)
                     Text("Medium").tag(TextWaveTiming.Speed.medium.rawValue)
@@ -216,12 +230,13 @@ private struct BehaviorSettings: View {
 
     var body: some View {
         Form {
-            Section("Window") {
+            Section("Launch") {
                 Picker("Sidebar at launch", selection: $sidebarAtLaunch) {
                     Text("Closed").tag("closed")
                     Text("Open").tag("open")
                     Text("As I left it").tag("last")
                 }
+                .pickerStyle(.segmented)
                 Toggle("Show Sumline in the menu bar", isOn: $menuBarIcon)
                 Toggle("Open Sumline with ⌃⌥N from anywhere", isOn: $globalHotKey)
             }
@@ -232,6 +247,7 @@ private struct BehaviorSettings: View {
                 Text("Editor")
             } footer: {
                 Text("A list of variables, units and functions. Press F5 to open it yourself. While it shows, gray suggestions wait.")
+                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
             }
             Section("Errors") {
                 Toggle("Tint lines that have an error", isOn: $errorHighlight)
@@ -239,8 +255,11 @@ private struct BehaviorSettings: View {
             }
             Section {
                 Toggle("Animations", isOn: $animations)
+            } header: {
+                Text("Motion")
             } footer: {
                 Text("With Reduce Motion on in System Settings, Sumline only fades.")
+                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
             }
         }
         .settingsFormStyle()

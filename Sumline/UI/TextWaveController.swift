@@ -52,7 +52,7 @@ final class TextWaveController {
     func play(ranges: [NSRange]) {
         finish()
         let defaults = UserDefaults.standard
-        guard defaults.object(forKey: SumlineSettings.animationsKey) as? Bool ?? true,
+        guard defaults.object(forKey: SumlineSettings.animationsKey) == nil || defaults.bool(forKey: SumlineSettings.animationsKey),
               let textView, let layoutManager = textView.layoutManager, let textContainer = textView.textContainer,
               let storage = textView.textStorage, let window = textView.window else { return }
         var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

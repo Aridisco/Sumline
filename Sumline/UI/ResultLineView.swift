@@ -24,9 +24,9 @@ struct ResultLineView: View {
             return Text(text).font(number).foregroundStyle(color)
         }
         let unit = Font(SumlineAppearance.editorFont(size: (size * 0.67).rounded()) as CTFont)
-        return Text(text[..<split]).font(number).foregroundStyle(color)
-            + Text(" " + text[text.index(after: split)...]).font(unit).foregroundStyle(isTotal ? color : SumlineAppearance.inkSecondary)
-                .baselineOffset((size * 0.35).rounded())
+        let unitText = Text(" \(text[text.index(after: split)...])").font(unit)
+            .foregroundStyle(isTotal ? color : SumlineAppearance.inkSecondary).baselineOffset((size * 0.35).rounded())
+        return Text("\(Text(text[..<split]).font(number).foregroundStyle(color))\(unitText)")
     }
 
     private var fade: Animation? { animations ? .easeOut(duration: 0.18) : nil }

@@ -37,19 +37,22 @@ struct ContentView: View {
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .frame(minWidth: 460, minHeight: 460)
             .onChange(of: globalHotKey, initial: true) {
-                GlobalHotKey.shared.onPress = { [openWindow] in
-                    NSApp.activate()
-                    if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
-                        window.makeKeyAndOrderFront(nil)
-                    } else {
-                        openWindow(id: "main")
-                    }
-                }
+                GlobalHotKey.shared.onPress = { [openWindow] in showMainWindow(openWindow) }
                 GlobalHotKey.shared.setEnabled(globalHotKey)
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 store.flush()
             }
+    }
+}
+
+/// Brings the open main window to the front, opening one only when there is none.
+func showMainWindow(_ openWindow: OpenWindowAction) {
+    NSApp.activate()
+    if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+        window.makeKeyAndOrderFront(nil)
+    } else {
+        openWindow(id: "main")
     }
 }
 

@@ -68,7 +68,7 @@ struct CalculatorWorkspaceView: View {
             CalculatorDocumentView(
                 note: store.selectedNote,
                 onTextChange: store.updateSelected,
-                onExplain: explain,
+                onExplain: { explain($0, $1, $2, context: store.selectedNote?.title ?? "") },
                 onCorrect: correct,
                 preview: $sumToolsPreview,
                 showsInspector: $showsInspector,
@@ -126,6 +126,23 @@ struct CalculatorWorkspaceView: View {
             // Settings › Behavior: closed (default), open, or as it was when the app last quit.
             if sidebarAtLaunch == "open" || sidebarAtLaunch == "last" && lastSidebarOpen { columnVisibility = .all }
             consumePendingClipboardRequest()
+            #if DEBUG
+            // `-uiTestReceipt YES` in UI tests: the receipt sheet with fixed data, without the file picker or the model.
+            if ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] == "1", UserDefaults.standard.bool(forKey: "uiTestReceipt") {
+                sheet = WorkspaceSheet(.receipt(SumlineReceipt(
+                    merchant: "Café Nord", currency: "EUR", subtotal: 18.6, tax: 4.09, total: 22.69,
+                    items: [.init(name: "Espresso", quantity: 2, unitPrice: 1.5, total: 3),
+                            .init(name: "Croissant", quantity: 3, unitPrice: 2.2, total: 6.6),
+                            .init(name: "Lunch menu", quantity: 1, unitPrice: 9, total: 9)])))
+            }
+            // `-uiTestProposal YES`: the proposal sheet with fixed lines, without the model.
+            if ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] == "1", UserDefaults.standard.bool(forKey: "uiTestProposal") {
+                sheet = WorkspaceSheet(.proposal(SumlineProposal(
+                    lines: ["discount = 5% of net", "to invoice: sum - discount"],
+                    rationale: "Adds a 5% discount on the net amount and subtracts it from the total.",
+                    source: .localFallback), title: "Suggestion to Review", destination: .append))
+            }
+            #endif
         }
         .onChange(of: columnVisibility) {
             lastSidebarOpen = columnVisibility != .detailOnly
@@ -171,8 +188,8 @@ struct CalculatorWorkspaceView: View {
                     case let .replaceLine(index, original): replaceLine(index, original: original, with: proposal.lines)
                     }
                 }
-            case let .explanation(explanation):
-                SumlineExplanationSheet(explanation: explanation)
+            case let .explanation(explanation, line, context):
+                SumlineExplanationSheet(explanation: explanation, line: line, context: context)
             case let .receipt(receipt):
                 SumlineReceiptSheet(receipt: receipt) { store.appendToSelected(SumlineReceiptNoteFormatter.source(for: receipt)) }
             }
@@ -196,6 +213,7 @@ struct CalculatorWorkspaceView: View {
             } label: {
                 Label("Notes", image: "IconNotes")
             }
+            .buttonStyle(SumlineToolbarButtonStyle())
             .help("Show or hide notes (⌃⌘S)")
             .accessibilityIdentifier("toggleNotes")
         }
@@ -209,18 +227,26 @@ struct CalculatorWorkspaceView: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
-        ToolbarItem {
+        ToolbarItem { toolbarActions }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem { InspectorToggle(isPresented: $showsInspector) }
+        .sharedBackgroundVisibility(.hidden)
+    }
+
+    /// New, SumTools and More in one toolbar item of fixed width: the toolbar cannot animate its own items, so the
+    /// item stays put and the actions slide inside it as the inspector opens and closes.
+    private var toolbarActions: some View {
+        HStack(spacing: 2) {
             Button(action: newNote) {
                 Label("New Calculation", image: "IconNewNote")
             }
+            .buttonStyle(SumlineToolbarButtonStyle())
             .accessibilityIdentifier("newCalculation")
             .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
-        }
-        .sharedBackgroundVisibility(.hidden)
-        ToolbarItem {
             Button(action: openSumTools) {
                 Label("SumTools", image: "SumTools")
             }
+            .buttonStyle(SumlineToolbarButtonStyle(isOn: showingSumTools))
             .help("SumTools (⌘J)")
             .accessibilityIdentifier("sumTools")
             .popover(isPresented: $showingSumTools, arrowEdge: .bottom) {
@@ -240,9 +266,6 @@ struct CalculatorWorkspaceView: View {
                     onClose: { showingSumTools = false }
                 )
             }
-        }
-        .sharedBackgroundVisibility(.hidden)
-        ToolbarItem {
             Menu {
                 Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
                 Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
@@ -260,33 +283,18 @@ struct CalculatorWorkspaceView: View {
             } label: {
                 Label("More", image: "IconMore")
             }
+            .menuStyle(.button)
+            .buttonStyle(SumlineToolbarButtonStyle())
             .menuIndicator(.hidden)
             .accessibilityIdentifier("moreActions")
         }
-        .sharedBackgroundVisibility(.hidden)
-        // One toolbar spans the window: this gap keeps the document's actions over the editor and leaves the
-        // inspector's toggle above its column, as in the design.
-        if showsInspector, windowWidth >= 800 {
-            ToolbarItem {
-                Color.clear.frame(width: Self.inspectorWidth - 30, height: 1).accessibilityHidden(true)
-            }
-            .sharedBackgroundVisibility(.hidden)
-        }
-        ToolbarItem {
-            Button { showsInspector.toggle() } label: {
-                Label("Inspector", image: "IconInspector")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(showsInspector ? SumlineAppearance.accent : SumlineAppearance.inkSecondary)
-            .frame(width: 32, height: 28)
-            .background(showsInspector ? SumlineAppearance.selection.opacity(0.16) : .clear, in: Capsule())
-            .keyboardShortcut("i", modifiers: [.command, .option])
-            .help(showsInspector ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
-            .accessibilityAddTraits(showsInspector ? .isSelected : [])
-            .accessibilityIdentifier("toggleInspector")
-        }
-        .sharedBackgroundVisibility(.hidden)
+        .padding(.trailing, inspectorGap)
+        .frame(width: 120 + (windowWidth >= 800 ? Self.inspectorWidth : 0), alignment: .trailing)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: inspectorGap)
     }
+
+    /// How far the actions sit left of the window's trailing edge so that they stay over the editor.
+    private var inspectorGap: CGFloat { showsInspector && windowWidth >= 800 ? Self.inspectorWidth - 44 : 0 }
 
     private static let inspectorWidth: CGFloat = 296
 
@@ -433,8 +441,10 @@ struct CalculatorWorkspaceView: View {
         }
     }
 
-    private func explain(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine]) {
-        ai.explain(line: line, document: snapshot(text: text, lines: lines)) { explanation in sheet = WorkspaceSheet(.explanation(explanation)) }
+    private func explain(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine], context: String) {
+        ai.explain(line: line, document: snapshot(text: text, lines: lines)) { explanation in
+            sheet = WorkspaceSheet(.explanation(explanation, line: line, context: context))
+        }
     }
 
     private func startRename(_ note: Note) {
@@ -481,7 +491,7 @@ struct CalculatorWorkspaceView: View {
         case .note: store.appendToSelected(text)
         case .explain:
             let line = CalculatorEngine(rates: rates.current).evaluate(document: text).first ?? CalculationLine(id: 0, source: text, result: nil, message: "Nessun risultato deterministico disponibile.")
-            explain(line, text, [line])
+            explain(line, text, [line], context: String(localized: "Clipboard"))
         case .scenario:
             ai.propose(request: "Create a non-destructive scenario from: \(text)", document: snapshot()) { proposal in
                 sheet = WorkspaceSheet(.proposal(proposal, title: "Scenario to Review", destination: .scenarioCopy))
@@ -498,7 +508,7 @@ private enum ProposalDestination {
     case scenarioCopy
     case replaceLine(Int, original: String)
 
-    var confirmTitle: String {
+    var confirmTitle: LocalizedStringResource {
         switch self {
         case .append: "Insert"
         case .scenarioCopy: "Create Scenario"
@@ -510,8 +520,8 @@ private enum ProposalDestination {
 /// The one sheet the workspace can show at a time.
 private struct WorkspaceSheet: Identifiable {
     enum Kind {
-        case proposal(SumlineProposal, title: String, destination: ProposalDestination)
-        case explanation(SumlineExplanation)
+        case proposal(SumlineProposal, title: LocalizedStringResource, destination: ProposalDestination)
+        case explanation(SumlineExplanation, line: CalculationLine, context: String)
         case receipt(SumlineReceipt)
     }
 

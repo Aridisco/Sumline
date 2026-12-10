@@ -21,6 +21,7 @@ final class CompletionPopup {
         let names = Array(candidates.prefix(Self.maxRows))
         guard names.isEmpty == false else { return hide() }
         let wasVisible = isVisible
+        let previousTop = wasVisible ? rows.first?.candidate : nil
         // Rows sit 4 pt in, so their medium corners stay concentric with the panel's large ones.
         let inset = SumlineAppearance.Radius.large - SumlineAppearance.Radius.medium, textInset: CGFloat = 10, hint: CGFloat = 22
         let rowHeight = ceil(font.ascender - font.descender) + 10
@@ -60,7 +61,10 @@ final class CompletionPopup {
         }
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
 
-        guard wasVisible == false else { return }
+        guard wasVisible == false else {
+            if previousTop != names[0] { announce(names[0]) } // the list narrowed to a new first name
+            return
+        }
         window.addChildWindow(panel, ordered: .above)
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.alphaValue = 1
@@ -72,10 +76,14 @@ final class CompletionPopup {
             }
         }
         panel.orderFront(nil)
-        if NSWorkspace.shared.isVoiceOverEnabled {
-            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                                 userInfo: [.announcement: String(localized: "\(names[0]), suggestion. Press Tab to accept.")])
-        }
+        announce(names[0])
+    }
+
+    /// Focus stays in the editor, so VoiceOver hears the selected name only through an announcement.
+    private func announce(_ name: String) {
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: String(localized: "\(name), suggestion. Press Tab to accept.")])
     }
 
     func move(by step: Int) {
@@ -84,6 +92,7 @@ final class CompletionPopup {
         selected = (selected + step + rows.count) % rows.count
         rows[selected].isSelected = true
         hasNavigated = true
+        announce(rows[selected].candidate)
     }
 
     func hide() {
@@ -100,6 +109,7 @@ private final class CompletionPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
+        setAccessibilityLabel(String(localized: "Suggestions"))
     }
 
     override var canBecomeKey: Bool { false }
@@ -107,7 +117,7 @@ private final class CompletionPanel: NSPanel {
 }
 
 /// One name: the typed part dimmed, the rest in full ink; the selected row is a lime band with a ⇥ hint.
-private final class CompletionRow: NSView {
+private final class CompletionRow: NSView, NSAccessibilityButton {
     let candidate: String
     private let typed: String
     private let font: NSFont
@@ -125,8 +135,14 @@ private final class CompletionRow: NSView {
         self.font = font
         super.init(frame: frame)
         setAccessibilityElement(true)
-        setAccessibilityRole(.menuItem)
+        setAccessibilityRole(.button)
         setAccessibilityLabel(candidate)
+        setAccessibilityEnabled(true)
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick()
+        return true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -137,7 +153,7 @@ private final class CompletionRow: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         if isSelected {
-            SumlineAppearance.selectionColor.withAlphaComponent(0.16).setFill()
+            SumlineAppearance.editorSelectionFillColor.setFill() // the 16% lime left the dimmed prefix at 4.45:1 in dark mode
             NSBezierPath(roundedRect: bounds, xRadius: SumlineAppearance.Radius.medium, yRadius: SumlineAppearance.Radius.medium).fill()
         }
         let primary = SumlineAppearance.inkColor

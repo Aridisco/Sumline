@@ -67,6 +67,7 @@ struct TemplateGalleryView: View {
                     .textFieldStyle(.plain)
                     // The sheet opens with focus here: Return still does what the main button does.
                     .onSubmit(primaryAction)
+                    .accessibilityLabel("Search templates")
                     .accessibilityIdentifier("templateSearch")
             }
             .padding(.horizontal, 10)
@@ -125,6 +126,7 @@ struct TemplateGalleryView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("New from template")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
             ScrollViewReader { scroll in
@@ -134,6 +136,8 @@ struct TemplateGalleryView: View {
                     }
                     .padding(.horizontal, isCompact ? 12 : 20)
                     .padding(.bottom, 20)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Templates")
                 }
                 .focusable()
                 .focused($gridFocused)
@@ -195,7 +199,7 @@ struct TemplateGalleryView: View {
             }
             .environment(\.colorScheme, .light)
             .foregroundStyle(SumlineAppearance.ink)
-            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(SumlineAppearance.selection, lineWidth: 2).padding(-4).opacity(isOn ? 1 : 0))
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(SumlineAppearance.accent, lineWidth: 2).padding(-4).opacity(isOn ? 1 : 0))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -225,6 +229,7 @@ struct TemplateGalleryView: View {
                     .textFieldStyle(.plain)
                     .onSubmit(generate)
                     .disabled(generating != nil)
+                    .accessibilityLabel("Describe a template to generate")
                 if generating != nil {
                     ProgressView().controlSize(.small).accessibilityLabel("Generating a template")
                 }

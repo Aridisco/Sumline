@@ -58,9 +58,13 @@ struct SumlineApp: App {
                 .environment(rates)
         }
 
-        MenuBarExtra("Sumline", systemImage: "function", isInserted: $menuBarIcon) {
+        MenuBarExtra(isInserted: $menuBarIcon) {
             SumlineMenuBarActions()
                 .environment(commandCenter)
+        } label: {
+            // The title-and-image initializer names the status item after the asset ("MenuBarSymbol").
+            Image("MenuBarSymbol")
+                .accessibilityLabel("Sumline")
         }
     }
 }
@@ -70,19 +74,19 @@ private struct SumlineMenuBarActions: View {
     @Environment(SumlineCommandCenter.self) private var commandCenter
 
     var body: some View {
-        Button("Turn Clipboard into Calculation", systemImage: "text.badge.plus") {
+        Button("Turn Clipboard into Calculation") {
             perform(.calculation)
         }
         .keyboardShortcut("k", modifiers: [.command, .option])
-        Button("Add Clipboard to Note", systemImage: "note.text") {
+        Button("Add Clipboard to Note") {
             perform(.note)
         }
         .keyboardShortcut("v", modifiers: [.command, .option])
-        Button("Explain Clipboard", systemImage: "text.magnifyingglass") {
+        Button("Explain Clipboard") {
             perform(.explain)
         }
         .keyboardShortcut("e", modifiers: [.command, .option])
-        Button("Create Scenario from Clipboard", systemImage: "arrow.triangle.branch") {
+        Button("Create Scenario from Clipboard") {
             perform(.scenario)
         }
         .keyboardShortcut("s", modifiers: [.command, .option])
@@ -90,7 +94,6 @@ private struct SumlineMenuBarActions: View {
 
     private func perform(_ action: SumlineClipboardAction) {
         commandCenter.request(action)
-        openWindow(id: "main")
-        NSApplication.shared.activate()
+        showMainWindow(openWindow)
     }
 }

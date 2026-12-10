@@ -87,7 +87,7 @@ struct SumToolsProposalView: View {
         HStack {
             Text(label)
             Spacer(minLength: 8)
-            Text(value).lineLimit(1).minimumScaleFactor(0.8)
+            Text(value).lineLimit(1).minimumScaleFactor(0.8).layoutPriority(1)
         }
         .font(mono(13, strong ? .semibold : .regular))
         .padding(.vertical, 2)

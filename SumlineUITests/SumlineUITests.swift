@@ -360,4 +360,34 @@ final class SumlineUITests: XCTestCase {
         wait(for: [expectation(for: applied, evaluatedWith: nil)], timeout: 3)
         XCTAssertFalse(apply.exists)
     }
+
+    /// Screenshots for design/redesign/checklist.md. Skipped unless a run sets SHOT_NAME (and optionally SHOT_ARGS,
+    /// space-separated launch arguments), e.g. TEST_RUNNER_SHOT_NAME=A-dark TEST_RUNNER_SHOT_ARGS="-AppleInterfaceStyle Dark".
+    @MainActor
+    func testRedesignScreenshot() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let name = environment["SHOT_NAME"] else { throw XCTSkip("SHOT_NAME not set") }
+        let extraArguments = (environment["SHOT_ARGS"] ?? "").split(separator: " ").map(String.init)
+        let app = launchApp(arguments: ["-completionList", "NO"] + extraArguments)
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeText("""
+        # Expenses
+        flights = 2 * 189 EUR
+        hotel = 3 * 120 EUR
+        tram = 6 * 3.10 EUR
+        dinners = 3 * 2 * 28 EUR
+        // tips and surprises
+        extra = 10% of (flights + hotel)
+        total = sum
+        each = total / 2
+        """)
+        XCTAssertTrue(app.descendants(matching: .any)["result-0"].waitForExistence(timeout: 2))
+
+        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

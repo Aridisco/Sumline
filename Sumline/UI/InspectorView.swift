@@ -32,10 +32,13 @@ struct InspectorView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(SumlineAppearance.ink)
         }
         .ignoresSafeArea(.container, edges: .top)
         .safeAreaInset(edge: .bottom) { shortcuts }
         .background(SumlineAppearance.sidebar)
+        // One container carries the identifier; without it SwiftUI copies it onto the shortcut texts.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inspector")
     }
 
@@ -67,7 +70,8 @@ struct InspectorView: View {
                     HStack(spacing: 8) {
                         Text(label).lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(value(at: line) ?? "").foregroundStyle(SumlineAppearance.inkSecondary).lineLimit(1)
+                        // The value keeps its width; a long source line truncates first.
+                        Text(value(at: line) ?? "").foregroundStyle(SumlineAppearance.inkSecondary).lineLimit(1).layoutPriority(1)
                     }
                     .font(mono(13))
                     .padding(.horizontal, 10)
@@ -99,6 +103,7 @@ struct InspectorView: View {
                         Text(value(at: definition.line) ?? "—")
                             .font(mono(13))
                             .foregroundStyle(SumlineAppearance.inkSecondary)
+                            .layoutPriority(1)
                     }
                     .lineLimit(1)
                     .contentShape(Rectangle())
@@ -126,7 +131,10 @@ struct InspectorView: View {
             KeyCap(key: keys).foregroundStyle(SumlineAppearance.ink)
             Text(action)
         }
-        .accessibilityElement(children: .combine)
+        // The key cap is hidden on its own, so the keys go into the label.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(action) + Text(verbatim: ", \(keys)"))
+        .accessibilityAddTraits(.isStaticText)
     }
 
     private var rule: some View {

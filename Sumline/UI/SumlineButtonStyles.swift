@@ -28,6 +28,49 @@ struct SumlineSecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Toolbar icons without glass. Hover, press and the "on" state fill a rectangle concentric with the window's corner.
+struct SumlineToolbarButtonStyle: ButtonStyle {
+    var isOn = false
+    @State private var isHovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .foregroundStyle(isOn ? SumlineAppearance.accent : SumlineAppearance.inkSecondary)
+            .frame(width: 36, height: 36) // 24 pt icon + 6 pt around it
+            // The window's corner is about 16 pt and the button sits 6 pt in from it: 16 − 6 = 10 keeps them concentric.
+            .background(fill(pressed: configuration.isPressed), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+            // The toolbar centres its items 26 pt down; holding the button to the top of a 40 pt row puts it 6 pt from the edge.
+            .frame(height: 40, alignment: .top)
+            .onHover { isHovering = $0 }
+    }
+
+    private func fill(pressed: Bool) -> Color {
+        if isOn { return SumlineAppearance.selection.opacity(pressed ? 0.24 : 0.16) }
+        return SumlineAppearance.ink.opacity(pressed ? 0.12 : isHovering ? 0.07 : 0)
+    }
+}
+
+/// Shows or hides the inspector. Sits in the window toolbar while the inspector is closed and in the inspector's
+/// own toolbar while it is open, so the actions over the editor travel with the column as it opens and closes.
+struct InspectorToggle: View {
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        Button { isPresented.toggle() } label: {
+            Label("Inspector", image: "IconInspector")
+        }
+        .buttonStyle(SumlineToolbarButtonStyle(isOn: isPresented))
+        // The system leaves less room on the right than above; this evens them so the corner stays concentric.
+        .padding(.trailing, 2)
+        .keyboardShortcut("i", modifiers: [.command, .option])
+        .help(isPresented ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
+        .accessibilityAddTraits(isPresented ? .isSelected : [])
+        .accessibilityIdentifier("toggleInspector")
+    }
+}
+
 /// A key cap inside a button label (`↩`, `esc`).
 struct KeyCap: View {
     let key: String
