@@ -54,6 +54,7 @@ note text ─► Tokenizer ─► ExpressionParser ─► CalculatorEngine ─�
 - `Application Support/Sumline/notes.json` stores notes and folders in one archive inside the app container. Writes are atomic and edits are debounced by 500 ms. The previous array of notes remains readable and is updated on the next save. Notes with missing metadata decode with defaults. An unreadable archive is moved to `notes.unreadable-*.json` before any write, and a failed recovery move blocks saves for that session.
 - User templates in `Application Support/Sumline/templates.json`; the 13 built-in templates are data in `Sumline/Templates/BuiltInTemplates.json`.
 - Settings in `UserDefaults`.
+- `NoteSpotlightIndex` reconciles note titles and tags with a private Core Spotlight index on launch and after successful saves. The note UUID routes a Spotlight result back to its note. Tests leave the system index alone.
 - Document type `.sumline` (`com.arielefumagalli.sumline.note`, conforms to `public.plain-text`).
 - PDF export previews a snapshot of the selected note's calculated results. `NoteReceipt` supplies the text copy, and `NoteExport.receiptView` is used both in the preview and for the paginated PDF. Printing uses the full note.
 

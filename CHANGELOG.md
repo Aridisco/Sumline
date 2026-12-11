@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Find note titles and tags in Spotlight and open the matching note in Sumline.
 - Organize notes in folders, filter by tag, and pin notes to the top of the sidebar.
 - Preview the note receipt before exporting it as a PDF, or copy its calculated rows as plain text.
 - Empty notes rotate through four example calculations. Screen readers can read the example as editor help.

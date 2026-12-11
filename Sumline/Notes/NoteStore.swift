@@ -8,6 +8,7 @@ final class NoteStore {
     @ObservationIgnored private let fileURL: URL
     @ObservationIgnored private let selectionDefaults: UserDefaults?
     @ObservationIgnored private let canSave: Bool
+    @ObservationIgnored private let onSave: (([Note]) -> Void)?
     var notes: [Note]
     private(set) var folders: [NoteFolder]
     var selectedID: UUID? {
@@ -24,9 +25,10 @@ final class NoteStore {
         URL.applicationSupportDirectory.appending(path: "Sumline/notes.json")
     }
 
-    init(fileURL: URL = NoteStore.defaultFileURL, selectionDefaults: UserDefaults? = nil) {
+    init(fileURL: URL = NoteStore.defaultFileURL, selectionDefaults: UserDefaults? = nil, onSave: (([Note]) -> Void)? = nil) {
         self.fileURL = fileURL
         self.selectionDefaults = selectionDefaults
+        self.onSave = onSave
         let loaded = Self.load(from: fileURL)
         notes = loaded.archive.notes.sorted { $0.modifiedAt > $1.modifiedAt }
         folders = loaded.archive.folders
@@ -37,6 +39,7 @@ final class NoteStore {
         }
         let lastID = selectionDefaults?.string(forKey: Self.lastOpenedNoteKey).flatMap(UUID.init(uuidString:))
         selectedID = notes.first { $0.id == lastID }?.id ?? notes.first?.id
+        if canSave { onSave?(loaded.archive.notes) }
     }
 
     var selectedNote: Note? {
@@ -267,6 +270,7 @@ final class NoteStore {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(Archive(notes: notes, folders: folders)).write(to: fileURL, options: .atomic)
             saveError = nil
+            onSave?(notes)
         } catch {
             saveError = "Notes could not be saved: \(error.localizedDescription)"
         }

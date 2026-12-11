@@ -2,6 +2,11 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-11 · Index note titles and tags in Spotlight
+
+- Successful loads and saves update a private on-device Core Spotlight index. The index removes deleted IDs, and a Spotlight activity opens the note by its stable UUID.
+- The unit suite passed with 167 cases and two existing expected issues in `/tmp/sumline-notes-spotlight-unit.xcresult`. The test verifies metadata and activity routing without touching the live index. Opening a result via macOS Spotlight remains a manual check.
+
 ## 2026-12-11 · Organize notes in the sidebar
 
 - The notes archive now stores folders and pinned notes. Legacy arrays decode without being rewritten until the next save. A failed recovery move blocks saves for the session, protecting the original archive.

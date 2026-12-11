@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import CoreSpotlight
 import SwiftUI
 
 struct ContentView: View {
@@ -31,7 +32,10 @@ struct ContentView: View {
     }
 
     static func makeNoteStore() -> NoteStore {
-        guard isTesting else { return NoteStore(selectionDefaults: .standard) }
+        guard isTesting else {
+            let spotlight = NoteSpotlightIndex()
+            return NoteStore(selectionDefaults: .standard, onSave: spotlight.update(with:))
+        }
         let file = URL.temporaryDirectory.appending(path: "SumlineUITests-\(UUID()).json")
         let store = NoteStore(fileURL: file)
         #if DEBUG
@@ -48,6 +52,12 @@ struct ContentView: View {
         CalculatorWorkspaceView(store: store, templates: templates)
             // Reuse the open window for files opened from Finder instead of spawning one per file.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                guard let id = NoteSpotlightIndex.noteID(from: activity),
+                      let note = store.notes.first(where: { $0.id == id }) else { return }
+                store.select(note)
+                showMainWindow(openWindow)
+            }
             .frame(minWidth: 460, minHeight: 460)
             .onChange(of: globalHotKey, initial: true) {
                 GlobalHotKey.shared.onPress = { [openWindow] in showMainWindow(openWindow) }

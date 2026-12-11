@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import Foundation
 import os
 import PDFKit
@@ -636,6 +637,24 @@ struct SumlineTests {
         #expect(afterRemoval.selectedNote?.folderID == nil)
         #expect(afterRemoval.selectedNote?.pinned == true)
         #expect(afterRemoval.selectedNote?.id == id)
+    }
+
+    @Test("Spotlight metadata uses only the note title and tags and reopens its stable identifier")
+    @MainActor
+    func spotlightNoteMetadata() {
+        let note = Note(id: UUID(), title: "Budget", text: "Private contents", createdAt: .now, modifiedAt: .now, tags: ["Travel"])
+        let item = NoteSpotlightIndex.searchableItem(.init(note: note))
+        #expect(item.uniqueIdentifier == note.id.uuidString)
+        #expect(item.attributeSet.title == "Budget")
+        #expect(item.attributeSet.keywords == ["Travel"])
+        #expect(item.attributeSet.contentDescription == nil)
+        #expect(item.attributeSet.textContent == nil)
+
+        let activity = NSUserActivity(activityType: CSSearchableItemActionType)
+        activity.userInfo = [CSSearchableItemActivityIdentifier: item.uniqueIdentifier]
+        #expect(NoteSpotlightIndex.noteID(from: activity) == note.id)
+        activity.userInfo = [CSSearchableItemActivityIdentifier: "not a note identifier"]
+        #expect(NoteSpotlightIndex.noteID(from: activity) == nil)
     }
 
     @Test("Editor line frames match the engine's lines, including wrapped and trailing empty lines", arguments: [
