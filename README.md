@@ -21,13 +21,13 @@ Total = Subtotal - Discount              189 EUR
 - **Your own functions:** `f(x) = …` in a note, or in a library shared by all notes.
 - **Templates:** ⌘N opens a gallery of ready-made notes (budgets, quotes, trips, recipes…) with fields to fill in; save any note as a template.
 - **Errors that say what to fix:** each broken line shows its diagnostic ("Missing a number after +."), and lines that depend on it point at the line that broke.
-- **Units and conversions:** length, mass, volume, time, data (bits, bytes, KiB…), area, angles and temperature, with SI prefixes (`5 Mm`, `20 µs`).
+- **Units and conversions:** length, mass, volume, time, data (bits, bytes, KiB…), area, angles and temperature, with SI prefixes (`5 Mm`, `20 µs`) and compound rates (`0.08 EUR/km`).
 - **Currencies and crypto:** every European Central Bank currency (31, with symbols and names) at daily rates, and ten coins (`1 BTC in USD`) at CoinGecko prices fetched only when a note names one. Rates are cached; stale ones are marked `≈`.
 - **Math functions**, scales (`5k`, `2M`), dates (`today + 2 weeks`) and time zones (`now in Tokyo`).
 - **Programmer math:** binary, octal and hex input and output (`0x1F in bin`), bitwise operators (`&`, `|`, `xor`, `<<`, `>>`) and scientific notation (`5300 in sci`).
 - **Notes** saved locally, with search, rename, duplicate, delete with undo, and `.sumline` files you can open from Finder. `.numi` and plain-text files can be imported; notes export as Markdown or PDF and print with their results.
 - **Editor help:** colored numbers, units, variables and functions, a completion list, and click-to-copy results.
-- **Native macOS:** warm light and dark themes with serif headings, results that stay aligned with wrapped lines, keyboard shortcuts, a menu bar extra and a global ⌃⌥N hotkey.
+- **Native macOS:** Colonna light and dark themes with monospaced headings, results that stay aligned with wrapped lines, keyboard shortcuts, a menu bar extra and a global ⌃⌥N hotkey.
 - **Suggested fixes** that replace the broken line; obvious ones (a trailing operator, a name with spaces, a missing parenthesis) work without AI.
 - **Optional on-device AI** (Apple Intelligence): fixes for the rest, explanations, scenarios and receipt import. Every suggestion is reviewed before it changes a note, and numbers always come from the deterministic engine.
 

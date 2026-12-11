@@ -2,6 +2,12 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-11 · SUM-032 · Recheck the November fixes on Colonna
+
+- The notes toolbar tooltip appeared on hover and dismissed when the sidebar opened. An isolated 110-line note at 24 pt kept results aligned across wrapped lines and scrolling. The active error bar showed the complete dependency diagnostic.
+- Clicking an error opened a local correction for review. Replace Line changed only that line. A second case with no valid suggestion showed the engine diagnostic and Close.
+- Bundles: `/tmp/sumline-fix-audit.xcresult` (tooltip and correction passed) and `/tmp/sumline-fix-long-note.xcresult` (long note passed after querying the diagnostic's accessibility value). The complete scheme on the same app source passed in `/tmp/sumline-colonna-p6-b3-complete.xcresult`. The shipped changes here are documentation for compound rates and the current design.
+
 ## 2026-12-11 · SUM-033 · Rotate empty-note calculation examples
 
 - Each newly selected empty note advances a four-example rotation. The prompt stays stable while editing the same note and is exposed as AppKit accessibility help while the editor is empty.

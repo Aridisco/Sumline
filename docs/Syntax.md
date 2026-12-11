@@ -71,6 +71,8 @@ total                     // 225 EUR
 
 Convert with `in`: `4 cm in inches`, `100 °C in °F`, `2 GB in MB`.
 
+Use `/` to write a rate per unit, such as `0.08 EUR/km`, `12 EUR/h` or `1.9 EUR/L`. Multiplying by the matching quantity cancels the denominator. For example, `450 km * 0.08 EUR/km` gives `36 EUR`.
+
 SI prefixes `n`, `µ`, `m`, `k`, `M`, `G`, `T` (or the words `nano` … `tera`, as in `nanometres`) work in front of m, g, l, s, and `bit`/`B` (k to T only). Case matters for symbols: `5 Mm` is megametres, `5 mm` millimetres, `Ms` megaseconds, `ms` milliseconds. A prefix counts only in front of a unit, so `2M` stays two million.
 
 Pixels convert to physical lengths through the screen density in Settings (96 ppi by default): `96 px in in` = 1 in.
