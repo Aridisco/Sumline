@@ -187,3 +187,7 @@ This backlog is mirrored on the Tutti Task Board (Room `384b6165-c553-498d-865e-
 ### SUM-032 · Verify and fix the Colonna notes redesign
 - **Owner:** Codex · **Reviewer:** Maintainer.
 - **Acceptance:** Exercise the editor, sidebar, inspector and template gallery on isolated data, capture visible defects before fixes, and run the unit and UI suites after fixes.
+
+### SUM-033 · Rotate empty-note calculation examples
+- **Owner:** Codex · **Reviewer:** Maintainer.
+- **Acceptance:** Cycle through the four approved Plan 6 examples in empty notes. Keep the example outside the note and expose it as accessibility help while the editor is empty. Run the full macOS suite.

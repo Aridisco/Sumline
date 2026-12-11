@@ -3,6 +3,7 @@ import SwiftUI
 
 struct GhostTextEditor: NSViewRepresentable {
     @Binding var text: String
+    var emptyNotePrompt: String?
     var ghostText: String?
     /// The ghost is a rewrite of the caret's line, shown after it as `→ …`; Tab replaces the line.
     var ghostReplacesLine = false
@@ -56,8 +57,9 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.baseFontSize = fontSize
         textView.textColor = SumlineAppearance.inkColor
         textView.insertionPointColor = SumlineAppearance.cursorColor
-        textView.setAccessibilityLabel("Calculation editor")
+        textView.setAccessibilityLabel(String(localized: "Calculation editor"))
         textView.setAccessibilityIdentifier("Calculation editor")
+        textView.emptyNotePrompt = emptyNotePrompt
         context.coordinator.isApplyingExternalText = true
         textView.setContent(text)
         context.coordinator.isApplyingExternalText = false
@@ -76,6 +78,7 @@ struct GhostTextEditor: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? PredictiveTextView else { return }
         let coordinator = context.coordinator
+        textView.emptyNotePrompt = emptyNotePrompt
         textView.errorRanges = errorRanges
         if textView.textContainerInset.width != horizontalInset {
             textView.textContainerInset = NSSize(width: horizontalInset, height: textView.textContainerInset.height)
@@ -436,6 +439,13 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
 }
 
 final class PredictiveTextView: NSTextView {
+    var emptyNotePrompt: String? {
+        didSet {
+            guard emptyNotePrompt != oldValue else { return }
+            updateEmptyNoteHelp()
+            needsDisplay = true
+        }
+    }
     var onAcceptGhost: (() -> Void)?
     var onDismissGhost: (() -> Void)?
     var onApplyPreview: (() -> Void)?
@@ -683,9 +693,14 @@ final class PredictiveTextView: NSTextView {
     }
 
     override func didChangeText() {
+        updateEmptyNoteHelp()
         super.didChangeText()
         wave.finish() // typing, ⌘Z or any edit ends the wave at once
         needsDisplay = true // clears the placeholder on the first keystroke
+    }
+
+    private func updateEmptyNoteHelp() {
+        setAccessibilityHelp(string.isEmpty ? emptyNotePrompt : nil)
     }
 
     /// The caret is as tall as the text beside it, not as the line fragment: a title's fragment also holds the caption's room.
@@ -709,11 +724,11 @@ final class PredictiveTextView: NSTextView {
         super.draw(dirtyRect)
         drawHeadingDecorations()
         drawErrorUnderlines(in: dirtyRect)
-        if string.isEmpty, let textContainer {
+        if string.isEmpty, let emptyNotePrompt, let textContainer {
             let padding = textContainer.lineFragmentPadding
             let origin = textContainerOrigin
             let width = max(0, textContainer.containerSize.width - 2 * padding)
-            NSAttributedString(string: String(localized: "Type a calculation, like 20 EUR in USD"), attributes: [
+            NSAttributedString(string: emptyNotePrompt, attributes: [
                 .font: SumlineAppearance.editorFont(size: baseFontSize),
                 .foregroundColor: SumlineAppearance.inkSecondaryColor
             ]).draw(
@@ -781,6 +796,7 @@ final class PredictiveTextView: NSTextView {
             .paragraphStyle: bodyParagraph
         ]
         textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
+        updateEmptyNoteHelp()
         typingAttributes = attributes
         styleHeadings()
     }

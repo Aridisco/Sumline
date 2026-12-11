@@ -2,6 +2,12 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-11 · SUM-033 · Rotate empty-note calculation examples
+
+- Each newly selected empty note advances a four-example rotation. The prompt stays stable while editing the same note and is exposed as AppKit accessibility help while the editor is empty.
+- On the built-in display, the General preview passed all three screenshot cases. The full macOS scheme passed with 164 unit tests, 54 UI tests, two existing expected issues and no skips. Bundle: `/tmp/sumline-colonna-p6-b3-complete.xcresult`.
+- The existing proposal test passed without changes after XCUI authorization. The private handoff records the system-level accessibility checks that remain manual.
+
 ## 2026-12-10 · SUM-032 · Finish Colonna verification
 
 - The full macOS scheme passed: 155 unit tests, 2 existing expected issues, and 49 UI tests. This includes the sidebar no-results heading, inspector keyboard shortcut, and the 24 pt screenshots. The narrow-window total and empty-note prompt are both fully visible.

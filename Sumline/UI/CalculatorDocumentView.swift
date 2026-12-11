@@ -19,6 +19,7 @@ struct CalculatorDocumentView: View {
     @State private var caretLine = 0
     @State private var copiedLine: Int?
     @State private var jump: EditorJump?
+    @State private var emptyNoteExamples = EmptyNoteExamples()
     /// What the inspector reads, as a shared object so a keystroke redraws the inspector, not the editor around it.
     @State private var inspected = InspectedDocument()
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
@@ -51,6 +52,7 @@ struct CalculatorDocumentView: View {
                 HStack(alignment: .top, spacing: 0) {
                     GhostTextEditor(
                         text: $text,
+                        emptyNotePrompt: preview == nil ? emptyNoteExamples.prompt : nil,
                         ghostText: ghostText,
                         ghostReplacesLine: ghostReplacesLine,
                         fontSize: fontSize,
@@ -62,6 +64,7 @@ struct CalculatorDocumentView: View {
                         onPreviewDiscarded: { preview = nil },
                         onTextChanged: { updatedText in
                             text = updatedText
+                            emptyNoteExamples.update(for: note?.id, isEmpty: updatedText.isEmpty)
                             updateResults()
                         },
                         onEligiblePause: requestPrediction,
@@ -318,6 +321,7 @@ struct CalculatorDocumentView: View {
     private func replaceNote() {
         dismissPrediction()
         text = note?.text ?? ""
+        emptyNoteExamples.update(for: note?.id, isEmpty: text.isEmpty)
         updateResults()
     }
 
@@ -369,5 +373,34 @@ struct CalculatorDocumentView: View {
         predictionTask?.cancel()
         predictionTask = nil
         ghostText = nil
+    }
+}
+
+struct EmptyNoteExamples {
+    static let examples: [String] = [
+        String(localized: "5 km in miles"),
+        String(localized: "20% of 340 EUR"),
+        String(localized: "rate = 65 €/h"),
+        String(localized: "today + 3 weeks")
+    ]
+
+    private var noteID: UUID?
+    private var index: Int?
+    private var nextIndex = 0
+
+    var prompt: String? {
+        guard let index else { return nil }
+        return String(localized: "Type a calculation, like \(Self.examples[index])")
+    }
+
+    /// Keep the example stable until the selection moves to another note.
+    mutating func update(for noteID: UUID?, isEmpty: Bool) {
+        if self.noteID != noteID {
+            self.noteID = noteID
+            index = nil
+        }
+        guard noteID != nil, isEmpty, index == nil else { return }
+        index = nextIndex
+        nextIndex = (nextIndex + 1) % Self.examples.count
     }
 }

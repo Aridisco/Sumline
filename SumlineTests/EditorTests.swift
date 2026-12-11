@@ -6,6 +6,44 @@ import Testing
 struct EditorTests {
     private let engine = CalculatorEngine()
 
+    @Test("Empty notes rotate valid calculations and keep the prompt stable while editing")
+    func emptyNoteExamplesRotate() {
+        let expected = ["5 km in miles", "20% of 340 EUR", "rate = 65 €/h", "today + 3 weeks"]
+        var rotation = EmptyNoteExamples()
+        rotation.update(for: nil, isEmpty: true)
+        #expect(rotation.prompt == nil)
+        for example in expected + expected.prefix(1) {
+            let noteID = UUID()
+            rotation.update(for: noteID, isEmpty: false)
+            #expect(rotation.prompt == nil)
+            rotation.update(for: noteID, isEmpty: true)
+            let prompt = "Type a calculation, like \(example)"
+            #expect(rotation.prompt == prompt)
+            #expect(engine.evaluate(document: example).first?.result != nil, Comment(rawValue: example))
+            rotation.update(for: noteID, isEmpty: false)
+            rotation.update(for: noteID, isEmpty: true)
+            #expect(rotation.prompt == prompt)
+        }
+    }
+
+    @MainActor
+    @Test("A blank editor exposes the prompt as help and hides it on the first edit")
+    func emptyNotePromptIsAccessibilityHelp() {
+        let view = PredictiveTextView()
+        let prompt = "Type a calculation, like 5 km in miles"
+        view.emptyNotePrompt = prompt
+        #expect(view.accessibilityHelp() == prompt)
+        #expect(view.string.isEmpty)
+
+        view.insertText("5", replacementRange: NSRange(location: 0, length: 0))
+        #expect(view.string == "5")
+        #expect(view.accessibilityHelp() == nil)
+
+        view.setContent("")
+        #expect(view.accessibilityHelp() == prompt)
+        #expect(view.string.isEmpty)
+    }
+
     // MARK: Notation
 
     private func format(_ source: String, _ notation: NumberNotation, precision: Int = 4) -> String? {
