@@ -2,6 +2,12 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-11 · SUM-009 · Complete the high-value plan with a note receipt
+
+- Both PDF commands open the same R07 preview. The engine's formatted results are captured once for the preview, plain-text copy, and paginated PDF. Printing still uses the full note.
+- The standalone unit run passed with 165 tests and two existing expected issues. The focused UI test covered both menu routes, the clipboard, the native save panel and the 24 pt accessibility audit. The complete scheme passed with 165 unit tests and 55 UI tests, two existing expected issues and no skips. Bundle: `/tmp/sumline-high-value-full.xcresult`.
+- Existing subtotal, result copy, user functions and all 13 built-in templates were verified by the suite. System accessibility checks remain in the private handoff.
+
 ## 2026-12-11 · SUM-032 · Recheck the November fixes on Colonna
 
 - The notes toolbar tooltip appeared on hover and dismissed when the sidebar opened. An isolated 110-line note at 24 pt kept results aligned across wrapped lines and scrolling. The active error bar showed the complete dependency diagnostic.

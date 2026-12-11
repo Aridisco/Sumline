@@ -134,6 +134,8 @@ A template is a note with fields written as `{{Name}}`: `Rent = {{Rent}}`. A fie
 
 Clicking a result copies it with its unit (`12.5 kg`); right-click for the other actions.
 
+Choose **Export as PDF…** from File or More to preview the note receipt. It includes the note title and the lines that produced results, with the note's headline result in the final section. Use **Copy as text** for a plain-text copy or **Export PDF** to save it. Print still includes the full note.
+
 ## Keyboard
 
 | Shortcut | Action |

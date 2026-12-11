@@ -55,6 +55,7 @@ note text ─► Tokenizer ─► ExpressionParser ─► CalculatorEngine ─�
 - User templates in `Application Support/Sumline/templates.json`; the 13 built-in templates are data in `Sumline/Templates/BuiltInTemplates.json`.
 - Settings in `UserDefaults`.
 - Document type `.sumline` (`com.arielefumagalli.sumline.note`, conforms to `public.plain-text`).
+- PDF export previews a snapshot of the selected note's calculated results. `NoteReceipt` supplies the text copy, and `NoteExport.receiptView` is used both in the preview and for the paginated PDF. Printing uses the full note.
 
 ## AI
 

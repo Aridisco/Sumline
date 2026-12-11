@@ -1240,13 +1240,31 @@ struct TemplateAndExportTests {
         #expect(reloaded.userTemplates.first?.isBuiltIn == false)
     }
 
-    @Test("PDF export is a real PDF and long notes span several pages")
+    @Test("The receipt has only calculated rows and uses the note's headline")
+    func noteReceipt() {
+        let text = "# Lisbon trip\n// example\nflight_cost = 40 EUR\nHotel: 60 EUR\nerror = unknown + 1\ntotal = sum\neach = total / 2"
+        let note = Note(id: UUID(), title: "Lisbon trip", text: text, createdAt: .now, modifiedAt: .now)
+        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: text)
+        let receipt = NoteReceipt(note: note, lines: lines, precision: 2, notation: .standard, ratesAreStale: false)
+        #expect(receipt.rows == [.init(label: "flight cost", value: "40 EUR"), .init(label: "Hotel", value: "60 EUR")])
+        #expect(receipt.summary == [.init(label: "total", value: "100 EUR"), .init(label: "each", value: "50 EUR")])
+        #expect(receipt.plainText.contains("flight cost\t40 EUR"))
+        #expect(receipt.plainText.contains("\n\ntotal\t100 EUR\neach\t50 EUR"))
+        #expect(!receipt.plainText.contains("unknown"))
+    }
+
+    @Test("PDF export uses the receipt and paginates at large text sizes")
     @MainActor
     func pdfExport() throws {
-        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: (1...200).map { "\($0) * 2" }.joined(separator: "\n"))
-        let document = try #require(PDFDocument(data: NoteExport.pdf(lines: lines, precision: 2)))
+        let text = (1...200).map { "\($0) * 2" }.joined(separator: "\n")
+        let note = Note(id: UUID(), title: "Long receipt", text: text, createdAt: .now, modifiedAt: .now)
+        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: text)
+        let receipt = NoteReceipt(note: note, lines: lines, precision: 2, notation: .standard, ratesAreStale: false)
+        let document = try #require(PDFDocument(data: NoteExport.pdf(receipt: receipt, fontSize: 24)))
         #expect(document.pageCount > 1)
+        #expect(document.string?.contains(receipt.title) == true)
         #expect(document.string?.contains("200 * 2") == true)
+        #expect(document.string?.contains("400") == true)
     }
 
     @Test("Markdown export keeps headings and turns lines into Expression | Result tables")

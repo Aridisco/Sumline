@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Preview the note receipt before exporting it as a PDF, or copy its calculated rows as plain text.
 - Empty notes rotate through four example calculations. Screen readers can read the example as editor help.
 - General settings show a live calculation preview that follows the editor font size, precision, and number notation.
 - Search notes by their sidebar totals with comparisons such as `> 1,000 EUR`, `< 50 kg`, or `= 16:30`.

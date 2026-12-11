@@ -358,6 +358,44 @@ final class SumlineScreenshotTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testNoteReceiptPreviewsCopyAndPDF() throws {
+        let app = launch(["-appearance", "dark", "-fontSize", "24", "-inspectorAtLaunch", "hidden"], windowWidth: 670)
+        defer { app.terminate() }
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("# Lisbon trip\nflights = 378 EUR\nhotel = 360 EUR\ntram = 18.6 EUR\ndinners = 168 EUR\n// contingency\nextra = 10% of 738 EUR\ntotal = sum\neach = total / 2")
+
+        app.descendants(matching: .any)["moreActions"].firstMatch.click()
+        app.windows.firstMatch.menuItems["Export as PDF…"].click()
+        let paper = app.textViews["noteReceipt"]
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+        XCTAssertTrue((paper.value as? String ?? "").contains("998.4 EUR"))
+        attach(app, "R07-note-receipt-24pt")
+        try audit(app, sheet: app.sheets.firstMatch)
+
+        app.buttons["Copy as text"].click()
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        XCTAssertTrue(text.contains("flights\t378 EUR"))
+        XCTAssertTrue(text.contains("\n\ntotal\t998.4 EUR\neach\t499.2 EUR"))
+        XCTAssertFalse(text.contains("contingency"))
+        app.buttons["Export PDF"].click()
+        let panel = app.sheets["save-panel"]
+        XCTAssertTrue(panel.buttons["OKButton"].waitForExistence(timeout: 5))
+        panel.buttons["CancelButton"].click()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(paper.exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(paper.waitForNonExistence(timeout: 5))
+
+        let file = app.menuBars.menuBarItems["File"]
+        file.click()
+        file.menuItems["Export as PDF…"].click()
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+    }
+
     /// Voce J: the extracted-receipt sheet with fixed data (`-uiTestReceipt`), so no file picker or model is involved.
     @MainActor
     func testScreenshotReceipt() throws {

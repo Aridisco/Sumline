@@ -96,7 +96,7 @@ struct CalculatorWorkspaceView: View {
             importNote: { showingImporter = true },
             exportNote: { export(as: .sumlineNote) },
             exportMarkdown: { export(as: .markdownText) },
-            exportPDF: { export(as: .pdf) },
+            exportPDF: previewNoteReceipt,
             printNote: printNote,
             openSumTools: openSumTools,
             toggleInspector: toggleInspector,
@@ -195,6 +195,8 @@ struct CalculatorWorkspaceView: View {
                 SumlineExplanationSheet(explanation: explanation, line: line, context: context)
             case let .receipt(receipt):
                 SumlineReceiptSheet(receipt: receipt) { store.appendToSelected(SumlineReceiptNoteFormatter.source(for: receipt)) }
+            case let .noteReceipt(receipt):
+                NoteReceiptSheet(receipt: receipt)
             }
         }
         .alert("Couldn’t Get a Suggestion", isPresented: Binding(get: { ai.errorMessage != nil }, set: { if !$0 { ai.clearError() } })) {} message: { Text(ai.errorMessage ?? "") }
@@ -274,7 +276,7 @@ struct CalculatorWorkspaceView: View {
                 Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
                 Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
                 Button("Export as Markdown…", systemImage: "doc.richtext") { export(as: .markdownText) }
-                Button("Export as PDF…", systemImage: "doc") { export(as: .pdf) }
+                Button("Export as PDF…", systemImage: "doc", action: previewNoteReceipt)
                 Button("Print…", systemImage: "printer", action: printNote)
                 if let note = store.selectedNote {
                     ShareLink(item: NoteExport.markdown(lines: evaluate(note), precision: precision), subject: Text(note.title)) {
@@ -330,11 +332,18 @@ struct CalculatorWorkspaceView: View {
     private func export(as type: UTType) {
         guard let note = store.selectedNote else { return }
         let data = switch type {
-        case .pdf: NoteExport.pdf(lines: evaluate(note), precision: precision)
         case .markdownText: Data(NoteExport.markdown(lines: evaluate(note), precision: precision).utf8)
         default: Data(note.text.utf8)
         }
         exportFile = SumlineExportFile(data: data, contentType: type)
+    }
+
+    private func previewNoteReceipt() {
+        guard let note = store.selectedNote else { return }
+        sheet = WorkspaceSheet(.noteReceipt(NoteReceipt(
+            note: note, lines: evaluate(note), precision: precision, notation: SumlineSettings.notation,
+            ratesAreStale: rates.current.isStale
+        )))
     }
 
     private func printNote() {
@@ -534,6 +543,7 @@ private struct WorkspaceSheet: Identifiable {
         case proposal(SumlineProposal, title: LocalizedStringResource, destination: ProposalDestination)
         case explanation(SumlineExplanation, line: CalculationLine, context: String)
         case receipt(SumlineReceipt)
+        case noteReceipt(NoteReceipt)
     }
 
     let id = UUID()
