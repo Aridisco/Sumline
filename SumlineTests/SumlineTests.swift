@@ -600,6 +600,44 @@ struct SumlineTests {
         #expect(String(decoding: backup, as: UTF8.self) == "not json")
     }
 
+    @Test("The old notes array loads intact and folders and pins survive the first save")
+    @MainActor
+    func noteOrganizationMigratesLegacyArray() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let id = UUID()
+        let legacy = Data("""
+        [{"id":"\(id)","title":"Budget","text":"10 EUR","createdAt":0,"modifiedAt":0,"tags":["Travel"]}]
+        """.utf8)
+        try legacy.write(to: file)
+
+        let store = NoteStore(fileURL: file)
+        #expect(try Data(contentsOf: file) == legacy)
+        #expect(store.selectedNote?.id == id)
+        #expect(store.selectedNote?.pinned == false)
+        #expect(store.selectedNote?.folderID == nil)
+        store.saveFolder(named: " Trips ")
+        store.saveFolder(named: "trips")
+        #expect(store.folders.count == 1)
+        let folder = try #require(store.folders.first)
+        store.moveNote(id, to: folder.id)
+        store.setPinned(true, for: id)
+
+        let reloaded = NoteStore(fileURL: file)
+        let note = try #require(reloaded.selectedNote)
+        #expect(note.id == id && note.text == "10 EUR" && note.tags == ["Travel"])
+        #expect(note.pinned && note.folderID == folder.id)
+        #expect(reloaded.folders == [folder])
+        reloaded.saveFolder(named: "Holiday", id: folder.id)
+        #expect(reloaded.folders.first?.name == "Holiday")
+        reloaded.removeFolder(folder.id)
+        let afterRemoval = NoteStore(fileURL: file)
+        #expect(afterRemoval.folders.isEmpty)
+        #expect(afterRemoval.selectedNote?.folderID == nil)
+        #expect(afterRemoval.selectedNote?.pinned == true)
+        #expect(afterRemoval.selectedNote?.id == id)
+    }
+
     @Test("Editor line frames match the engine's lines, including wrapped and trailing empty lines", arguments: [
         "", "1 + 1", "1 + 1\n", "a = 1\n\nb = 2\n" + String(repeating: "1 + ", count: 60) + "1\nsum"
     ])

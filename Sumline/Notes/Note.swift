@@ -8,10 +8,12 @@ nonisolated struct Note: Codable, Identifiable, Equatable, Sendable {
     var modifiedAt: Date
     var summary: String
     var tags: [String]
+    var folderID: UUID?
+    var pinned: Bool
     /// Set by rename or applied metadata; otherwise the title follows the first line of the text.
     var hasCustomTitle: Bool
 
-    init(id: UUID, title: String, text: String, createdAt: Date, modifiedAt: Date, summary: String = "", tags: [String] = [], hasCustomTitle: Bool = false) {
+    init(id: UUID, title: String, text: String, createdAt: Date, modifiedAt: Date, summary: String = "", tags: [String] = [], hasCustomTitle: Bool = false, folderID: UUID? = nil, pinned: Bool = false) {
         self.id = id
         self.title = title
         self.text = text
@@ -20,9 +22,11 @@ nonisolated struct Note: Codable, Identifiable, Equatable, Sendable {
         self.summary = summary
         self.tags = tags
         self.hasCustomTitle = hasCustomTitle
+        self.folderID = folderID
+        self.pinned = pinned
     }
 
-    private enum CodingKeys: String, CodingKey { case id, title, text, createdAt, modifiedAt, summary, tags, hasCustomTitle }
+    private enum CodingKeys: String, CodingKey { case id, title, text, createdAt, modifiedAt, summary, tags, hasCustomTitle, folderID, pinned }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -34,6 +38,8 @@ nonisolated struct Note: Codable, Identifiable, Equatable, Sendable {
         summary = try container.decodeIfPresent(String.self, forKey: .summary) ?? ""
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
         hasCustomTitle = try container.decodeIfPresent(Bool.self, forKey: .hasCustomTitle) ?? false
+        folderID = try container.decodeIfPresent(UUID.self, forKey: .folderID)
+        pinned = try container.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
     }
 
     static let starter = Note(
@@ -45,4 +51,9 @@ nonisolated struct Note: Codable, Identifiable, Equatable, Sendable {
         summary: "",
         tags: []
     )
+}
+
+nonisolated struct NoteFolder: Codable, Identifiable, Equatable, Sendable {
+    let id: UUID
+    var name: String
 }

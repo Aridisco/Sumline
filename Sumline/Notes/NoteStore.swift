@@ -7,7 +7,9 @@ final class NoteStore {
     static let lastOpenedNoteKey = "lastOpenedNote"
     @ObservationIgnored private let fileURL: URL
     @ObservationIgnored private let selectionDefaults: UserDefaults?
+    @ObservationIgnored private let canSave: Bool
     var notes: [Note]
+    private(set) var folders: [NoteFolder]
     var selectedID: UUID? {
         didSet {
             if oldValue != selectedID {
@@ -25,9 +27,11 @@ final class NoteStore {
     init(fileURL: URL = NoteStore.defaultFileURL, selectionDefaults: UserDefaults? = nil) {
         self.fileURL = fileURL
         self.selectionDefaults = selectionDefaults
-        var loadError: String?
-        notes = Self.load(from: fileURL, loadError: &loadError)
-        saveError = loadError
+        let loaded = Self.load(from: fileURL)
+        notes = loaded.archive.notes.sorted { $0.modifiedAt > $1.modifiedAt }
+        folders = loaded.archive.folders
+        saveError = loaded.error
+        canSave = loaded.canSave
         if notes.isEmpty {
             notes = [.starter]
         }
@@ -38,6 +42,50 @@ final class NoteStore {
     var selectedNote: Note? {
         guard let selectedID else { return nil }
         return notes.first { $0.id == selectedID }
+    }
+
+    func setPinned(_ pinned: Bool, for id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }), notes[index].pinned != pinned else { return }
+        notes[index].pinned = pinned
+        save()
+    }
+
+    func canNameFolder(_ name: String, excluding id: UUID? = nil) -> Bool {
+        let name = Self.folderName(name)
+        return !name.isEmpty && !folders.contains {
+            $0.id != id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+    }
+
+    func saveFolder(named name: String, id: UUID? = nil) {
+        guard canNameFolder(name, excluding: id) else { return }
+        let name = Self.folderName(name)
+        if let id {
+            guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
+            folders[index].name = name
+        } else {
+            folders.append(NoteFolder(id: UUID(), name: name))
+        }
+        save()
+    }
+
+    func moveNote(_ id: UUID, to folderID: UUID?) {
+        guard let index = notes.firstIndex(where: { $0.id == id }),
+              notes[index].folderID != folderID else { return }
+        if let folderID, !folders.contains(where: { $0.id == folderID }) { return }
+        notes[index].folderID = folderID
+        save()
+    }
+
+    func removeFolder(_ id: UUID) {
+        guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
+        folders.remove(at: index)
+        for index in notes.indices where notes[index].folderID == id { notes[index].folderID = nil }
+        save()
+    }
+
+    private static func folderName(_ name: String) -> String {
+        name.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }
 
     func createNote() {
@@ -74,6 +122,7 @@ final class NoteStore {
         copy.id = UUID()
         copy.title = source.title + " copy"
         copy.hasCustomTitle = true
+        copy.pinned = false
         copy.createdAt = .now
         copy.modifiedAt = .now
         notes.insert(copy, at: 0)
@@ -213,25 +262,41 @@ final class NoteStore {
     private func save() {
         pendingSave?.cancel()
         pendingSave = nil
+        guard canSave else { return }
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(notes).write(to: fileURL, options: .atomic)
+            try JSONEncoder().encode(Archive(notes: notes, folders: folders)).write(to: fileURL, options: .atomic)
             saveError = nil
         } catch {
             saveError = "Notes could not be saved: \(error.localizedDescription)"
         }
     }
 
-    private static func load(from fileURL: URL, loadError: inout String?) -> [Note] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+    private struct Archive: Codable {
+        var notes: [Note] = []
+        var folders: [NoteFolder] = []
+    }
+
+    private static func load(from fileURL: URL) -> (archive: Archive, error: String?, canSave: Bool) {
+        let data: Data
         do {
-            return try JSONDecoder().decode([Note].self, from: data).sorted { $0.modifiedAt > $1.modifiedAt }
+            data = try Data(contentsOf: fileURL)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return (Archive(), nil, true)
         } catch {
-            // Never overwrite an unreadable file with the starter note: move it aside so it can be recovered.
-            let backup = fileURL.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
-            try? FileManager.default.moveItem(at: fileURL, to: backup)
-            loadError = "The notes file could not be read and was moved to \(backup.lastPathComponent)."
-            return []
+            return (Archive(), String(localized: "The notes file could not be read: \(error.localizedDescription)"), false)
+        }
+        let decoder = JSONDecoder()
+        if let archive = try? decoder.decode(Archive.self, from: data) { return (archive, nil, true) }
+        if let notes = try? decoder.decode([Note].self, from: data) { return (Archive(notes: notes), nil, true) }
+
+        let backup = fileURL.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970))-\(UUID()).json")
+        do {
+            try FileManager.default.moveItem(at: fileURL, to: backup)
+            return (Archive(), String(localized: "The notes file could not be read and was moved to \(backup.lastPathComponent)."), true)
+        } catch {
+            // Preserve the original even if the recovery copy cannot be placed alongside it.
+            return (Archive(), String(localized: "The unreadable notes file could not be moved: \(error.localizedDescription)"), false)
         }
     }
 }

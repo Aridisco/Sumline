@@ -51,7 +51,7 @@ note text ─► Tokenizer ─► ExpressionParser ─► CalculatorEngine ─�
 
 ## Persistence
 
-- All notes in one file: `Application Support/Sumline/notes.json` inside the app container, written atomically with a 500 ms debounce. Older files with missing fields decode; an unreadable file is moved aside to `notes.unreadable-<timestamp>.json`, never overwritten.
+- `Application Support/Sumline/notes.json` stores notes and folders in one archive inside the app container. Writes are atomic and edits are debounced by 500 ms. The previous array of notes remains readable and is updated on the next save. Notes with missing metadata decode with defaults. An unreadable archive is moved to `notes.unreadable-*.json` before any write, and a failed recovery move blocks saves for that session.
 - User templates in `Application Support/Sumline/templates.json`; the 13 built-in templates are data in `Sumline/Templates/BuiltInTemplates.json`.
 - Settings in `UserDefaults`.
 - Document type `.sumline` (`com.arielefumagalli.sumline.note`, conforms to `public.plain-text`).

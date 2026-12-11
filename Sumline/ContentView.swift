@@ -33,7 +33,15 @@ struct ContentView: View {
     static func makeNoteStore() -> NoteStore {
         guard isTesting else { return NoteStore(selectionDefaults: .standard) }
         let file = URL.temporaryDirectory.appending(path: "SumlineUITests-\(UUID()).json")
-        return NoteStore(fileURL: file)
+        let store = NoteStore(fileURL: file)
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "uiTestOrganizedNotes") {
+            store.importText("10 EUR", named: "Tagged budget")
+            store.applyMetadata(.init(title: "Tagged budget", summary: "", tags: ["Budget"]))
+            store.importText("20 EUR", named: "Plain note")
+        }
+        #endif
+        return store
     }
 
     var body: some View {

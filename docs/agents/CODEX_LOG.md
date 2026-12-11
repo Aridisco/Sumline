@@ -2,6 +2,12 @@
 
 Owned by Codex: implementation progress, completed tasks, tests, commits, blockers and pending reviews. Newest entry first. Format in [HANDOFF.md](HANDOFF.md).
 
+## 2026-12-11 · Organize notes in the sidebar
+
+- The notes archive now stores folders and pinned notes. Legacy arrays decode without being rewritten until the next save. A failed recovery move blocks saves for the session, protecting the original archive.
+- The sidebar can create, rename and remove folders, move notes, pin them above the folder sections, and filter by existing tags. Removing a folder preserves its notes. The migration and recovery ran only on temporary data.
+- The unit suite passed with 166 tests and two existing expected issues. The focused folder, pin and tag scenario and the sidebar accessibility audit both passed. Bundles: `/tmp/sumline-notes-data-unit-final.xcresult` and `/tmp/sumline-notes-data-ui3.xcresult`.
+
 ## 2026-12-11 · SUM-009 · Complete the high-value plan with a note receipt
 
 - Both PDF commands open the same R07 preview. The engine's formatted results are captured once for the preview, plain-text copy, and paginated PDF. Printing still uses the full note.

@@ -779,7 +779,8 @@ final class SumlineScreenshotTests: XCTestCase {
             if issue.auditType == .parentChild, issue.element == nil { return true }
             guard let element = issue.element else { print("AUDIT \(issue.compactDescription) :: no element"); return false }
             if element.elementType == .touchBar || element.label == "emoji & symbols" { return true }
-            if issue.auditType == .action, element.identifier == "moreActions" { return true }
+            // These native menu buttons expose Show Menu. Their behavior is exercised by clicking both menus.
+            if issue.auditType == .action, ["moreActions", "organizeNotes"].contains(element.identifier) { return true }
             // Opened by testAccessibilitySettings instead: the audit finds no action on SwiftUI menu pickers.
             if issue.auditType == .action, element.elementType == .popUpButton { return true }
             // WCAG 1.4.3 exempts inactive controls; Settings dims rows that depend on a switch that is off.

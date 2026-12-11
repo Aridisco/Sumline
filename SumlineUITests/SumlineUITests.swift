@@ -341,6 +341,52 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testSidebarOrganizesNotesByFolderPinAndTag() {
+        let app = launchApp(arguments: ["-uiTestOrganizedNotes", "YES"])
+        app.buttons["toggleNotes"].click()
+        let sidebar = app.descendants(matching: .any)["notesSidebar"]
+        func card(_ title: String) -> XCUIElement {
+            sidebar.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", "\(title), modified ")).firstMatch
+        }
+        let tagged = card("Tagged budget")
+        let plain = card("Plain note")
+        XCTAssertTrue(tagged.waitForExistence(timeout: 5))
+        XCTAssertTrue(plain.exists)
+        let organize = app.descendants(matching: .any)["organizeNotes"].firstMatch
+        organize.click()
+        app.menuItems["New Folder…"].click()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Trip ledger")
+        app.windows.firstMatch.sheets.buttons["Save"].click()
+        let folder = sidebar.descendants(matching: .any)["noteFolder"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 5))
+        tagged.rightClick()
+        let move = app.menuItems["Move to Folder"]
+        XCTAssertTrue(move.waitForExistence(timeout: 3))
+        move.hover()
+        let destination = app.menuItems["Trip ledger"]
+        XCTAssertTrue(destination.waitForExistence(timeout: 3))
+        destination.click()
+        XCTAssertTrue(tagged.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(tagged.frame.minY, folder.frame.minY)
+
+        tagged.rightClick()
+        app.menuItems["Pin Note"].click()
+        XCTAssertTrue(sidebar.staticTexts["Pinned"].waitForExistence(timeout: 3))
+        XCTAssertLessThan(tagged.frame.minY, plain.frame.minY)
+
+        organize.click()
+        let tagMenu = app.menuItems["Filter by Tag"]
+        if tagMenu.exists { tagMenu.hover() }
+        let budget = app.menuItems["Budget"]
+        XCTAssertTrue(budget.waitForExistence(timeout: 3))
+        budget.click()
+        XCTAssertTrue(plain.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(tagged.exists)
+    }
+
+    @MainActor
     func testUpdateECBUsesFakeRates() {
         for fails in ["NO", "YES"] {
             let app = launchApp(arguments: ["-uiTestECBFailure", fails,

@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Organize notes in folders, filter by tag, and pin notes to the top of the sidebar.
 - Preview the note receipt before exporting it as a PDF, or copy its calculated rows as plain text.
 - Empty notes rotate through four example calculations. Screen readers can read the example as editor help.
 - General settings show a live calculation preview that follows the editor font size, precision, and number notation.
