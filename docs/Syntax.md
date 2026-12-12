@@ -146,6 +146,7 @@ Choose **Export as PDF…** from File or More to preview the note receipt. It in
 | ⇧⌘C | Copy the current line's result |
 | ⌥⌘C | Copy the whole note with results (tab-separated) |
 | ⌃⌥N | Open the Mini Window from any app (can be turned off in Settings) |
+| ⇧⌘H | Toggle highlighting for selected text, or the current line when nothing is selected |
 | ↩ | Copy the result in the Mini Window |
 | ⌘↩ | Open the Mini Window calculation as a new note |
 | Esc | Close the Mini Window |

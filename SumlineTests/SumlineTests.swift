@@ -362,6 +362,8 @@ struct SumlineTests {
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
         defaults.set(false, forKey: SumlineSettings.inspectorVisibleKey)
+        #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set("last", forKey: SumlineSettings.inspectorAtLaunchKey)
         #expect(!SumlineSettings.inspectorStartsVisible(in: defaults))
         defaults.set(true, forKey: SumlineSettings.inspectorVisibleKey)
         defaults.set("hidden", forKey: SumlineSettings.inspectorAtLaunchKey)
@@ -637,6 +639,53 @@ struct SumlineTests {
         #expect(afterRemoval.selectedNote?.folderID == nil)
         #expect(afterRemoval.selectedNote?.pinned == true)
         #expect(afterRemoval.selectedNote?.id == id)
+    }
+
+    @Test("Manual sidebar order and appearance survive reloading notes and folders")
+    @MainActor
+    func manualSidebarOrganizationPersists() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.importText("10 EUR", named: "Train")
+        let train = try #require(store.selectedID)
+        store.importText("20 EUR", named: "Hotel")
+        let hotel = try #require(store.selectedID)
+        let trips = try #require(store.saveFolder(named: "Trips"))
+        let budget = try #require(store.saveFolder(named: "Budget"))
+        #expect(store.reorderFolder(trips, relativeTo: budget))
+        store.moveNote(train, to: trips)
+        #expect(store.reorderNote(hotel, relativeTo: train))
+        #expect(store.reorderNote(train, relativeTo: hotel))
+        let noteStyle = SidebarItemAppearance(symbol: "airplane", color: "teal")
+        let folderStyle = SidebarItemAppearance(symbol: "briefcase", color: "violet")
+        store.setAppearance(noteStyle, for: train)
+        store.setAppearance(folderStyle, for: trips)
+
+        let reopened = NoteStore(fileURL: file)
+        #expect(reopened.orderedFolders.map(\.id) == [trips, budget])
+        #expect(reopened.orderedFolders.first?.appearance == folderStyle)
+        let inTrips = reopened.notes.filter { $0.folderID == trips }
+        #expect(inTrips.map(\.id) == [train, hotel])
+        #expect(inTrips.first?.appearance == noteStyle)
+    }
+
+    @Test("Persisted highlights follow text edits in UTF-16 and never modify the calculation source")
+    @MainActor
+    func manualNoteHighlightsPersistAndFollowEdits() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.importText("🚆 10 EUR\n20 EUR", named: "Trip")
+        let id = try #require(store.selectedID)
+        store.setHighlights([NoteHighlight(start: 3, end: 9)], for: id)
+        store.updateSelected(text: "🚆 110 EUR\n20 EUR")
+        store.flush()
+
+        let reopened = NoteStore(fileURL: file)
+        let note = try #require(reopened.notes.first { $0.id == id })
+        #expect(note.text == "🚆 110 EUR\n20 EUR")
+        #expect(note.highlights == [NoteHighlight(start: 3, end: 10)])
     }
 
     @Test("Spotlight metadata uses only the note title and tags and reopens its stable identifier")

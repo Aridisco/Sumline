@@ -1,6 +1,87 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Airplane" : {
+
+    },
+    "Amber" : {
+
+    },
+    "Bookmark" : {
+
+    },
+    "Briefcase" : {
+
+    },
+    "Calendar" : {
+
+    },
+    "Cart" : {
+
+    },
+    "Chart" : {
+
+    },
+    "Collapsed" : {
+
+    },
+    "Color" : {
+
+    },
+    "Credit Card" : {
+
+    },
+    "Default" : {
+
+    },
+    "Document" : {
+
+    },
+    "Edit Appearance" : {
+
+    },
+    "Edit Appearance…" : {
+
+    },
+    "Education" : {
+
+    },
+    "Expanded" : {
+
+    },
+    "Folder" : {
+
+    },
+    "Highlight" : {
+
+    },
+    "Home" : {
+
+    },
+    "Icon" : {
+
+    },
+    "Move Down" : {
+
+    },
+    "Move Up" : {
+
+    },
+    "New Folder %lld" : {
+
+    },
+    "Rose" : {
+
+    },
+    "Star" : {
+
+    },
+    "Teal" : {
+
+    },
+    "Violet" : {
+
+    },
     "" : {
 
     },

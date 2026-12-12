@@ -34,6 +34,7 @@ nonisolated enum SumlineSettings {
     // Behavior
     /// "closed", "open" or "last".
     static let sidebarAtLaunchKey = "sidebarAtLaunch"
+    static let defaultPanelAtLaunch = "open"
     static let lastSidebarOpenKey = "lastSidebarOpen"
     static let menuBarIconKey = "menuBarIcon"
     /// The list of names that opens while typing (F5 still opens it by hand).
@@ -52,8 +53,11 @@ nonisolated enum SumlineSettings {
     nonisolated static var notation: NumberNotation { NumberNotation(rawValue: UserDefaults.standard.string(forKey: notationKey) ?? "") ?? .standard }
 
     static func inspectorStartsVisible(in defaults: UserDefaults = .standard) -> Bool {
-        guard defaults.string(forKey: inspectorAtLaunchKey) != "hidden" else { return false }
-        return defaults.object(forKey: inspectorVisibleKey) == nil || defaults.bool(forKey: inspectorVisibleKey)
+        switch defaults.string(forKey: inspectorAtLaunchKey) {
+        case "hidden": false
+        case "last": defaults.object(forKey: inspectorVisibleKey) == nil || defaults.bool(forKey: inspectorVisibleKey)
+        default: true
+        }
     }
 
     /// Missing means on; `bool(forKey:)` also reads a `-completionList NO` launch argument, which `object as? Bool` would not.
@@ -286,8 +290,8 @@ private struct AISettings: View {
 }
 
 private struct BehaviorSettings: View {
-    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
-    @AppStorage(SumlineSettings.inspectorAtLaunchKey) private var inspectorAtLaunch = "last"
+    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = SumlineSettings.defaultPanelAtLaunch
+    @AppStorage(SumlineSettings.inspectorAtLaunchKey) private var inspectorAtLaunch = SumlineSettings.defaultPanelAtLaunch
     @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
     @AppStorage(SumlineSettings.completionListKey) private var completionList = true
@@ -306,6 +310,7 @@ private struct BehaviorSettings: View {
                 }
                 .pickerStyle(.segmented)
                 Picker("Inspector at launch", selection: $inspectorAtLaunch) {
+                    Text("Open").tag("open")
                     Text("As I left it").tag("last")
                     Text("Hidden").tag("hidden")
                 }

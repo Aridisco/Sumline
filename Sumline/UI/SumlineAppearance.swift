@@ -57,6 +57,8 @@ enum SumlineAppearance {
     static let editorSelectionFillColor = color(editorSelectionFillTone)
     static let editorSelectionInkColor = color(editorSelectionInkTone)
     static let inspectedVariableFillColor = selectionColor.withAlphaComponent(0.16)
+    static let manualHighlightColor = color(Tone(light: 0xEEF4D9, dark: 0x242913,
+                                                 contrastLight: 0xE2EABD, contrastDark: 0x303C18))
     /// Results stay in ink; only totals take the accent.
     static let resultColor = inkColor
     static let errorTone = Tone(light: 0xB3261E, dark: 0xFF8A80, contrastLight: 0x8C1D18, contrastDark: 0xFFB4AB)
@@ -78,6 +80,17 @@ enum SumlineAppearance {
     static let error = Color(nsColor: errorColor)
     static let warning = Color(nsColor: warningColor)
     static let preview = Color(nsColor: previewColor)
+
+    static func sidebarItemTint(_ name: String?) -> Color {
+        switch name {
+        case "lime": accent
+        case "teal": Color(nsColor: unitColor)
+        case "violet": Color(nsColor: functionColor)
+        case "amber": warning
+        case "rose": error
+        default: inkSecondary
+        }
+    }
 
     // MARK: 3 · Syntax
 

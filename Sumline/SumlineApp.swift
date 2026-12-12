@@ -42,28 +42,37 @@ struct SumlineApp: App {
         }
         // The sidebar and inspector can both open without growing the default window.
         .defaultSize(width: testWindowWidth ?? 1360, height: 855)
+        .defaultWindowPlacement { _, _ in
+            guard let width = testWindowWidth, let display = NSScreen.screens.first?.visibleFrame else {
+                return WindowPlacement()
+            }
+            return WindowPlacement(x: display.midX - width / 2, y: display.midY - 855 / 2)
+        }
         .restorationBehavior(testWindowWidth == nil ? .automatic : .disabled)
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
             NoteMenuCommands()
             CommandMenu("Clipboard") {
-                Button("Turn into Calculation") {
-                    commandCenter.request(.calculation)
+                Group {
+                    Button("Turn into Calculation", systemImage: "number") {
+                        commandCenter.request(.calculation)
+                    }
+                    .keyboardShortcut("k", modifiers: [.command, .option])
+                    Button("Add to Note", systemImage: "text.badge.plus") {
+                        commandCenter.request(.note)
+                    }
+                    .keyboardShortcut("v", modifiers: [.command, .option])
+                    Button("Explain", systemImage: "text.magnifyingglass") {
+                        commandCenter.request(.explain)
+                    }
+                    .keyboardShortcut("e", modifiers: [.command, .option])
+                    Button("Create Scenario", systemImage: "list.bullet.rectangle") {
+                        commandCenter.request(.scenario)
+                    }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
                 }
-                .keyboardShortcut("k", modifiers: [.command, .option])
-                Button("Add to Note") {
-                    commandCenter.request(.note)
-                }
-                .keyboardShortcut("v", modifiers: [.command, .option])
-                Button("Explain") {
-                    commandCenter.request(.explain)
-                }
-                .keyboardShortcut("e", modifiers: [.command, .option])
-                Button("Create Scenario") {
-                    commandCenter.request(.scenario)
-                }
-                .keyboardShortcut("s", modifiers: [.command, .option])
+                .labelStyle(.titleAndIcon)
             }
         }
 
@@ -76,6 +85,7 @@ struct SumlineApp: App {
             SumlineMenuBarActions(notes: notes)
                 .environment(commandCenter)
                 .environment(rates)
+                .labelStyle(.titleAndIcon)
         } label: {
             // The title-and-image initializer names the status item after the asset ("MenuBarSymbol").
             Image("MenuBarSymbol")
@@ -133,26 +143,28 @@ private struct SumlineMenuBarActions: View {
                 notes.select(note)
                 showMainWindow(openWindow)
             } label: {
-                Text(verbatim: menuTitle(for: note))
+                Label { Text(verbatim: menuTitle(for: note)) } icon: {
+                    Image(systemName: note.appearance?.symbol ?? "doc.text")
+                }
             }
             Divider()
         }
-        Button("Mini Window") {
+        Button("Mini Window", systemImage: "macwindow") {
             QuickCalculationPanel.shared.show(store: notes, rates: rates) { showMainWindow(openWindow) }
         }
-        Button("Turn Clipboard into Calculation") {
+        Button("Turn Clipboard into Calculation", systemImage: "number") {
             perform(.calculation)
         }
         .keyboardShortcut("k", modifiers: [.command, .option])
-        Button("Add Clipboard to Note") {
+        Button("Add Clipboard to Note", systemImage: "text.badge.plus") {
             perform(.note)
         }
         .keyboardShortcut("v", modifiers: [.command, .option])
-        Button("Explain Clipboard") {
+        Button("Explain Clipboard", systemImage: "text.magnifyingglass") {
             perform(.explain)
         }
         .keyboardShortcut("e", modifiers: [.command, .option])
-        Button("Create Scenario from Clipboard") {
+        Button("Create Scenario from Clipboard", systemImage: "list.bullet.rectangle") {
             perform(.scenario)
         }
         .keyboardShortcut("s", modifiers: [.command, .option])

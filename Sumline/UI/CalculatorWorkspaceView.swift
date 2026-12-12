@@ -12,9 +12,8 @@ struct CalculatorWorkspaceView: View {
     @State private var renaming: Note?
     @State private var renameText = ""
     @State private var deleting: Note?
-    // Always starts closed; the system toolbar button, ⌃⌘S and dragging open it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
-    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
+    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = SumlineSettings.defaultPanelAtLaunch
     @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
     @AppStorage(SumlineSettings.inspectorVisibleKey) private var lastInspectorOpen = true
     @State private var showsInspector = SumlineSettings.inspectorStartsVisible()
@@ -69,6 +68,7 @@ struct CalculatorWorkspaceView: View {
             CalculatorDocumentView(
                 note: store.selectedNote,
                 onTextChange: store.updateSelected,
+                onHighlightsChange: store.setHighlights,
                 onExplain: { explain($0, $1, $2, context: store.selectedNote?.title ?? "") },
                 onCorrect: correct,
                 preview: $sumToolsPreview,
@@ -78,9 +78,19 @@ struct CalculatorWorkspaceView: View {
             // Keeps the editor and results usable; the window grows when the sidebar opens.
             .frame(minWidth: 420)
             .background(SumlineAppearance.canvas)
-            .toolbar { toolbarContent }
             // Flat: the toolbar sits on the editor's own ground, without the glass band.
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        }
+        .toolbar(removing: .sidebarToggle)
+        .toolbar { toolbarContent }
+        .overlay(alignment: .topLeading) {
+            VStack {
+                notesToggle
+                    .padding(.leading, 92)
+                    .padding(.top, 6)
+                Spacer(minLength: 0)
+            }
+            .ignoresSafeArea(.container, edges: .top)
         }
         .toolbar(removing: .title)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
@@ -132,7 +142,7 @@ struct CalculatorWorkspaceView: View {
             Text("You can undo this with ⌘Z.")
         }
         .onAppear {
-            // Settings › Behavior: closed (default), open, or as it was when the app last quit.
+            // Settings › Behavior: open by default, closed, or as it was when the app last quit.
             if sidebarAtLaunch == "open" || sidebarAtLaunch == "last" && lastSidebarOpen { columnVisibility = .all }
             consumePendingClipboardRequest()
             #if DEBUG
@@ -216,20 +226,6 @@ struct CalculatorWorkspaceView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // Notes toggle on the left; document actions on the right. Plain icons, no glass capsules.
-        ToolbarItem(placement: .navigation) {
-            Button {
-                withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
-                    columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
-                }
-            } label: {
-                Label("Notes", image: "IconNotes")
-            }
-            .buttonStyle(SumlineToolbarButtonStyle())
-            .help("Show or hide notes (⌃⌘S)")
-            .accessibilityIdentifier("toggleNotes")
-        }
-        .sharedBackgroundVisibility(.hidden)
         ToolbarSpacer(.flexible)
         if ai.isWorking {
             ToolbarItem {
@@ -245,8 +241,22 @@ struct CalculatorWorkspaceView: View {
         .sharedBackgroundVisibility(.hidden)
     }
 
-    /// New, SumTools and More in one toolbar item of fixed width: the toolbar cannot animate its own items, so the
-    /// item stays put and the actions slide inside it as the inspector opens and closes.
+    /// AppKit positions navigation toolbar items relative to the sidebar divider.
+    private var notesToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
+            }
+        } label: {
+            Label("Notes", image: "IconNotes")
+        }
+        .buttonStyle(SumlineToolbarButtonStyle())
+        .help("Show or hide notes (⌃⌘S)")
+        .accessibilityAddTraits(columnVisibility == .detailOnly ? [] : .isSelected)
+        .accessibilityIdentifier("toggleNotes")
+    }
+
+    /// Keep the actions in the same window toolbar slots across inspector and sidebar states.
     private var toolbarActions: some View {
         HStack(spacing: 2) {
             Button(action: newNote) {
@@ -279,34 +289,32 @@ struct CalculatorWorkspaceView: View {
                 )
             }
             Menu {
-                Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
-                Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
-                Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
-                Button("Export as Markdown…", systemImage: "doc.richtext") { export(as: .markdownText) }
-                Button("Export as PDF…", systemImage: "doc", action: previewNoteReceipt)
-                Button("Print…", systemImage: "printer", action: printNote)
-                if let note = store.selectedNote {
-                    ShareLink(item: NoteExport.markdown(lines: evaluate(note), precision: precision), subject: Text(note.title)) {
-                        Label("Share…", systemImage: "square.and.arrow.up.on.square")
+                Group {
+                    Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
+                    Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
+                    Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
+                    Button("Export as Markdown…", systemImage: "doc.richtext") { export(as: .markdownText) }
+                    Button("Export as PDF…", systemImage: "doc", action: previewNoteReceipt)
+                    Button("Print…", systemImage: "printer", action: printNote)
+                    if let note = store.selectedNote {
+                        ShareLink(item: NoteExport.markdown(lines: evaluate(note), precision: precision), subject: Text(note.title)) {
+                            Label("Share…", systemImage: "square.and.arrow.up.on.square")
+                        }
+                        Divider()
+                        Button("Save as Template", systemImage: "square.grid.2x2") { saveAsTemplate(note) }
                     }
-                    Divider()
-                    Button("Save as Template", systemImage: "square.grid.2x2") { saveAsTemplate(note) }
                 }
+                .labelStyle(.titleAndIcon)
             } label: {
                 Label("More", image: "IconMore")
             }
             .menuStyle(.button)
             .buttonStyle(SumlineToolbarButtonStyle())
             .menuIndicator(.hidden)
+            .help("More")
             .accessibilityIdentifier("moreActions")
         }
-        .padding(.trailing, inspectorGap)
-        .frame(width: 120 + (windowWidth >= 800 ? Self.inspectorWidth : 0), alignment: .trailing)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: inspectorGap)
     }
-
-    /// How far the actions sit left of the window's trailing edge so that they stay over the editor.
-    private var inspectorGap: CGFloat { showsInspector && windowWidth >= 800 ? Self.inspectorWidth - 44 : 0 }
 
     private static let inspectorWidth: CGFloat = 296
 

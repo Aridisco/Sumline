@@ -86,12 +86,15 @@ struct ResultLineView: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
         .contextMenu {
-            if let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) {
-                // Copy lives here: .textSelection on the Text swallows the right-click and hides this menu.
-                Button("Copy Result", systemImage: "doc.on.doc") { onCopy(line) }
-                    .disabled(result.isEmpty)
-                Button("Explain", systemImage: "text.magnifyingglass") { onExplain(line) }
+            Group {
+                if let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) {
+                    // Copy lives here: .textSelection on the Text swallows the right-click and hides this menu.
+                    Button("Copy Result", systemImage: "doc.on.doc") { onCopy(line) }
+                        .disabled(result.isEmpty)
+                    Button("Explain", systemImage: "text.magnifyingglass") { onExplain(line) }
+                }
             }
+            .labelStyle(.titleAndIcon)
         }
     }
 }

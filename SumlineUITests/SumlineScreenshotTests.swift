@@ -23,6 +23,7 @@ final class SumlineScreenshotTests: XCTestCase {
                         windowWidth: Int = 1360) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", sidebar,
+                               "-inspectorAtLaunch", "last",
                                "-aiEnabled", "NO", "-inlineSuggestions", "NO", "-completionList", completionList,
                                "-uiTestWindowWidth", String(windowWidth)] + arguments
         app.launchEnvironment["SUMLINE_UI_TESTING"] = "1"

@@ -33,6 +33,8 @@ struct GhostTextEditor: NSViewRepresentable {
     var errorRanges: [NSRange] = []
     /// The inspector's variable: its uses get a lime tint.
     var highlightedVariable: String?
+    var manualHighlights: [NoteHighlight] = []
+    var onHighlightsChange: ([NoteHighlight]) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -68,6 +70,7 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.onDismissGhost = { [weak coordinator = context.coordinator] in coordinator?.dismissGhost() }
         textView.onApplyPreview = { [weak coordinator = context.coordinator] in coordinator?.applyPreview() }
         textView.onDiscardPreview = { [weak coordinator = context.coordinator] in coordinator?.parent.onPreviewDiscarded() }
+        textView.onHighlightsChange = { [weak coordinator = context.coordinator] in coordinator?.parent.onHighlightsChange($0) }
         scrollView.documentView = textView
         scrollView.contentView.postsBoundsChangedNotifications = true
         context.coordinator.observeLayout(of: scrollView)
@@ -84,6 +87,8 @@ struct GhostTextEditor: NSViewRepresentable {
             textView.textContainerInset = NSSize(width: horizontalInset, height: textView.textContainerInset.height)
         }
         if let preview, preview != coordinator.appliedPreview {
+            textView.manualHighlights = []
+            textView.refreshHighlights(for: nil)
             let review = SumToolsReview(from: text, to: preview.text)
             let removed = review.removedRanges
             if textView.isEditable || textView.string != review.text || textView.removedPreviewRanges != removed {
@@ -138,7 +143,8 @@ struct GhostTextEditor: NSViewRepresentable {
             textView.showsSectionNumbers = showsSectionNumbers
             textView.styleHeadings()
         }
-        textView.highlightVariable(highlightedVariable)
+        textView.manualHighlights = manualHighlights
+        textView.refreshHighlights(for: highlightedVariable)
         if let jump, jump != coordinator.lastJump {
             coordinator.lastJump = jump
             let lines = textView.string.components(separatedBy: .newlines)
@@ -359,7 +365,8 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
             drawingOrigin = previousOrigin
             drawingLines = previousLines
         }
-        if textContainers.first?.textView?.selectedRanges.contains(where: { $0.rangeValue.length > 0 }) == true {
+        if let view = textContainers.first?.textView as? PredictiveTextView,
+           !view.manualHighlights.isEmpty || view.selectedRanges.contains(where: { $0.rangeValue.length > 0 }) {
             enumerateLineFragments(forGlyphRange: glyphsToShow) { [self] line, _, _, _, _ in
                 drawingLines.append(line.offsetBy(dx: origin.x, dy: origin.y))
             }
@@ -371,7 +378,8 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange range: NSRange, color: NSColor
     ) {
         guard let container = textContainers.first,
-              matches(color, SumlineAppearance.editorSelectionFillColor) else {
+              matches(color, SumlineAppearance.editorSelectionFillColor) ||
+              matches(color, SumlineAppearance.manualHighlightColor) else {
             // The inspector's tint belongs to the occurrence, so let an actual selection take its place.
             if range.location != NSNotFound, matches(color, SumlineAppearance.inspectedVariableFillColor),
                textContainers.first?.textView?.selectedRanges.contains(where: {
@@ -408,9 +416,18 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         let font = selectionFont(for: rect, in: container)
         let padding = min(7, font.pointSize / 4)
         let height = min(rect.height, defaultLineHeight(for: font) + 6)
-        let lift = min(2, (rect.height - height) / 2)
         let left = max(drawingOrigin.x, rect.minX - padding)
-        let top = max(drawingOrigin.y, rect.minY - lift)
+        let point = NSPoint(x: rect.midX - drawingOrigin.x, y: rect.minY - drawingOrigin.y + 1)
+        let glyph = glyphIndex(for: point, in: container)
+        let midpoint: CGFloat
+        if glyph < numberOfGlyphs {
+            let fragment = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            let baseline = fragment.minY + location(forGlyphAt: glyph).y + drawingOrigin.y
+            midpoint = baseline - (font.ascender + font.descender) / 2
+        } else {
+            midpoint = rect.midY
+        }
+        let top = max(drawingOrigin.y, midpoint - height / 2)
         let highlight = NSRect(x: left, y: top, width: rect.maxX + padding - left, height: height)
         let radius = min(fixedRadius ?? SumlineAppearance.Radius.medium, highlight.height / 2)
         NSBezierPath(roundedRect: highlight, xRadius: radius, yRadius: radius).fill()
@@ -439,6 +456,50 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
 }
 
 final class PredictiveTextView: NSTextView {
+    var manualHighlights: [NoteHighlight] = []
+    var onHighlightsChange: (([NoteHighlight]) -> Void)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event)
+        if isEditable, !string.isEmpty {
+            let item = NSMenuItem(title: String(localized: "Highlight"),
+                                  action: #selector(toggleManualHighlight(_:)), keyEquivalent: "")
+            item.target = self
+            item.image = NSImage(systemSymbolName: "highlighter", accessibilityDescription: nil)
+            item.preferredImageVisibility = .visible
+            menu?.addItem(.separator())
+            menu?.addItem(item)
+        }
+        return menu
+    }
+
+    @objc func toggleManualHighlight(_ sender: Any?) {
+        let text = string as NSString
+        guard isEditable, text.length > 0 else { return }
+        var target = selectedRange()
+        guard target.location != NSNotFound, target.location <= text.length else { return }
+        if target.length == 0 {
+            var start = 0
+            var end = 0
+            text.getLineStart(&start, end: nil, contentsEnd: &end, for: target)
+            target = NSRange(location: start, length: end - start)
+        }
+        guard target.length > 0, NSMaxRange(target) <= text.length else { return }
+        let range = target.location..<NSMaxRange(target)
+        var marked = IndexSet()
+        for highlight in manualHighlights where highlight.isValid(in: text.length) {
+            marked.insert(integersIn: highlight.start..<highlight.end)
+        }
+        if marked.contains(integersIn: range) {
+            marked.remove(integersIn: range)
+        } else {
+            marked.insert(integersIn: range)
+        }
+        manualHighlights = marked.rangeView.map { NoteHighlight(start: $0.lowerBound, end: $0.upperBound) }
+        refreshHighlights(for: highlightedVariable)
+        onHighlightsChange?(manualHighlights)
+    }
+
     var emptyNotePrompt: String? {
         didSet {
             guard emptyNotePrompt != oldValue else { return }
@@ -914,21 +975,26 @@ final class PredictiveTextView: NSTextView {
     }
 
     /// Tints every use of `name` (the inspector's variable). Temporary attributes: the text itself is untouched.
-    func highlightVariable(_ name: String?) {
+    func refreshHighlights(for name: String?) {
         guard let layoutManager else { return }
         let text = string as NSString
         layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: text.length))
         highlightedVariable = name
-        guard let name = name?.lowercased() else { return }
-        var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
-        let tint = SumlineAppearance.inspectedVariableFillColor
-        text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
-            let line = text.substring(with: range)
-            for span in SyntaxHighlighter.spans(in: line, scope: &scope) where span.role == .variable {
-                guard (line as NSString).substring(with: span.range).lowercased() == name else { continue }
-                layoutManager.addTemporaryAttribute(.backgroundColor, value: tint,
-                                                    forCharacterRange: NSRange(location: range.location + span.range.location, length: span.range.length))
+        if let name = name?.lowercased() {
+            var scope = SyntaxScope(functionLibrary: SumlineSettings.functionLibrary)
+            let tint = SumlineAppearance.inspectedVariableFillColor
+            text.enumerateSubstrings(in: NSRange(location: 0, length: text.length), options: [.byLines, .substringNotRequired]) { _, range, _, _ in
+                let line = text.substring(with: range)
+                for span in SyntaxHighlighter.spans(in: line, scope: &scope) where span.role == .variable {
+                    guard (line as NSString).substring(with: span.range).lowercased() == name else { continue }
+                    layoutManager.addTemporaryAttribute(.backgroundColor, value: tint,
+                                                        forCharacterRange: NSRange(location: range.location + span.range.location, length: span.range.length))
+                }
             }
+        }
+        for mark in manualHighlights where mark.isValid(in: text.length) {
+            layoutManager.addTemporaryAttribute(.backgroundColor, value: SumlineAppearance.manualHighlightColor,
+                forCharacterRange: NSRange(location: mark.start, length: mark.end - mark.start))
         }
     }
 

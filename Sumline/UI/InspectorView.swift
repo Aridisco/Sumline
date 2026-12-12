@@ -15,7 +15,6 @@ struct InspectorView: View {
         let variables = NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary)
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // In the toolbar's row, beside the column's own toggle, as the design draws it.
                 Text("Inspector")
                     .font(.headline)
                     .frame(height: 20)
@@ -34,7 +33,6 @@ struct InspectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(SumlineAppearance.ink)
         }
-        .ignoresSafeArea(.container, edges: .top)
         .safeAreaInset(edge: .bottom) { shortcuts }
         .background(SumlineAppearance.sidebar)
         // One container carries the identifier; without it SwiftUI copies it onto the shortcut texts.

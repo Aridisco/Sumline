@@ -6,6 +6,7 @@ final class SumlineUITests: XCTestCase {
         let app = XCUIApplication()
         // Pin settings the tests rely on, whatever the user chose in Settings.
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-sidebarAtLaunch", "closed",
+                               "-inspectorAtLaunch", "last",
                                "-uiTestWindowWidth", "1360"] + arguments
         app.launchEnvironment["SUMLINE_UI_TESTING"] = "1"
         app.launch()
@@ -387,10 +388,12 @@ final class SumlineUITests: XCTestCase {
         let organize = app.descendants(matching: .any)["organizeNotes"].firstMatch
         organize.click()
         app.menuItems["New Folder…"].click()
-        let name = app.textFields["Name"]
+        let name = app.textFields["folderName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeKey("a", modifierFlags: .command)
         name.typeText("Trip ledger")
-        app.windows.firstMatch.sheets.buttons["Save"].click()
+        name.typeKey(.return, modifierFlags: [])
         let folder = sidebar.descendants(matching: .any)["noteFolder"].firstMatch
         XCTAssertTrue(folder.waitForExistence(timeout: 5))
         tagged.rightClick()
@@ -402,6 +405,29 @@ final class SumlineUITests: XCTestCase {
         destination.click()
         XCTAssertTrue(tagged.waitForExistence(timeout: 3))
         XCTAssertGreaterThan(tagged.frame.minY, folder.frame.minY)
+
+        func drag(_ note: XCUIElement, to destination: XCUIElement, at x: CGFloat = 0.5) {
+            note.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+                .press(forDuration: 0.35,
+                       thenDragTo: destination.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)),
+                       withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        drag(plain, to: folder, at: 0.8)
+        let isInsideFolder = NSPredicate { _, _ in plain.frame.minY > folder.frame.minY }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isInsideFolder, object: nil)], timeout: 4), .completed)
+        folder.click()
+        XCTAssertTrue(plain.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(tagged.waitForNonExistence(timeout: 3))
+        folder.click()
+        XCTAssertTrue(plain.waitForExistence(timeout: 3))
+        XCTAssertTrue(tagged.waitForExistence(timeout: 3))
+
+        let root = sidebar.staticTexts["sidebarRootNotes"]
+        drag(plain, to: root)
+        let isOutsideFolder = NSPredicate { _, _ in plain.frame.minY < folder.frame.minY }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOutsideFolder, object: nil)], timeout: 4), .completed)
+        drag(plain, to: folder, at: 0.25)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isInsideFolder, object: nil)], timeout: 4), .completed)
 
         tagged.rightClick()
         app.menuItems["Pin Note"].click()
@@ -416,6 +442,41 @@ final class SumlineUITests: XCTestCase {
         budget.click()
         XCTAssertTrue(plain.waitForNonExistence(timeout: 3))
         XCTAssertTrue(tagged.exists)
+    }
+
+    @MainActor
+    func testToolbarActionsKeepTheirPositionsWhenPanelsToggle() {
+        let app = launchApp(arguments: ["-inspectorAtLaunch", "hidden"])
+        let notes = app.buttons["toggleNotes"]
+        let inspector = app.buttons["toggleInspector"]
+        let actions = [notes, app.buttons["newCalculation"], app.buttons["sumTools"],
+                       app.descendants(matching: .any)["moreActions"].firstMatch]
+        XCTAssertTrue(inspector.waitForExistence(timeout: 5))
+        XCTAssertTrue(actions.allSatisfy(\.exists))
+        let positions = actions.map { $0.frame.midX }
+        inspector.click()
+        XCTAssertTrue(app.descendants(matching: .any)["inspector"].waitForExistence(timeout: 3))
+        for (action, x) in zip(actions, positions) { XCTAssertEqual(action.frame.midX, x, accuracy: 1) }
+        notes.click()
+        XCTAssertTrue(app.descendants(matching: .any)["notesSidebar"].waitForExistence(timeout: 3))
+        for (action, x) in zip(actions, positions) { XCTAssertEqual(action.frame.midX, x, accuracy: 1) }
+    }
+
+    @MainActor
+    func testHighlightLeavesCalculationTextAndResultIntact() {
+        let app = launchApp(arguments: ["-fontSize", "24", "-appearance", "dark"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("Museum: 18 EUR")
+        editor.typeKey("h", modifierFlags: [.command, .shift])
+        XCTAssertEqual(editor.value as? String, "Museum: 18 EUR")
+        XCTAssertTrue(app.descendants(matching: .any)["result-0"].waitForExistence(timeout: 3))
+        let image = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        image.name = "Highlighted calculation at 24 pt"
+        image.lifetime = .keepAlways
+        add(image)
     }
 
     @MainActor

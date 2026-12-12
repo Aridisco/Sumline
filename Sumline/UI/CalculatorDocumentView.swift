@@ -4,6 +4,7 @@ import SwiftUI
 struct CalculatorDocumentView: View {
     let note: Note?
     let onTextChange: (String) -> Void
+    let onHighlightsChange: ([NoteHighlight], UUID) -> Void
     let onExplain: (CalculationLine, String, [CalculationLine]) -> Void
     let onCorrect: (CalculationLine, String, [CalculationLine]) -> Void
     /// A SumTools rewrite waiting for Tab (apply) or Esc (discard).
@@ -76,7 +77,11 @@ struct CalculatorDocumentView: View {
                         titleCaption: titleCaption,
                         showsSectionNumbers: sectionNumbers,
                         errorRanges: preview == nil ? CalculationLine.documentErrorRanges(lines) : [],
-                        highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil
+                        highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil,
+                        manualHighlights: note?.highlights ?? [],
+                        onHighlightsChange: { highlights in
+                            if let id = note?.id { onHighlightsChange(highlights, id) }
+                        }
                     )
                     .background(alignment: .topLeading) { if errorHighlight, preview == nil { errorLineHighlights } }
                     .accessibilityLabel("Calculation editor")
@@ -183,7 +188,10 @@ struct CalculatorDocumentView: View {
         ZStack(alignment: .topLeading) {
             if preview == nil, lineFrames.indices.contains(caretLine) {
                 let (y, height) = band(at: caretLine)
-                Rectangle()
+                UnevenRoundedRectangle(
+                    topLeadingRadius: SumlineAppearance.Radius.medium,
+                    bottomLeadingRadius: SumlineAppearance.Radius.medium
+                )
                     .fill(SumlineAppearance.sidebar)
                     .frame(height: height)
                     .padding(.leading, editorInset - 9)

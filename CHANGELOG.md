@@ -5,6 +5,8 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Drag notes into folders, reorder notes and folders, and customize their icons and colors.
+- Highlight selected text or the current line with ⇧⌘H. Highlights stay with the note.
 - Open the Mini Window with ⌃⌥N to calculate, copy a result, or open the calculation as a note.
 - A small or medium macOS widget shows a pinned note total or recent calculations when built with App Group sharing.
 - Find note titles and tags in Spotlight and open the matching note in Sumline.
@@ -41,6 +43,8 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Obvious fixes work without AI and replace the broken line (2026-11-03).
 
 ### Fixed
+- Sidebar and document toolbar controls keep their position when the panels open and close.
+- The active editor line rounds only at the left, and the text selection is centered on the glyphs.
 - In light mode, a SumTools tile you press now shows a dark accent border instead of a faint lime one.
 - In light mode, the ring around the selected template in the gallery now uses the dark accent, so you can see which template is selected.
 - The "modified" time in the notes sidebar now updates every minute instead of staying at "now".

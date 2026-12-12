@@ -207,9 +207,10 @@ struct TemplateGalleryView: View {
         .accessibilityIdentifier("template-\(id)")
         .contextMenu {
             if let template, template.isBuiltIn == false {
-                Button("Delete Template", role: .destructive) {
+                Button("Delete Template", systemImage: "trash", role: .destructive) {
                     templates.delete(template.id)
                 }
+                .labelStyle(.titleAndIcon)
             }
         }
     }

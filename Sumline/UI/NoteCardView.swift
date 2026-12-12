@@ -34,7 +34,18 @@ struct NoteCardView: View {
                 }
             }
         }
+        .padding(.leading, note.pinned ? 8 : 0)
         .padding(.vertical, 5)
+        .overlay(alignment: .leading) {
+            if note.pinned {
+                RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small)
+                    .fill(SumlineAppearance.accent)
+                    .frame(width: 3)
+                    .padding(.vertical, 3)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .foregroundStyle(SumlineAppearance.ink)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
@@ -42,10 +53,18 @@ struct NoteCardView: View {
     }
 
     private var title: some View {
-        Text(note.title)
-            .font(.body.weight(.semibold))
-            .lineLimit(1)
-            .help(note.title)
+        HStack(spacing: 6) {
+            if let symbol = note.appearance?.symbol {
+                Image(systemName: symbol)
+                    .foregroundStyle(SumlineAppearance.sidebarItemTint(note.appearance?.color))
+            }
+            Text(note.title)
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+                .foregroundStyle(note.appearance?.symbol == nil && note.appearance?.color != nil
+                                 ? SumlineAppearance.sidebarItemTint(note.appearance?.color) : SumlineAppearance.ink)
+        }
+        .help(note.title)
     }
 
     private var detail: some View {
