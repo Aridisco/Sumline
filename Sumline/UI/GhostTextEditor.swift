@@ -465,12 +465,53 @@ final class PredictiveTextView: NSTextView {
             let item = NSMenuItem(title: String(localized: "Highlight"),
                                   action: #selector(toggleManualHighlight(_:)), keyEquivalent: "")
             item.target = self
-            item.image = NSImage(systemSymbolName: "highlighter", accessibilityDescription: nil)
-            item.preferredImageVisibility = .visible
             menu?.addItem(.separator())
             menu?.addItem(item)
         }
-        return menu
+        // Sheet R16: the system menu, redrawn. Its items keep their own actions, so Look Up, Translate, Share and the
+        // spelling and speech submenus behave as before; only the drawing is Sumline's.
+        guard let menu, let window else { return menu }
+        menu.update()
+        let items = Self.sumlineItems(from: menu, target: self)
+        SumlineMenuPanel.show(items, at: window.convertPoint(toScreen: event.locationInWindow), over: window)
+        return nil
+    }
+
+    private static func sumlineItems(from menu: NSMenu, target: NSTextView) -> [SumlineMenuItem] {
+        var result: [SumlineMenuItem] = []
+        for item in menu.items where item.isHidden == false {
+            if item.isSeparatorItem {
+                if result.isEmpty == false, result.last?.isSeparator == false { result.append(.separator) }
+                continue
+            }
+            let children = item.submenu.map { sub -> [SumlineMenuItem] in sub.update(); return sumlineItems(from: sub, target: target) } ?? []
+            var row = SumlineMenuItem(title: item.title, icon: icon(for: item.title), key: key(for: item.title),
+                                      disabled: item.isEnabled == false, checked: item.state == .on, children: children)
+            if children.isEmpty, let action = item.action {
+                // The item is held here: AppKit releases the system menu as soon as menu(for:) returns.
+                row.action = { [weak target] in
+                    guard let target else { return }
+                    target.window?.makeKey()
+                    NSApp.sendAction(action, to: item.target ?? target, from: item)
+                }
+            }
+            result.append(row)
+        }
+        if result.last?.isSeparator == true { result.removeLast() }
+        return result
+    }
+
+    private static func icon(for title: String) -> String? {
+        let icons: [(String, String)] = [("Look Up", "MenuLookUp"), ("Translate", "MenuTranslate"), ("Cut", "MenuCut"),
+            ("Copy", "MenuCopy"), ("Paste and Match Style", "MenuPasteAndMatch"), ("Paste", "MenuPaste"), ("Share…", "MenuShare"),
+            ("Font", "MenuFont"), ("Spelling and Grammar", "MenuSpelling"), ("Substitutions", "MenuSubstitutions"),
+            ("Speech", "MenuSpeech"), ("Select All", "MenuSelectAll"), (String(localized: "Highlight"), "MenuHighlight")]
+        return icons.first { title == $0.0 || (title.hasPrefix($0.0) && ["Look Up", "Translate"].contains($0.0)) }?.1
+    }
+
+    private static func key(for title: String) -> String? {
+        ["Cut": "⌘X", "Copy": "⌘C", "Paste": "⌘V", "Paste and Match Style": "⌥⇧⌘V", "Select All": "⌘A",
+         String(localized: "Highlight"): "⇧⌘H"][title]
     }
 
     @objc func toggleManualHighlight(_ sender: Any?) {

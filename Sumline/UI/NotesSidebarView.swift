@@ -231,25 +231,24 @@ struct NotesSidebarView: View {
             .gesture(dragGesture(.note(note.id), rowID: rowID), isEnabled: !isFiltering)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .popover(isPresented: appearancePopover(for: note.id), arrowEdge: .trailing) { appearanceContent(note.id) }
-            .contextMenu {
-                Group {
-                    pinAction(note)
-                    Menu("Move to Folder", systemImage: "folder") {
-                        Button("No Folder", systemImage: "folder.badge.minus") { moveNote(note.id, to: nil) }
-                            .disabled(note.folderID == nil)
-                        ForEach(folders) { folder in
-                            Button(folder.name, systemImage: folder.appearance?.symbol ?? "folder") { moveNote(note.id, to: folder.id) }
-                                .disabled(note.folderID == folder.id)
-                        }
-                    }
-                    .disabled(folders.isEmpty)
-                    Button("Rename…", systemImage: "pencil") { onRename(note) }
-                    Button("Edit Appearance…", systemImage: "paintpalette") { editAppearance(note) }
-                    Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(note.id) }
-                    Divider()
-                    Button("Delete…", systemImage: "trash", role: .destructive) { onDelete(note) }
-                }
-                .labelStyle(.titleAndIcon)
+            .sumlineContextMenu {
+                [
+                    note.pinned
+                        ? .button("Unpin Note", icon: "MenuUnpin") { store.setPinned(false, for: note.id) }
+                        : .button("Pin Note", icon: "MenuPin") { store.setPinned(true, for: note.id) },
+                    .submenu("Move to Folder", icon: "MenuMoveToFolder", disabled: folders.isEmpty,
+                             [.button("No Folder", icon: "MenuNoFolder", disabled: note.folderID == nil) { moveNote(note.id, to: nil) }, .separator]
+                             + folders.map { folder in
+                                 .button(folder.name, checked: note.folderID == folder.id,
+                                         tint: SumlineAppearance.sidebarItemTint(folder.appearance?.color)) { moveNote(note.id, to: folder.id) }
+                             }),
+                    .separator,
+                    .button("Rename…", icon: "MenuRename") { onRename(note) },
+                    .button("Edit Appearance…", icon: "MenuAppearance") { editAppearance(note) },
+                    .button("Duplicate", icon: "MenuDuplicate") { store.duplicate(note.id) },
+                    .separator,
+                    .button("Delete…", icon: "MenuDelete", destructive: true) { onDelete(note) },
+                ]
             }
             .accessibilityAction(named: Text(note.pinned ? "Unpin Note" : "Pin Note")) {
                 store.setPinned(!note.pinned, for: note.id)
@@ -315,13 +314,13 @@ struct NotesSidebarView: View {
         .accessibilityIdentifier(folderToRename == folder.id ? "folderName" : "noteFolder")
         .accessibilityValue(Text(collapsed ? "Collapsed" : "Expanded"))
         .popover(isPresented: appearancePopover(for: folder.id), arrowEdge: .trailing) { appearanceContent(folder.id) }
-        .contextMenu {
-            Group {
-                Button("Rename…", systemImage: "pencil") { editFolder(folder) }
-                Button("Edit Appearance…", systemImage: "paintpalette") { editAppearance(folder) }
-                Button("Remove Folder…", systemImage: "trash", role: .destructive) { folderToRemove = folder }
-            }
-            .labelStyle(.titleAndIcon)
+        .sumlineContextMenu {
+            [
+                .button("Rename…", icon: "MenuRename") { editFolder(folder) },
+                .button("Edit Appearance…", icon: "MenuAppearance") { editAppearance(folder) },
+                .separator,
+                .button("Remove Folder…", icon: "MenuDelete", destructive: true) { folderToRemove = folder },
+            ]
         }
         .accessibilityAction(named: "Rename") { editFolder(folder) }
         .accessibilityAction(named: "Edit Appearance") { editAppearance(folder) }

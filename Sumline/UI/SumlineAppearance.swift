@@ -90,6 +90,11 @@ enum SumlineAppearance {
     static let rowSelectedInkSecondary = Color(nsColor: rowSelectedInkSecondaryColor)
     static let rowSelectedTotal = Color(nsColor: rowSelectedTotalColor)
     static let rowHover = Color(nsColor: rowHoverColor)
+    // Context menus (sheets R14, R15): the row under the pointer is lime with graphite text on dark,
+    // graphite with light text on light; destructive rows fill with the error colour.
+    static let menuHighlight = Color(nsColor: color(Tone(light: 0x1B1E1B, dark: 0xC3EC2F)))
+    static let menuHighlightInk = Color(nsColor: color(Tone(light: 0xF3F3F1, dark: 0x1B1E1B)))
+    static let menuDestructiveInk = Color(nsColor: color(Tone(light: 0xFFFFFF, dark: 0x1B1E1B)))
     static let result = Color(nsColor: resultColor)
     static let error = Color(nsColor: errorColor)
     static let warning = Color(nsColor: warningColor)

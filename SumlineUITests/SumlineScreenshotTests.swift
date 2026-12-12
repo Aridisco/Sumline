@@ -112,7 +112,7 @@ final class SumlineScreenshotTests: XCTestCase {
                 search.typeKey(.delete, modifierFlags: [])
                 XCTAssertTrue(trip.waitForExistence(timeout: 3))
                 trip.rightClick()
-                let rename = app.menuItems["Rename…"]
+                let rename = app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Rename…"]
                 XCTAssertTrue(rename.waitForExistence(timeout: 3))
                 let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 attachment.name = "C-dark-context-menu"
@@ -351,7 +351,7 @@ final class SumlineScreenshotTests: XCTestCase {
             let result = app.descendants(matching: .any)["result-5"]
             XCTAssertTrue(result.waitForExistence(timeout: 2))
             result.rightClick()
-            result.menuItems["Explain"].click() // the main menu has an Explain item too
+            app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Explain"].click()
             XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), mode.name)
             attach(app, "I-\(mode.name)")
             app.terminate()
@@ -656,7 +656,7 @@ final class SumlineScreenshotTests: XCTestCase {
         let result = app.descendants(matching: .any)["result-5"]
         XCTAssertTrue(result.waitForExistence(timeout: 2))
         result.rightClick()
-        result.menuItems["Explain"].click()
+        app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Explain"].click()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
 
         let tree = XCTAttachment(string: app.debugDescription)
@@ -680,7 +680,7 @@ final class SumlineScreenshotTests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 3))
         result.rightClick()
-        result.menuItems["Explain"].click()
+        app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Explain"].click()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 3), "Escape closes the sheet")

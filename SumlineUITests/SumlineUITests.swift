@@ -313,7 +313,7 @@ final class SumlineUITests: XCTestCase {
         let result = app.descendants(matching: .any)["result-1"]
         XCTAssertTrue(result.waitForExistence(timeout: 3))
         result.rightClick()
-        app.windows.firstMatch.menus["result-1"].menuItems["Explain"].click()
+        app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Explain"].click()
         let copy = app.buttons["Copy steps"]
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.click()
@@ -395,10 +395,10 @@ final class SumlineUITests: XCTestCase {
         let folder = sidebar.descendants(matching: .any)["noteFolder"].firstMatch
         XCTAssertTrue(folder.waitForExistence(timeout: 5))
         tagged.rightClick()
-        let move = app.menuItems["Move to Folder"]
+        let move = app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Move to Folder"]
         XCTAssertTrue(move.waitForExistence(timeout: 3))
-        move.hover()
-        let destination = app.menuItems["Trip ledger"]
+        move.click()
+        let destination = app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Trip ledger"]
         XCTAssertTrue(destination.waitForExistence(timeout: 3))
         destination.click()
         XCTAssertTrue(tagged.waitForExistence(timeout: 3))
@@ -426,7 +426,7 @@ final class SumlineUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isInsideFolder, object: nil)], timeout: 4), .completed)
 
         tagged.rightClick()
-        app.menuItems["Pin Note"].click()
+        app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Pin Note"].click()
         XCTAssertTrue(sidebar.staticTexts["Pinned"].waitForExistence(timeout: 3))
         XCTAssertLessThan(tagged.frame.minY, plain.frame.minY)
 
@@ -539,7 +539,7 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(result.waitForExistence(timeout: 2))
         result.rightClick()
         XCTAssertTrue(app.descendants(matching: .any)["Explain"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.menuItems["Copy Result"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["sumlineMenu"].firstMatch.buttons["Copy Result"].exists)
         app.typeKey(.escape, modifierFlags: [])
 
         app.descendants(matching: .any)["moreActions"].firstMatch.click()

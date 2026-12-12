@@ -85,16 +85,13 @@ struct ResultLineView: View {
         .font(Font(SumlineAppearance.editorFont(size: fontSize) as CTFont))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
-        .contextMenu {
-            Group {
-                if let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) {
-                    // Copy lives here: .textSelection on the Text swallows the right-click and hides this menu.
-                    Button("Copy Result", systemImage: "doc.on.doc") { onCopy(line) }
-                        .disabled(result.isEmpty)
-                    Button("Explain", systemImage: "text.magnifyingglass") { onExplain(line) }
-                }
-            }
-            .labelStyle(.titleAndIcon)
+        // Copy lives here: .textSelection on the Text swallows the right-click and would hide a system menu.
+        .sumlineContextMenu {
+            guard let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) else { return [] }
+            return [
+                .button("Copy Result", icon: "MenuCopy", key: "⌘C", disabled: result.isEmpty) { onCopy(line) },
+                .button("Explain", icon: "IconExplain") { onExplain(line) },
+            ]
         }
     }
 }

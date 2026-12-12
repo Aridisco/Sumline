@@ -205,13 +205,9 @@ struct TemplateGalleryView: View {
         .accessibilityLabel(template?.title ?? String(localized: "Blank"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("template-\(id)")
-        .contextMenu {
-            if let template, template.isBuiltIn == false {
-                Button("Delete Template", systemImage: "trash", role: .destructive) {
-                    templates.delete(template.id)
-                }
-                .labelStyle(.titleAndIcon)
-            }
+        .sumlineContextMenu {
+            guard let template, template.isBuiltIn == false else { return [] }
+            return [.button("Delete Template", icon: "MenuDelete", destructive: true) { templates.delete(template.id) }]
         }
     }
 
