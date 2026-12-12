@@ -1,239 +1,423 @@
 import SwiftUI
 
-/// ⌘N: pick Blank (selected, so Return still makes an empty note) or a template, fill its fields, create the note.
-/// The right pane always shows the note as it will look; while filling, it updates with every keystroke.
+/// ⌘N: categories on the left, every template as a small receipt in the middle, the chosen one as a large receipt
+/// on the right. Its fields are filled right on the receipt and the results below update with each keystroke.
+/// Blank starts selected, so Return still makes an empty note.
 struct TemplateGalleryView: View {
     let templates: TemplateStore
+    let workspaceWidth: CGFloat
     /// The filled text, or nil for a blank note.
     let onCreate: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(CurrencyRateStore.self) private var rates
+    @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @State private var selection: String? = Self.blankID
-    @State private var filling: SumlineTemplate?
+    /// nil shows every category.
+    @State private var category: SumlineTemplate.Category?
     @State private var values: [String: String] = [:]
     @State private var query = ""
     @State private var request = ""
     @State private var generating: Task<Void, Never>?
     @State private var message: String?
     @State private var aiAvailable = false
-    /// The list starts focused so the arrow keys and Return work at once; Down from the search field returns to it.
-    @FocusState private var listFocused: Bool
+    @FocusState private var focusedField: String?
+    @FocusState private var gridFocused: Bool
     private static let blankID = "blank"
 
+    private var galleryWidth: CGFloat { min(max(workspaceWidth, 760), 1200) }
+    private var isCompact: Bool { galleryWidth < 1000 }
+    private var gridColumnCount: Int { galleryWidth < 900 ? 1 : 2 }
+
     private var selected: SumlineTemplate? { templates.all.first { $0.id == selection } }
+    private var fields: [String] { selected.map { TemplateFiller.placeholders(in: $0.text) } ?? [] }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                sidebar
-                    .frame(width: 248)
-                    .background(SumlineAppearance.sidebar)
-                Rectangle().fill(SumlineAppearance.hairline).frame(width: 1)
-                preview
-            }
-            Rectangle().fill(SumlineAppearance.hairline).frame(height: 1)
-            footer
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(SumlineAppearance.canvas)
+        HStack(spacing: 0) {
+            categories
+                .frame(width: isCompact ? galleryWidth * 0.22 : 252)
+                .background(SumlineAppearance.sidebar)
+            rule(vertical: true)
+            receipts
+                .frame(width: isCompact ? galleryWidth * 0.31 : 392)
+            rule(vertical: true)
+            detail
         }
-        .frame(minWidth: 760, idealWidth: 820, minHeight: 520, idealHeight: 580)
+        .background(SumlineAppearance.canvas)
+        .foregroundStyle(SumlineAppearance.ink)
+        .frame(width: galleryWidth)
+        .frame(minHeight: 460, idealHeight: 640)
         .onAppear { aiAvailable = SumlineAIService().availability() == .available }
         .onDisappear { generating?.cancel() }
+        .onChange(of: visible) { _, ids in
+            if selection.map(ids.contains) != true { selection = ids.first }
+        }
+        .onChange(of: selection) {
+            focusedField = nil
+            values = [:]
+        }
     }
 
-    // MARK: Left pane
+    // MARK: Categories
 
-    @ViewBuilder
-    private var sidebar: some View {
-        if let filling {
-            TemplateFieldsView(template: filling, values: $values) { self.filling = nil }
-        } else {
-            VStack(spacing: 0) {
-                searchField
-                    .padding(.horizontal, 12)
-                    .padding(.top, 12)
-                    .padding(.bottom, 4)
-                chooser
+    private var categories: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(SumlineAppearance.inkSecondary).accessibilityHidden(true)
+                TextField("Search templates", text: $query)
+                    .textFieldStyle(.plain)
+                    // The sheet opens with focus here: Return still does what the main button does.
+                    .onSubmit(primaryAction)
+                    .accessibilityLabel("Search templates")
+                    .accessibilityIdentifier("templateSearch")
             }
-        }
-    }
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .background(SumlineAppearance.canvas, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+            .padding(.bottom, 12)
 
-    private var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Search templates", text: $query)
-                .textFieldStyle(.plain)
-                .onSubmit { if let selection { choose(selection) } }
-                .onKeyPress(.downArrow) {
-                    listFocused = true
-                    return .handled
-                }
-                .accessibilityIdentifier("templateSearch")
-            if query.isEmpty == false {
-                Button("Clear Search", systemImage: "xmark.circle.fill") { query = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private var filtered: [SumlineTemplate] {
-        let words = query.split(separator: " ").map(String.init)
-        guard words.isEmpty == false else { return templates.all }
-        return templates.all.filter { template in
-            words.allSatisfy { template.title.localizedCaseInsensitiveContains($0) || template.summary.localizedCaseInsensitiveContains($0) }
-        }
-    }
-
-    private var chooser: some View {
-        let items = filtered
-        return List(selection: $selection) {
-            if query.isEmpty { row("Blank", symbol: "square.and.pencil").tag(Self.blankID) }
+            categoryRow(nil, title: "All", icon: "IconAll", count: templates.all.count + 1)
             ForEach(SumlineTemplate.Category.allCases, id: \.self) { category in
-                section(category, in: items)
-            }
-        }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .focused($listFocused)
-        .defaultFocus($listFocused, true)
-        .overlay {
-            if items.isEmpty, query.isEmpty == false { ContentUnavailableView.search }
-        }
-        // Double-click or Return chooses; only your own templates can be deleted.
-        .contextMenu(forSelectionType: String.self) { ids in
-            if let id = ids.first, let template = templates.userTemplates.first(where: { $0.id == id }) {
-                Button("Delete Template", role: .destructive) {
-                    templates.delete(template.id)
-                    selection = Self.blankID
-                }
-            }
-        } primaryAction: { ids in
-            if let id = ids.first { choose(id) }
-        }
-        .accessibilityIdentifier("templateList")
-    }
-
-    @ViewBuilder
-    private func section(_ category: SumlineTemplate.Category, in items: [SumlineTemplate]) -> some View {
-        let inCategory: [SumlineTemplate] = items.filter { $0.category == category }
-        if inCategory.isEmpty == false {
-            Section(category.title) {
-                ForEach(inCategory) { (template: SumlineTemplate) in
-                    row(LocalizedStringKey(template.title), symbol: template.symbol).tag(template.id)
-                }
-            }
-        }
-    }
-
-    /// A system sidebar row: the list tints the glyph with the clay accent and turns it white when selected.
-    private func row(_ title: LocalizedStringKey, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .lineLimit(1)
-            .padding(.vertical, 2)
-    }
-
-    // MARK: Right pane
-
-    private var preview: some View {
-        let template = filling ?? selected
-        return TemplatePreviewView(
-            title: template?.title ?? String(localized: "Blank"),
-            summary: template?.summary ?? String(localized: "An empty note."),
-            category: template?.category,
-            fields: template.map { TemplateFiller.placeholders(in: $0.text) } ?? [],
-            filled: filling == nil ? [] : Set(values.filter { $0.value.trimmingCharacters(in: .whitespaces).isEmpty == false }.keys),
-            text: previewText(for: template)
-        )
-    }
-
-    /// While filling, typed values replace the example's one by one, so the preview fills in as you type.
-    private func previewText(for template: SumlineTemplate?) -> String? {
-        guard let template else { return nil }
-        guard filling != nil else { return template.previewText }
-        let typed = values.filter { $0.value.trimmingCharacters(in: .whitespaces).isEmpty == false }
-        return TemplateFiller.fill(template.text, with: (template.example ?? [:]).merging(typed) { _, new in new }) ?? template.text
-    }
-
-    // MARK: Footer
-
-    private var footer: some View {
-        HStack(spacing: 10) {
-            if filling == nil, aiAvailable {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles").foregroundStyle(SumlineAppearance.accent).accessibilityHidden(true)
-                    TextField("Describe a template to generate", text: $request)
-                        .textFieldStyle(.plain)
-                        .onSubmit(generate)
-                        .disabled(generating != nil)
-                    if generating != nil {
-                        ProgressView().controlSize(.small).accessibilityLabel("Generating a template")
-                    } else {
-                        let isEmpty = request.trimmingCharacters(in: .whitespaces).isEmpty
-                        Button("Generate", systemImage: "arrow.up.circle.fill", action: generate)
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.plain)
-                            .font(.title3)
-                            .foregroundStyle(isEmpty ? AnyShapeStyle(.quaternary) : AnyShapeStyle(SumlineAppearance.accent))
-                            .disabled(isEmpty)
-                            .help("Generate")
-                    }
-                }
-                .padding(.leading, 10)
-                .padding(.trailing, 6)
-                .frame(width: 340, height: 32)
-                .background(.quaternary.opacity(0.6), in: Capsule())
-            } else if filling != nil {
-                Label("Example values fill in until you type your own.", systemImage: "info.circle")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            if let message {
-                Text(message).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                let count = templates.all.filter { $0.category == category }.count
+                if count > 0 { categoryRow(category, title: LocalizedStringKey(category.title), icon: category.icon, count: count) }
             }
             Spacer()
-            Button("Cancel", role: .cancel) { dismiss() }
-                .buttonStyle(.glass)
-                .controlSize(.large)
-                .keyboardShortcut(.cancelAction)
-            if let filling {
-                Button("Create") { create(filling) }
-                    .primaryStyle()
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(TemplateFiller.fill(filling.text, with: values) == nil)
-                    .accessibilityIdentifier("createFromTemplate")
-            } else {
-                Button(selection == Self.blankID ? "Create Blank Note" : "Use Template") { if let selection { choose(selection) } }
-                    .primaryStyle()
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(selection == nil)
-                    .accessibilityIdentifier("chooseTemplate")
+        }
+        .padding(12)
+        .padding(.top, 8)
+    }
+
+    private func categoryRow(_ value: SumlineTemplate.Category?, title: LocalizedStringKey, icon: String, count: Int) -> some View {
+        let isOn = category == value
+        return Button { category = value } label: {
+            HStack(spacing: 10) {
+                SumlineIcon(name: icon, accent: isOn, size: 18)
+                    .foregroundStyle(isOn ? SumlineAppearance.ink : SumlineAppearance.inkSecondary)
+                Text(title).font(.callout).lineLimit(isCompact ? 3 : 1).minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                Text("\(count)")
+                    .font(Font(SumlineAppearance.editorFont(size: 11) as CTFont))
+                    .foregroundStyle(SumlineAppearance.inkTertiary)
+            }
+            .foregroundStyle(isOn ? SumlineAppearance.ink : SumlineAppearance.inkSecondary)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 34)
+            .background(isOn ? SumlineAppearance.selection.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    // MARK: Small receipts
+
+    /// Blank first (when it fits the filter), then the templates in gallery order.
+    private var visible: [String] {
+        let words = query.split(separator: " ").map(String.init)
+        let matching = templates.all.filter { template in
+            (category == nil || template.category == category) &&
+                words.allSatisfy { template.title.localizedCaseInsensitiveContains($0) || template.summary.localizedCaseInsensitiveContains($0) }
+        }
+        return (category == nil && words.isEmpty ? [Self.blankID] : []) + matching.map(\.id)
+    }
+
+    private var receipts: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("New from template")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16), count: gridColumnCount), spacing: 18) {
+                        ForEach(visible, id: \.self) { id in miniReceipt(id).id(id) }
+                    }
+                    .padding(.horizontal, isCompact ? 12 : 20)
+                    .padding(.bottom, 20)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Templates")
+                }
+                .focusable()
+                .focused($gridFocused)
+                .focusEffectDisabled()
+                .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                    move(by: [.leftArrow: -1, .rightArrow: 1, .upArrow: -gridColumnCount, .downArrow: gridColumnCount][press.key] ?? 0)
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    primaryAction()
+                    return .handled
+                }
+                .onChange(of: selection) {
+                    if let selection { scroll.scrollTo(selection) }
+                }
+                .overlay {
+                    if visible.isEmpty {
+                        SearchEmptyState(query: query)
+                            .accessibilityIdentifier("templateNoResults")
+                    }
+                }
+            }
+            if aiAvailable { generator }
+        }
+    }
+
+    private func miniReceipt(_ id: String) -> some View {
+        let template = templates.all.first { $0.id == id }
+        let isOn = selection == id
+        let names = template.map { TemplateFiller.placeholders(in: $0.text) } ?? []
+        return Button {
+            selection = id
+            gridFocused = true
+        } label: {
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(template?.title ?? String(localized: "Blank"))
+                        .font(Font(SumlineAppearance.editorFont(size: 12, weight: .semibold) as CTFont))
+                        .lineLimit(2)
+                        .padding(.bottom, 4)
+                    dashedRule
+                    if template == nil {
+                        Text("An empty note.").foregroundStyle(SumlineAppearance.inkSecondary)
+                    }
+                    ForEach(names.prefix(3), id: \.self) { name in
+                        HStack(spacing: 6) {
+                            Text(name).lineLimit(1)
+                            Spacer(minLength: 2)
+                            Text(template?.example?[name] ?? "").foregroundStyle(SumlineAppearance.inkSecondary).lineLimit(1)
+                        }
+                    }
+                }
+                .font(Font(SumlineAppearance.editorFont(size: 11) as CTFont))
+                .padding(12)
+                .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+                .background(SumlineAppearance.paper, in: UnevenRoundedRectangle(topLeadingRadius: SumlineAppearance.Radius.small, topTrailingRadius: SumlineAppearance.Radius.small))
+                ReceiptEdge(tooth: 10).fill(SumlineAppearance.paper).frame(height: 5)
+            }
+            .environment(\.colorScheme, .light)
+            .foregroundStyle(SumlineAppearance.ink)
+            .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).strokeBorder(SumlineAppearance.accent, lineWidth: 2).padding(-4).opacity(isOn ? 1 : 0))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(template?.title ?? String(localized: "Blank"))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("template-\(id)")
+        .sumlineContextMenu {
+            guard let template, template.isBuiltIn == false else { return [] }
+            return [.button("Delete Template", icon: "MenuDelete", destructive: true) { templates.delete(template.id) }]
+        }
+    }
+
+    private func move(by offset: Int) {
+        let ids = visible
+        guard let selection, let index = ids.firstIndex(of: selection) else { return self.selection = ids.first }
+        self.selection = ids[min(max(index + offset, 0), ids.count - 1)]
+    }
+
+    private var generator: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image("IconSuggest").resizable().frame(width: 16, height: 16).foregroundStyle(SumlineAppearance.accent).accessibilityHidden(true)
+                TextField("Describe a template to generate", text: $request)
+                    .textFieldStyle(.plain)
+                    .onSubmit(generate)
+                    .disabled(generating != nil)
+                    .accessibilityLabel("Describe a template to generate")
+                if generating != nil {
+                    ProgressView().controlSize(.small).accessibilityLabel("Generating a template")
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+            if let message {
+                Text(message).font(.caption).foregroundStyle(SumlineAppearance.inkSecondary).lineLimit(2)
             }
         }
+        .padding(16)
+        .overlay(alignment: .top) { rule(vertical: false) }
+    }
+
+    // MARK: Large receipt
+
+    private var detail: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                if selection != nil {
+                    receipt
+                        .environment(\.colorScheme, .light)
+                        .frame(maxWidth: 460)
+                }
+                actions.frame(maxWidth: 460)
+            }
+            .padding(.horizontal, isCompact ? 16 : 28)
+            .padding(.vertical, 24)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Typed values replace the example's one by one, so the results fill in as you type.
+    private var filledText: String? {
+        guard let selected else { return nil }
+        let typed = values.filter { $0.value.trimmingCharacters(in: .whitespaces).isEmpty == false }
+        return TemplateFiller.fill(selected.text, with: (selected.example ?? [:]).merging(typed) { _, new in new })
+    }
+
+    private var isComplete: Bool {
+        guard let selected else { return true }
+        return TemplateFiller.fill(selected.text, with: values) != nil
+    }
+
+    private var receipt: some View {
+        let rows = selected.flatMap { template in
+            filledText.map { TemplateReceipt.rows(template: template.text, lines: CalculatorEngine(rates: rates.current).evaluate(document: $0), precision: precision) }
+        } ?? []
+        return VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(selected?.title ?? String(localized: "Blank"))
+                        .font(Font(SumlineAppearance.editorFont(size: 18, weight: .semibold) as CTFont))
+                    Spacer()
+                    if let selected {
+                        Image(selected.category.icon).resizable().frame(width: 16, height: 16)
+                            .foregroundStyle(Color(nsColor: SumlineAppearance.limeLight))
+                            .accessibilityHidden(true)
+                    }
+                }
+                Text(selected?.summary ?? String(localized: "An empty note."))
+                    .font(.callout)
+                    .foregroundStyle(SumlineAppearance.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+                if fields.isEmpty == false {
+                    dashedRule.padding(.vertical, 16)
+                    VStack(spacing: 10) { ForEach(fields, id: \.self, content: field) }
+                }
+                if rows.isEmpty == false {
+                    dashedRule.padding(.vertical, 16)
+                    VStack(spacing: 6) { ForEach(rows, content: receiptRow) }
+                        // Until every field is typed, the results still lean on the example: they stay quieter.
+                        .foregroundStyle(isComplete ? SumlineAppearance.ink : SumlineAppearance.inkSecondary)
+                }
+            }
+            .font(Font(SumlineAppearance.editorFont(size: 15) as CTFont))
+            .padding(.horizontal, 26)
+            .padding(.top, 24)
+            .padding(.bottom, 20)
+            .background(SumlineAppearance.paper, in: UnevenRoundedRectangle(topLeadingRadius: SumlineAppearance.Radius.small, topTrailingRadius: SumlineAppearance.Radius.small))
+            ReceiptEdge(tooth: 14).fill(SumlineAppearance.paper).frame(height: 7)
+        }
+        .foregroundStyle(SumlineAppearance.ink)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Preview")
+    }
+
+    private func field(_ name: String) -> some View {
+        let isFocused = focusedField == name
+        return HStack(spacing: 12) {
+            Text(name)
+                .font(Font(SumlineAppearance.editorFont(size: 15, weight: SumlineAppearance.variableWeight) as CTFont))
+                .foregroundStyle(Color(nsColor: SumlineAppearance.syntaxColor(for: .variable)))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            TextField(name, text: Binding(get: { values[name, default: ""] }, set: { values[name] = $0 }),
+                      prompt: Text(selected?.example?[name] ?? ""))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.trailing)
+                .focused($focusedField, equals: name)
+                .onSubmit(primaryAction)
+                .padding(.horizontal, 10)
+                .frame(width: isCompact ? 116 : 168, height: 32)
+                .background(SumlineAppearance.paperField, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small))
+                .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small)
+                    .strokeBorder(isFocused ? SumlineAppearance.accent : SumlineAppearance.hairline, lineWidth: isFocused ? 2 : 1))
+                .accessibilityLabel(name)
+                .accessibilityIdentifier("field-\(name)")
+        }
+    }
+
+    @ViewBuilder
+    private func receiptRow(_ row: TemplateReceipt.Row) -> some View {
+        switch row.kind {
+        case .heading:
+            Text(row.label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(SumlineAppearance.inkSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+        case .result, .total:
+            let isTotal = row.kind == .total
+            HStack(spacing: 10) {
+                Text(row.label).lineLimit(1)
+                Spacer(minLength: 8)
+                if isTotal, isComplete {
+                    Capsule().fill(Color(nsColor: SumlineAppearance.limeLight)).frame(width: 16, height: 5).accessibilityHidden(true)
+                }
+                Text(row.value ?? "").lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .font(Font(SumlineAppearance.editorFont(size: isTotal ? 18 : 15, weight: isTotal ? .semibold : .regular) as CTFont))
+            .padding(.top, isTotal ? 6 : 0)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            Spacer()
+            Button { dismiss() } label: { HStack(spacing: 8) { Text("Cancel"); KeyCap(key: "esc") } }
+                .buttonStyle(SumlineSecondaryButtonStyle())
+                .keyboardShortcut(.cancelAction)
+            if selection != nil, fields.isEmpty {
+                Button { create() } label: {
+                    HStack(spacing: 8) { Text(selected == nil ? "Create Blank Note" : "Use Template"); KeyCap(key: "↩") }
+                }
+                .buttonStyle(SumlinePrimaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("chooseTemplate")
+            } else if selection != nil {
+                Button { create() } label: { HStack(spacing: 8) { Text("Create Note"); KeyCap(key: "↩") } }
+                    .buttonStyle(SumlinePrimaryButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isComplete == false)
+                    .accessibilityIdentifier("createFromTemplate")
+            }
+        }
+    }
+
+    // MARK: Pieces
+
+    private var dashedRule: some View {
+        ReceiptCut()
+            .stroke(SumlineAppearance.inkTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .frame(height: 1)
+            .accessibilityHidden(true)
+    }
+
+    private func rule(vertical: Bool) -> some View {
+        Rectangle().fill(SumlineAppearance.hairline)
+            .frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
+            .accessibilityHidden(true)
     }
 
     // MARK: Actions
 
-    private func choose(_ id: String) {
-        guard let template = templates.all.first(where: { $0.id == id }) else {
-            onCreate(nil)
-            return dismiss()
-        }
-        guard TemplateFiller.placeholders(in: template.text).isEmpty == false else {
-            onCreate(template.text)
-            return dismiss()
-        }
-        values = [:]
-        filling = template
+    /// Return: create when nothing is missing, otherwise go to the first empty field.
+    private func primaryAction() {
+        guard selection != nil else { return }
+        if isComplete { return create() }
+        focusedField = fields.first { values[$0, default: ""].trimmingCharacters(in: .whitespaces).isEmpty }
     }
 
-    private func create(_ template: SumlineTemplate) {
-        guard let text = TemplateFiller.fill(template.text, with: values) else { return }
-        onCreate(text)
+    private func create() {
+        guard let selection, visible.contains(selection) else { return }
+        if selection == Self.blankID {
+            onCreate(nil)
+        } else {
+            guard let selected, let text = TemplateFiller.fill(selected.text, with: values) else { return }
+            onCreate(text)
+        }
         dismiss()
     }
 
@@ -247,23 +431,17 @@ struct TemplateGalleryView: View {
                 if let template = try await SumlineAIService().generateTemplate(description: description) {
                     let saved = templates.add(title: template.title, summary: template.summary, text: template.text, example: template.example)
                     query = ""
+                    category = nil
                     selection = saved.id
                     request = ""
-                    message = "Saved to My Templates."
+                    message = String(localized: "Saved to My Templates.")
                 } else {
-                    message = "Sumline couldn’t turn that into a template."
+                    message = String(localized: "Sumline couldn’t turn that into a template.")
                 }
             } catch is CancellationError {
             } catch {
                 message = error.localizedDescription
             }
         }
-    }
-}
-
-private extension View {
-    /// The one filled button of the sheet: clay glass, large.
-    func primaryStyle() -> some View {
-        buttonStyle(.glassProminent).tint(SumlineAppearance.accent).controlSize(.large)
     }
 }

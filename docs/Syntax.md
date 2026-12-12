@@ -71,6 +71,8 @@ total                     // 225 EUR
 
 Convert with `in`: `4 cm in inches`, `100 °C in °F`, `2 GB in MB`.
 
+Use `/` to write a rate per unit, such as `0.08 EUR/km`, `12 EUR/h` or `1.9 EUR/L`. Multiplying by the matching quantity cancels the denominator. For example, `450 km * 0.08 EUR/km` gives `36 EUR`.
+
 SI prefixes `n`, `µ`, `m`, `k`, `M`, `G`, `T` (or the words `nano` … `tera`, as in `nanometres`) work in front of m, g, l, s, and `bit`/`B` (k to T only). Case matters for symbols: `5 Mm` is megametres, `5 mm` millimetres, `Ms` megaseconds, `ms` milliseconds. A prefix counts only in front of a unit, so `2M` stays two million.
 
 Pixels convert to physical lengths through the screen density in Settings (96 ppi by default): `96 px in in` = 1 in.
@@ -116,11 +118,23 @@ A definition line works below it in the same note and shows no result. Functions
 | `fromunix 1700000000` | A Unix timestamp as a local date and time |
 | `2:30 pm HKT in Berlin`, `9:00 in New York`, `now in Tokyo` | The time in another zone (abbreviations, IANA names like `Europe/Rome`, or city names) |
 
+## Searching note totals
+
+Start a sidebar search with `>`, `<`, or `=` to compare the result shown beside each note. The sidebar uses the last total in the note, or the last result when there is no total.
+
+- `> 1,000 €` finds totals above 1,000 euros, using the current rates to compare other currencies.
+- `< 50 kg` finds totals below 50 kilograms, including totals written in compatible units.
+- `= 16:30` matches a result displayed at 16:30 in that result’s time zone.
+
+Notes without a result or with incompatible units are excluded.
+
 ## Templates
 
 A template is a note with fields written as `{{Name}}`: `Rent = {{Rent}}`. A field is just a name; the same name used twice is asked once. Pick a template in the ⌘N gallery (the preview shows example values and their results), fill in every field (Create stays off until you do) and Sumline makes a new note. Turn any note into your own template with More › Save as Template; its `{{…}}` become the fields. Your templates are saved in `templates.json` next to your notes. With Apple Intelligence on, the gallery can also write one from a description; only lines that calculate are kept.
 
 Clicking a result copies it with its unit (`12.5 kg`); right-click for the other actions.
+
+Choose **Export as PDF…** from File or More to preview the note receipt. It includes the note title and the lines that produced results, with the note's headline result in the final section. Use **Copy as text** for a plain-text copy or **Export PDF** to save it. Print still includes the full note.
 
 ## Keyboard
 
@@ -131,5 +145,9 @@ Clicking a result copies it with its unit (`12.5 kg`); right-click for the other
 | ⌘P | Print the note with its results |
 | ⇧⌘C | Copy the current line's result |
 | ⌥⌘C | Copy the whole note with results (tab-separated) |
-| ⌃⌥N | Bring Sumline forward from any app (can be turned off in Settings) |
+| ⌃⌥N | Open the Mini Window from any app (can be turned off in Settings) |
+| ⇧⌘H | Toggle highlighting for selected text, or the current line when nothing is selected |
+| ↩ | Copy the result in the Mini Window |
+| ⌘↩ | Open the Mini Window calculation as a new note |
+| Esc | Close the Mini Window |
 | Tab / → | Accept an inline suggestion; Esc dismisses it |

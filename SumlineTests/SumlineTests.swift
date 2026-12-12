@@ -1,4 +1,5 @@
 import AppKit
+import CoreSpotlight
 import Foundation
 import os
 import PDFKit
@@ -14,6 +15,14 @@ struct SumlineTests {
         #expect(lines[0].result == CalculationValue(amount: 8, unit: nil))
         #expect(lines[1].result == CalculationValue(amount: 3, unit: nil))
         #expect(lines[2].result == CalculationValue(amount: 24, unit: nil))
+    }
+
+    @Test("Deeply nested parentheses return an error instead of crashing")
+    func guardsNestingDepth() {
+        let deep = String(repeating: "(", count: 10_000) + "1" + String(repeating: ")", count: 10_000)
+        #expect(engine.evaluate(document: deep)[0].message == CalculatorError.tooDeeplyNested.localizedDescription)
+        #expect(engine.evaluate(document: String(repeating: "-", count: 10_000) + "1")[0].message == CalculatorError.tooDeeplyNested.localizedDescription)
+        #expect(engine.evaluate(document: "((((2 + 3)) * 4))")[0].result == CalculationValue(amount: 20, unit: nil))
     }
 
     @Test("Converts compatible length units")
@@ -274,6 +283,95 @@ struct SumlineTests {
         #expect(engine.evaluate(document: "1 GBP in EUR")[0].message == CalculatorError.missingRate("GBP").localizedDescription)
     }
 
+    @Test("Manual ECB refresh bypasses freshness and preserves the cache on failure")
+    @MainActor
+    func manualECBRefresh() async {
+        let directory = URL.temporaryDirectory.appending(path: "SumlineRatesTests-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let requests = OSAllocatedUnfairLock(initialState: 0)
+        let store = CurrencyRateStore(cacheURL: directory.appending(path: "rates.json"),
+                                      cryptoCacheURL: directory.appending(path: "crypto.json")) { request in
+            let count = requests.withLock { value in value += 1; return value }
+            let xml = "<Cube time='2026-12-10'><Cube currency='USD' rate='1.25'/></Cube>"
+            guard let url = request.url,
+                  let response = HTTPURLResponse(url: url, statusCode: count == 2 ? 503 : 200,
+                                                 httpVersion: nil, headerFields: nil) else {
+                throw URLError(.badServerResponse)
+            }
+            return (Data(xml.utf8), response)
+        }
+        let now = Date()
+        await store.refreshIfNeeded(now: now)
+        await store.refreshIfNeeded(now: now.addingTimeInterval(60))
+        #expect(requests.withLock { $0 } == 1)
+        #expect(store.current.perEuro["usd"] == 1.25)
+        await store.refreshECBNow(now: now.addingTimeInterval(60))
+        #expect(requests.withLock { $0 } == 2)
+        #expect(store.ecbUpdateFailed)
+        #expect(store.current.perEuro["usd"] == 1.25)
+        await store.refreshECBNow(now: now.addingTimeInterval(120))
+        #expect(requests.withLock { $0 } == 3)
+        #expect(!store.ecbUpdateFailed)
+        #expect(!store.isUpdatingECB)
+    }
+
+    @Test("Error ranges locate the original token and fall back to the expression")
+    func diagnosticRanges() throws {
+        let text = "# 🧾 Costs\n fuel: cost = \"per trip\" tic * 2 // leave the note alone\ncharge = 20 / 0"
+        let lines = engine.evaluate(document: text)
+        let ranges = CalculationLine.documentErrorRanges(lines)
+        #expect(ranges.count == 2)
+        let source = text as NSString
+        #expect(source.substring(with: try #require(ranges.first)) == "tic")
+        #expect(source.substring(with: try #require(ranges.last)) == "20 / 0")
+
+        let dependency = engine.evaluate(document: "fuel = 8 / 0\ntotal = fuel * 3")[1]
+        #expect((dependency.source as NSString).substring(with: try #require(dependency.errorRange)) == "fuel")
+    }
+
+    @Test("Total search uses the sidebar headline and compatible units")
+    func searchesNoteTotals() throws {
+        let rates = CurrencyRates(perEuro: ["usd": 1.2], date: nil, source: "Test", isStale: false)
+        let above = try #require(NoteTotalQuery("> 1,000 €", rates: rates))
+        #expect(above.matches(document: "700 EUR\n500 EUR\nsum\n1 EUR"))
+        #expect(!above.matches(document: "100 EUR\n200 EUR\nsum\n4,000 EUR"))
+        #expect(above.matches(document: "1,440 USD"))
+        #expect(!above.matches(document: "2,000 kg"))
+        #expect(!above.matches(document: "2,000"))
+        #expect(!above.matches(document: "# No total"))
+
+        let below = try #require(NoteTotalQuery("< 50 kg", rates: rates))
+        #expect(below.matches(document: "35,000 g"))
+        #expect(!below.matches(document: "50,000 g"))
+        #expect(NoteTotalQuery("trip", rates: rates) == nil)
+    }
+
+    @Test("A clock search uses the time displayed with a note's result")
+    func searchesClockTotals() throws {
+        let query = try #require(NoteTotalQuery("= 16:30", rates: .builtIn))
+        #expect(query.matches(document: "16:30 UTC in UTC"))
+        #expect(!query.matches(document: "16:31 UTC in UTC"))
+        #expect(!query.matches(document: "today"))
+        #expect(!query.matches(document: "16.5"))
+    }
+
+    @Test("The inspector launch setting can override its last state")
+    func inspectorLaunchSetting() throws {
+        let name = "SumlineInspectorTests-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set(false, forKey: SumlineSettings.inspectorVisibleKey)
+        #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set("last", forKey: SumlineSettings.inspectorAtLaunchKey)
+        #expect(!SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set(true, forKey: SumlineSettings.inspectorVisibleKey)
+        defaults.set("hidden", forKey: SumlineSettings.inspectorAtLaunchKey)
+        #expect(!SumlineSettings.inspectorStartsVisible(in: defaults))
+        defaults.set("last", forKey: SumlineSettings.inspectorAtLaunchKey)
+        #expect(SumlineSettings.inspectorStartsVisible(in: defaults))
+    }
+
     @Test("Copy all puts each result after its line, tab-separated")
     func clipboardTextIncludesResults() {
         let lines = engine.evaluate(document: "# Trip\nPeople = 2\nnote text\n\nPeople * 3")
@@ -400,6 +498,26 @@ struct SumlineTests {
         #expect(reloaded.selectedNote?.summary == "# Imported\n5 * 6")
     }
 
+    @Test("The last opened note is restored from preferences")
+    @MainActor
+    func restoresLastOpenedNote() throws {
+        let name = "SumlineLastNoteTests-\(UUID())"
+        let file = URL.temporaryDirectory.appending(path: "\(name).json")
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: file)
+        }
+        let store = NoteStore(fileURL: file, selectionDefaults: defaults)
+        store.importText("10 EUR", named: "First")
+        let first = try #require(store.selectedNote)
+        store.importText("20 EUR", named: "Second")
+        store.select(first)
+        let reloaded = NoteStore(fileURL: file, selectionDefaults: defaults)
+        #expect(reloaded.notes.first?.title == "Second")
+        #expect(reloaded.selectedNote?.id == first.id)
+    }
+
     @Test("Creating a scenario copies the note without modifying the original")
     @MainActor
     func scenarioIsNonDestructive() throws {
@@ -483,6 +601,166 @@ struct SumlineTests {
         #expect(backups.count == 1)
         let backup = try Data(contentsOf: directory.appending(path: backups[0]))
         #expect(String(decoding: backup, as: UTF8.self) == "not json")
+    }
+
+    @Test("The old notes array loads intact and folders and pins survive the first save")
+    @MainActor
+    func noteOrganizationMigratesLegacyArray() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let id = UUID()
+        let legacy = Data("""
+        [{"id":"\(id)","title":"Budget","text":"10 EUR","createdAt":0,"modifiedAt":0,"tags":["Travel"]}]
+        """.utf8)
+        try legacy.write(to: file)
+
+        let store = NoteStore(fileURL: file)
+        #expect(try Data(contentsOf: file) == legacy)
+        #expect(store.selectedNote?.id == id)
+        #expect(store.selectedNote?.pinned == false)
+        #expect(store.selectedNote?.folderID == nil)
+        store.saveFolder(named: " Trips ")
+        store.saveFolder(named: "trips")
+        #expect(store.folders.count == 1)
+        let folder = try #require(store.folders.first)
+        store.moveNote(id, to: folder.id)
+        store.setPinned(true, for: id)
+
+        let reloaded = NoteStore(fileURL: file)
+        let note = try #require(reloaded.selectedNote)
+        #expect(note.id == id && note.text == "10 EUR" && note.tags == ["Travel"])
+        #expect(note.pinned && note.folderID == folder.id)
+        #expect(reloaded.folders == [folder])
+        reloaded.saveFolder(named: "Holiday", id: folder.id)
+        #expect(reloaded.folders.first?.name == "Holiday")
+        reloaded.removeFolder(folder.id)
+        let afterRemoval = NoteStore(fileURL: file)
+        #expect(afterRemoval.folders.isEmpty)
+        #expect(afterRemoval.selectedNote?.folderID == nil)
+        #expect(afterRemoval.selectedNote?.pinned == true)
+        #expect(afterRemoval.selectedNote?.id == id)
+    }
+
+    @Test("Placing a note or folder before or after another keeps the chosen side")
+    @MainActor
+    func placingNotesAndFoldersHonoursTheSide() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.importText("1", named: "A")
+        let a = try #require(store.selectedID)
+        store.importText("2", named: "B")
+        let b = try #require(store.selectedID)
+        store.importText("3", named: "C")
+        let c = try #require(store.selectedID)
+        let trips = try #require(store.saveFolder(named: "Trips"))
+        let budget = try #require(store.saveFolder(named: "Budget"))
+        func ids(_ folder: UUID?) -> [UUID] { store.notes.filter { $0.folderID == folder }.map(\.id) }
+
+        let start = ids(nil)
+        let movedID = try #require(start.first)
+        let target = try #require(start.last)
+        #expect(store.placeNote(movedID, relativeTo: target, after: true))
+        #expect(ids(nil).last == movedID)
+        #expect(store.placeNote(movedID, relativeTo: target, after: false))
+        #expect(ids(nil).firstIndex(of: movedID) == ids(nil).firstIndex(of: target).map { $0 - 1 })
+
+        #expect(store.appendNote(a, to: trips))
+        #expect(store.appendNote(b, to: trips))
+        #expect(ids(trips) == [a, b])
+        #expect(store.placeNote(c, relativeTo: a, after: true))
+        #expect(ids(trips) == [a, c, b])
+        #expect(store.appendNote(c, to: nil))
+        #expect(ids(trips) == [a, b])
+        #expect(!store.appendNote(a, to: UUID()))
+
+        #expect(store.placeFolder(trips, relativeTo: budget, after: true))
+        #expect(store.orderedFolders.map(\.id) == [budget, trips])
+        #expect(store.placeFolder(trips, relativeTo: budget, after: false))
+        #expect(store.orderedFolders.map(\.id) == [trips, budget])
+        #expect(!store.placeFolder(trips, relativeTo: trips, after: true))
+    }
+
+    @Test("Manual sidebar order and appearance survive reloading notes and folders")
+    @MainActor
+    func manualSidebarOrganizationPersists() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.importText("10 EUR", named: "Train")
+        let train = try #require(store.selectedID)
+        store.importText("20 EUR", named: "Hotel")
+        let hotel = try #require(store.selectedID)
+        let trips = try #require(store.saveFolder(named: "Trips"))
+        let budget = try #require(store.saveFolder(named: "Budget"))
+        #expect(store.reorderFolder(trips, relativeTo: budget))
+        store.moveNote(train, to: trips)
+        #expect(store.reorderNote(hotel, relativeTo: train))
+        #expect(store.reorderNote(train, relativeTo: hotel))
+        let noteStyle = SidebarItemAppearance(symbol: "airplane", color: "teal")
+        let folderStyle = SidebarItemAppearance(symbol: "briefcase", color: "violet")
+        store.setAppearance(noteStyle, for: train)
+        store.setAppearance(folderStyle, for: trips)
+
+        let reopened = NoteStore(fileURL: file)
+        #expect(reopened.orderedFolders.map(\.id) == [trips, budget])
+        #expect(reopened.orderedFolders.first?.appearance == folderStyle)
+        let inTrips = reopened.notes.filter { $0.folderID == trips }
+        #expect(inTrips.map(\.id) == [train, hotel])
+        #expect(inTrips.first?.appearance == noteStyle)
+    }
+
+    @Test("Persisted highlights follow text edits in UTF-16 and never modify the calculation source")
+    @MainActor
+    func manualNoteHighlightsPersistAndFollowEdits() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.importText("🚆 10 EUR\n20 EUR", named: "Trip")
+        let id = try #require(store.selectedID)
+        store.setHighlights([NoteHighlight(start: 3, end: 9)], for: id)
+        store.updateSelected(text: "🚆 110 EUR\n20 EUR")
+        store.flush()
+
+        let reopened = NoteStore(fileURL: file)
+        let note = try #require(reopened.notes.first { $0.id == id })
+        #expect(note.text == "🚆 110 EUR\n20 EUR")
+        #expect(note.highlights == [NoteHighlight(start: 3, end: 10)])
+    }
+
+    @Test("Spotlight metadata uses only the note title and tags and reopens its stable identifier")
+    @MainActor
+    func spotlightNoteMetadata() {
+        let note = Note(id: UUID(), title: "Budget", text: "Private contents", createdAt: .now, modifiedAt: .now, tags: ["Travel"])
+        let item = NoteSpotlightIndex.searchableItem(.init(note: note))
+        #expect(item.uniqueIdentifier == note.id.uuidString)
+        #expect(item.attributeSet.title == "Budget")
+        #expect(item.attributeSet.keywords == ["Travel"])
+        #expect(item.attributeSet.contentDescription == nil)
+        #expect(item.attributeSet.textContent == nil)
+
+        let activity = NSUserActivity(activityType: CSSearchableItemActionType)
+        activity.userInfo = [CSSearchableItemActivityIdentifier: item.uniqueIdentifier]
+        #expect(NoteSpotlightIndex.noteID(from: activity) == note.id)
+        activity.userInfo = [CSSearchableItemActivityIdentifier: "not a note identifier"]
+        #expect(NoteSpotlightIndex.noteID(from: activity) == nil)
+    }
+
+    @Test("The widget selects a pinned calculation, preserves its total, and links to the note")
+    @MainActor
+    func widgetSnapshot() throws {
+        let pinned = Note(id: UUID(), title: "Budget", text: "rent = 100 EUR\nfood = 20 EUR\nsum",
+                          createdAt: .distantPast, modifiedAt: .distantPast, pinned: true)
+        let recent = Note(id: UUID(), title: "Recent", text: "30 EUR", createdAt: .now, modifiedAt: .now)
+        let empty = Note(id: UUID(), title: "Empty", text: "// blank", createdAt: .now, modifiedAt: .now, pinned: true)
+        let snapshot = try #require(NoteWidgetPublisher.snapshot(
+            notes: [recent, pinned, empty], rates: .builtIn, precision: 2, notation: .standard
+        ))
+        #expect(snapshot.noteID == pinned.id)
+        #expect(snapshot.total == "120 EUR")
+        #expect(snapshot.rows.map(\.result) == ["100 EUR", "20 EUR"])
+        #expect(WidgetSnapshot.noteID(from: snapshot.noteURL) == pinned.id)
+        #expect(WidgetSnapshot.noteID(from: URL(fileURLWithPath: "/tmp/notes.sumline")) == nil)
     }
 
     @Test("Editor line frames match the engine's lines, including wrapped and trailing empty lines", arguments: [
@@ -1125,13 +1403,31 @@ struct TemplateAndExportTests {
         #expect(reloaded.userTemplates.first?.isBuiltIn == false)
     }
 
-    @Test("PDF export is a real PDF and long notes span several pages")
+    @Test("The receipt has only calculated rows and uses the note's headline")
+    func noteReceipt() {
+        let text = "# Lisbon trip\n// example\nflight_cost = 40 EUR\nHotel: 60 EUR\nerror = unknown + 1\ntotal = sum\neach = total / 2"
+        let note = Note(id: UUID(), title: "Lisbon trip", text: text, createdAt: .now, modifiedAt: .now)
+        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: text)
+        let receipt = NoteReceipt(note: note, lines: lines, precision: 2, notation: .standard, ratesAreStale: false)
+        #expect(receipt.rows == [.init(label: "flight cost", value: "40 EUR"), .init(label: "Hotel", value: "60 EUR")])
+        #expect(receipt.summary == [.init(label: "total", value: "100 EUR"), .init(label: "each", value: "50 EUR")])
+        #expect(receipt.plainText.contains("flight cost\t40 EUR"))
+        #expect(receipt.plainText.contains("\n\ntotal\t100 EUR\neach\t50 EUR"))
+        #expect(!receipt.plainText.contains("unknown"))
+    }
+
+    @Test("PDF export uses the receipt and paginates at large text sizes")
     @MainActor
     func pdfExport() throws {
-        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: (1...200).map { "\($0) * 2" }.joined(separator: "\n"))
-        let document = try #require(PDFDocument(data: NoteExport.pdf(lines: lines, precision: 2)))
+        let text = (1...200).map { "\($0) * 2" }.joined(separator: "\n")
+        let note = Note(id: UUID(), title: "Long receipt", text: text, createdAt: .now, modifiedAt: .now)
+        let lines = CalculatorEngine(functionLibrary: "").evaluate(document: text)
+        let receipt = NoteReceipt(note: note, lines: lines, precision: 2, notation: .standard, ratesAreStale: false)
+        let document = try #require(PDFDocument(data: NoteExport.pdf(receipt: receipt, fontSize: 24)))
         #expect(document.pageCount > 1)
+        #expect(document.string?.contains(receipt.title) == true)
         #expect(document.string?.contains("200 * 2") == true)
+        #expect(document.string?.contains("400") == true)
     }
 
     @Test("Markdown export keeps headings and turns lines into Expression | Result tables")
@@ -1150,5 +1446,19 @@ struct TemplateAndExportTests {
         | `plain words` |  |
 
         """)
+    }
+}
+
+@Suite(.serialized)
+struct SettingsFlagTests {
+    /// `-aiEnabled NO` on the command line arrives as the string "NO", not a Bool.
+    @Test func aiFlagReadsStringValuesFromLaunchArguments() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: SumlineSettings.aiEnabledKey)
+        defer { defaults.set(saved, forKey: SumlineSettings.aiEnabledKey) }
+        defaults.set("NO", forKey: SumlineSettings.aiEnabledKey)
+        #expect(SumlineSettings.isAIEnabled == false)
+        defaults.removeObject(forKey: SumlineSettings.aiEnabledKey)
+        #expect(SumlineSettings.isAIEnabled)
     }
 }

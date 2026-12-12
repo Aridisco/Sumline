@@ -36,7 +36,9 @@ nonisolated struct CalculatorEngine: Sendable {
             let expression = Self.removingLabel(from: line)
             if let definition = UserFunction.definition(in: expression) {
                 guard Self.isReserved(definition.name) == false else {
-                    return CalculationLine(id: index, source: rawLine, result: nil, message: CalculatorError.reservedName(definition.name).localizedDescription)
+                    let error = CalculatorError.reservedName(definition.name)
+                    return CalculationLine(id: index, source: rawLine, result: nil, message: error.localizedDescription,
+                                           errorRange: Self.diagnosticRange(in: rawLine, for: error, isAssignment: false))
                 }
                 functions[definition.name.lowercased()] = definition.function
                 return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
@@ -83,12 +85,69 @@ nonisolated struct CalculatorEngine: Sendable {
                     return CalculationLine(id: index, source: rawLine, result: nil, message: nil)
                 }
                 if let assigned { markFailed(assigned.name) }
-                return CalculationLine(id: index, source: rawLine, result: nil, message: error.localizedDescription)
+                return CalculationLine(id: index, source: rawLine, result: nil, message: error.localizedDescription,
+                                       errorRange: Self.diagnosticRange(in: rawLine, for: error, isAssignment: assigned != nil))
             } catch {
                 if let assigned { markFailed(assigned.name) }
-                return CalculationLine(id: index, source: rawLine, result: nil, message: CalculatorError.invalidExpression.localizedDescription)
+                let error = CalculatorError.invalidExpression
+                return CalculationLine(id: index, source: rawLine, result: nil, message: error.localizedDescription,
+                                       errorRange: Self.diagnosticRange(in: rawLine, for: error, isAssignment: assigned != nil))
             }
         }
+    }
+
+    private static func diagnosticRange(in source: String, for error: CalculatorError, isAssignment: Bool) -> NSRange? {
+        // Mask quoted comments without changing offsets between the calculation and the editor's UTF-16 storage.
+        let masked = NSMutableString(string: source)
+        for match in source.matches(of: /"[^"]*"/) {
+            let range = NSRange(match.range, in: source)
+            masked.replaceCharacters(in: range, with: String(repeating: " ", count: range.length))
+        }
+        let comment = masked.range(of: "//").location
+        let limit = comment == NSNotFound ? masked.length : comment
+        let calculation = masked.substring(to: limit).trimmingCharacters(in: .whitespaces)
+        let body = removingLabel(from: calculation)
+        let bodyRange = masked.range(of: body, options: .backwards, range: NSRange(location: 0, length: limit))
+        guard bodyRange.location != NSNotFound, bodyRange.length > 0 else { return nil }
+        if case let .invalidVariableName(name) = error {
+            let nameRange = masked.range(of: name, range: bodyRange)
+            return nameRange.location == NSNotFound ? bodyRange : nameRange
+        }
+        let expression: String
+        if case .reservedName = error {
+            expression = body
+        } else if isAssignment, let equals = body.firstIndex(of: "=") {
+            expression = body[body.index(after: equals)...].trimmingCharacters(in: .whitespaces)
+        } else {
+            expression = body
+        }
+        guard !expression.isEmpty else { return bodyRange }
+        let expressionRange = masked.range(of: expression, options: .backwards, range: bodyRange)
+        guard expressionRange.location != NSNotFound else { return bodyRange }
+
+        let tokenText: String?
+        switch error {
+        case let .unknownVariable(name), let .dependsOnError(name, _), let .reservedName(name),
+             let .wrongArgumentCount(name, _), let .recursiveFunction(name), let .missingRate(name),
+             let .missingOperand(name):
+            tokenText = name
+        default:
+            tokenText = nil
+        }
+        guard tokenText != nil || error == .invalidExpression else { return expressionRange }
+        let matches = Tokenizer.tokenizeWithRanges(expression).compactMap { token, offsets -> NSRange? in
+            let start = expression.index(expression.startIndex, offsetBy: offsets.lowerBound)
+            let end = expression.index(expression.startIndex, offsetBy: offsets.upperBound)
+            let range = NSRange(start..<end, in: expression)
+            if let tokenText {
+                guard expression[start..<end].caseInsensitiveCompare(tokenText) == .orderedSame else { return nil }
+            } else {
+                guard case .invalid = token else { return nil }
+            }
+            return NSRange(location: expressionRange.location + range.location, length: range.length)
+        }
+        if case .missingOperand = error { return matches.last ?? expressionRange }
+        return matches.count == 1 ? matches.first : expressionRange
     }
 
     func explanationSteps(for line: CalculationLine, in document: [CalculationLine]) -> [String] {

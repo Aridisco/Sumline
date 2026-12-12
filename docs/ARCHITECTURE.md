@@ -51,10 +51,13 @@ note text ─► Tokenizer ─► ExpressionParser ─► CalculatorEngine ─�
 
 ## Persistence
 
-- All notes in one file: `Application Support/Sumline/notes.json` inside the app container, written atomically with a 500 ms debounce. Older files with missing fields decode; an unreadable file is moved aside to `notes.unreadable-<timestamp>.json`, never overwritten.
+- `Application Support/Sumline/notes.json` stores notes and folders in one archive inside the app container. Writes are atomic and edits are debounced by 500 ms. The previous array of notes remains readable and is updated on the next save. Notes with missing metadata decode with defaults. An unreadable archive is moved to `notes.unreadable-*.json` before any write, and a failed recovery move blocks saves for that session.
 - User templates in `Application Support/Sumline/templates.json`; the 13 built-in templates are data in `Sumline/Templates/BuiltInTemplates.json`.
 - Settings in `UserDefaults`.
+- `NoteSpotlightIndex` reconciles note titles and tags with a private Core Spotlight index on launch and after successful saves. The note UUID routes a Spotlight result back to its note. Tests leave the system index alone.
+- The widget reads an atomic snapshot from the App Group. The app supplies the most recently edited pinned note with a result or the latest calculation note. The snapshot contains one total and up to three rows. The widget opens the selected note via `sumline://note/<uuid>`.
 - Document type `.sumline` (`com.arielefumagalli.sumline.note`, conforms to `public.plain-text`).
+- PDF export previews a snapshot of the selected note's calculated results. `NoteReceipt` supplies the text copy, and `NoteExport.receiptView` is used both in the preview and for the paginated PDF. Printing uses the full note.
 
 ## AI
 

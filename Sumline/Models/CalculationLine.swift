@@ -5,6 +5,28 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
     let source: String
     let result: CalculationValue?
     let message: String?
+    /// UTF-16 range relative to source, so AppKit can draw the error without interpreting the calculation again.
+    let errorRange: NSRange?
+
+    init(id: Int, source: String, result: CalculationValue?, message: String?, errorRange: NSRange? = nil) {
+        self.id = id
+        self.source = source
+        self.result = result
+        self.message = message
+        self.errorRange = errorRange
+    }
+
+    static func documentErrorRanges(_ lines: [CalculationLine]) -> [NSRange] {
+        var offset = 0
+        var ranges: [NSRange] = []
+        for line in lines {
+            if let range = line.errorRange {
+                ranges.append(NSRange(location: offset + range.location, length: range.length))
+            }
+            offset += line.source.utf16.count + 1
+        }
+        return ranges
+    }
 
     var displayResult: String? { formattedResult(precision: 4) }
 

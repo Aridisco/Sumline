@@ -3,6 +3,13 @@ import Testing
 @testable import Sumline
 
 struct TextWaveTests {
+    @Test("The saved terracotta preference still chooses Lime")
+    func savedEffectCompatibility() {
+        #expect(TextWaveTiming.Effect.saved("terracotta") == .lime)
+        #expect(TextWaveTiming.Effect.saved("off") == .off)
+        #expect(TextWaveTiming.Effect.saved(nil) == .lime)
+    }
+
     private func changed(_ old: String, _ new: String) -> [String] {
         TextDiff.changedRanges(from: old, to: new).map { (new as NSString).substring(with: $0) }
     }

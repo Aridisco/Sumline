@@ -1,0 +1,13 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Flights": {},
+    "Hotel": {},
+    "Lisbon trip": {},
+    "No calculations yet": {},
+    "See the total of a pinned note or your latest calculations.": {},
+    "Sumline Note": {},
+    "Total: %@": {}
+  },
+  "version": "1.0"
+}

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Actions of the focused window, so menu shortcuts act on that window only.
@@ -9,6 +10,7 @@ struct NoteCommands {
     let exportPDF: () -> Void
     let printNote: () -> Void
     let openSumTools: () -> Void
+    let toggleInspector: () -> Void
     /// nil when no note is selected, which disables the menu item.
     let renameNote: (() -> Void)?
     let duplicateNote: (() -> Void)?
@@ -33,46 +35,71 @@ struct NoteMenuCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Note") { noteCommands?.newNote() }
-                .keyboardShortcut("n", modifiers: .command)
-            Button("Open…") { noteCommands?.importNote() }
-                .keyboardShortcut("o", modifiers: .command)
+            Group {
+                Button("New Note", systemImage: "plus") { noteCommands?.newNote() }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button("Open…", systemImage: "folder") { noteCommands?.importNote() }
+                    .keyboardShortcut("o", modifiers: .command)
+            }
+            .labelStyle(.titleAndIcon)
         }
         CommandGroup(after: .pasteboard) {
-            Button("Copy Line Result") { documentCommands?.copyLineResult() }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-            Button("Copy All with Results") { documentCommands?.copyAll() }
-                .keyboardShortcut("c", modifiers: [.command, .option])
-            Divider()
-            Button("SumTools…") { noteCommands?.openSumTools() }
-                .keyboardShortcut("j", modifiers: .command)
-                .disabled(noteCommands == nil)
+            Group {
+                Button("Copy Line Result", systemImage: "doc.on.doc") { documentCommands?.copyLineResult() }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+                Button("Copy All with Results", systemImage: "list.clipboard") { documentCommands?.copyAll() }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                Button("Highlight", systemImage: "highlighter") {
+                    NSApp.sendAction(#selector(PredictiveTextView.toggleManualHighlight(_:)), to: nil, from: nil)
+                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                .disabled(documentCommands == nil)
+                Divider()
+                Button("SumTools…", systemImage: "sparkles") { noteCommands?.openSumTools() }
+                    .keyboardShortcut("j", modifiers: .command)
+                    .disabled(noteCommands == nil)
+            }
+            .labelStyle(.titleAndIcon)
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Export…") { noteCommands?.exportNote() }
-                .keyboardShortcut("s", modifiers: .command)
-            Button("Export as Markdown…") { noteCommands?.exportMarkdown() }
-                .disabled(noteCommands?.saveAsTemplate == nil)
-            Button("Export as PDF…") { noteCommands?.exportPDF() }
-                .disabled(noteCommands?.saveAsTemplate == nil)
-            Button("Save as Template") { noteCommands?.saveAsTemplate?() }
-                .disabled(noteCommands?.saveAsTemplate == nil)
-            Divider()
-            // Context-menu actions, reachable from the keyboard too.
-            Button("Rename Note…") { noteCommands?.renameNote?() }
-                .disabled(noteCommands?.renameNote == nil)
-            Button("Duplicate Note") { noteCommands?.duplicateNote?() }
-                .keyboardShortcut("d", modifiers: .command)
-                .disabled(noteCommands?.duplicateNote == nil)
-            // ⌘⌫ alone would steal "delete to line start" from the editor.
-            Button("Delete Note…") { noteCommands?.deleteNote?() }
-                .keyboardShortcut(.delete, modifiers: [.command, .shift])
-                .disabled(noteCommands?.deleteNote == nil)
+            Group {
+                Button("Export…", systemImage: "square.and.arrow.up") { noteCommands?.exportNote() }
+                    .keyboardShortcut("s", modifiers: .command)
+                Button("Export as Markdown…", systemImage: "doc.richtext") { noteCommands?.exportMarkdown() }
+                    .disabled(noteCommands?.saveAsTemplate == nil)
+                Button("Export as PDF…", systemImage: "doc") { noteCommands?.exportPDF() }
+                    .disabled(noteCommands?.saveAsTemplate == nil)
+                Button("Save as Template", systemImage: "square.grid.2x2") { noteCommands?.saveAsTemplate?() }
+                    .disabled(noteCommands?.saveAsTemplate == nil)
+                Divider()
+                // Context-menu actions, reachable from the keyboard too.
+                Button("Rename Note…", systemImage: "pencil") { noteCommands?.renameNote?() }
+                    .disabled(noteCommands?.renameNote == nil)
+                Button("Duplicate Note", systemImage: "plus.square.on.square") { noteCommands?.duplicateNote?() }
+                    .keyboardShortcut("d", modifiers: .command)
+                    .disabled(noteCommands?.duplicateNote == nil)
+                // ⌘⌫ alone would steal "delete to line start" from the editor.
+                Button("Delete Note…", systemImage: "trash") { noteCommands?.deleteNote?() }
+                    .keyboardShortcut(.delete, modifiers: [.command, .shift])
+                    .disabled(noteCommands?.deleteNote == nil)
+            }
+            .labelStyle(.titleAndIcon)
         }
         CommandGroup(replacing: .printItem) {
-            Button("Print…") { noteCommands?.printNote() }
-                .keyboardShortcut("p", modifiers: .command)
-                .disabled(noteCommands?.saveAsTemplate == nil)
+            Group {
+                Button("Print…", systemImage: "printer") { noteCommands?.printNote() }
+                    .keyboardShortcut("p", modifiers: .command)
+                    .disabled(noteCommands?.saveAsTemplate == nil)
+            }
+            .labelStyle(.titleAndIcon)
+        }
+        CommandGroup(after: .sidebar) {
+            Group {
+                Button("Inspector", systemImage: "sidebar.right") { noteCommands?.toggleInspector() }
+                    .keyboardShortcut("i", modifiers: [.command, .option])
+                    .disabled(noteCommands == nil)
+            }
+            .labelStyle(.titleAndIcon)
         }
     }
 }

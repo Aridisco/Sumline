@@ -6,6 +6,8 @@ Sumline keeps your notes on your Mac. It has no account, no analytics and no tra
 |---|---|---|
 | Your notes | Every edit (debounced) | `~/Library/Containers/com.arielefumagalli.sumline/Data/Library/Application Support/Sumline/notes.json`, on this Mac only |
 | Settings | When you change them | The app's own `UserDefaults` in the same container |
+| Note titles and tags | When the notes archive loads or a change is saved | The private, on-device Spotlight index. Note text is kept in the app container |
+| Widget snapshot | After saving or updating the display of results, in builds with widget sharing configured | The local App Group shared with Sumline Widget. It contains one note identifier, its title and total, and up to three labels or expressions with their results |
 | Exchange rates | At launch, at most every 6 hours | One `GET` to `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`. Nothing about you or your notes is sent; the response is cached next to your notes |
 | Crypto prices | Only while a note names a coin (BTC, ETH, …), at most every 5 minutes | One `GET` to `https://api.coingecko.com/api/v3/simple/price` asking for the same fixed list of ten coins in EUR. The request never contains your notes, amounts or which coin you typed; the response is cached next to your notes |
 | Clipboard | Only when you choose a Clipboard command (menu, menu bar, ⌥⌘K/V/E/S) | Read once, locally |

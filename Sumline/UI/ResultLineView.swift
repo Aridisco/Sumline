@@ -14,6 +14,21 @@ struct ResultLineView: View {
     @AppStorage(SumlineSettings.fontSizeKey) private var fontSize = SumlineSettings.defaultFontSize
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
 
+    /// The number at full size; its unit small and raised, quieter unless the line is a total.
+    private func styled(_ text: String, isTotal: Bool) -> Text {
+        let size = isTotal ? (fontSize * 20 / 15).rounded() : fontSize
+        let color = isTotal ? SumlineAppearance.accent : SumlineAppearance.result
+        let number = Font(SumlineAppearance.editorFont(size: size, weight: isTotal ? .semibold : .regular) as CTFont)
+        guard line.result?.date == nil, let split = text.lastIndex(of: " "),
+              text[..<split].last?.isNumber == true, text[text.index(after: split)...].contains(where: \.isNumber) == false else {
+            return Text(text).font(number).foregroundStyle(color)
+        }
+        let unit = Font(SumlineAppearance.editorFont(size: (size * 0.67).rounded()) as CTFont)
+        let unitText = Text(" \(text[text.index(after: split)...])").font(unit)
+            .foregroundStyle(isTotal ? color : SumlineAppearance.inkSecondary).baselineOffset((size * 0.35).rounded())
+        return Text("\(Text(text[..<split]).font(number).foregroundStyle(color))\(unitText)")
+    }
+
     private var fade: Animation? { animations ? .easeOut(duration: 0.18) : nil }
 
     var body: some View {
@@ -27,8 +42,11 @@ struct ResultLineView: View {
                 let dependsOnRates = line.result?.usedRates == true
                 // "≈" flags a currency conversion made with offline or outdated rates.
                 // One click copies the value with its unit; the context menu keeps the other actions.
-                Text(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result)
-                    .foregroundStyle(SumlineAppearance.result)
+                // Totals (`sum`, `total`, …) are the one place results take the lime, a size up.
+                let isTotal = NoteVariables.isAggregate(line.source)
+                styled(dependsOnRates && rates.current.isStale ? "≈ \(result)" : result, isTotal: isTotal)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .onTapGesture { onCopy(line) }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(dependsOnRates && rates.current.isStale ? "Result: approximately \(result)" : "Result: \(result)")
@@ -64,16 +82,16 @@ struct ResultLineView: View {
         .animation(fade, value: isShowingCopied)
         .animation(fade, value: line.message)
         .animation(fade, value: line.result == nil)
-        .font(.system(size: fontSize).weight(.medium).monospacedDigit())
+        .font(Font(SumlineAppearance.editorFont(size: fontSize) as CTFont))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .contentShape(Rectangle())
-        .contextMenu {
-            if let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) {
-                // Copy lives here: .textSelection on the Text swallows the right-click and hides this menu.
-                Button("Copy Result", systemImage: "doc.on.doc") { onCopy(line) }
-                    .disabled(result.isEmpty)
-                Button("Explain", systemImage: "text.magnifyingglass") { onExplain(line) }
-            }
+        // Copy lives here: .textSelection on the Text swallows the right-click and would hide a system menu.
+        .sumlineContextMenu {
+            guard let result = line.formattedResult(precision: precision, notation: NumberNotation(rawValue: notation) ?? .standard) else { return [] }
+            return [
+                .button("Copy Result", icon: "MenuCopy", key: "⌘C", disabled: result.isEmpty) { onCopy(line) },
+                .button("Explain", icon: "IconExplain") { onExplain(line) },
+            ]
         }
     }
 }

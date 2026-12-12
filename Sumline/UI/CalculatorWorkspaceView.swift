@@ -12,22 +12,24 @@ struct CalculatorWorkspaceView: View {
     @State private var renaming: Note?
     @State private var renameText = ""
     @State private var deleting: Note?
-    // Always starts closed; the system toolbar button, ⌃⌘S and dragging open it.
     @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
-    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = "closed"
+    @AppStorage(SumlineSettings.sidebarAtLaunchKey) private var sidebarAtLaunch = SumlineSettings.defaultPanelAtLaunch
     @AppStorage(SumlineSettings.lastSidebarOpenKey) private var lastSidebarOpen = false
-    @AppStorage(SumlineSettings.animationsKey) private var animations = true
-    @State private var newNoteCount = 0
+    @AppStorage(SumlineSettings.inspectorVisibleKey) private var lastInspectorOpen = true
+    @State private var showsInspector = SumlineSettings.inspectorStartsVisible()
+    @State private var windowWidth: CGFloat = .infinity
+    @State private var inspectorOpenedLast = true
     @State private var showingSumTools = false
     @State private var sumToolsPreview: SumToolsPreview?
-    @State private var applyPreviewToken = 0
     @State private var sumToolsRunning: SumTool?
     @State private var sumToolsRequest = ""
     @State private var sumToolsExplanation: String?
     @State private var sumToolsMetadata: SumlineNoteMetadata?
-    @State private var sumToolsMessage: String?
+    @State private var sumToolsNotice: SumToolsNotice?
     @State private var sumToolsAvailable = true
     @State private var sumToolsTask: Task<Void, Never>?
+    @State private var sumToolsButtonFrame: CGRect = .zero
+    @State private var sumToolsProgress: (line: Int, of: Int)?
     @State private var showingImporter = false
     @State private var exportFile: SumlineExportFile?
     @State private var showingGallery = false
@@ -51,9 +53,8 @@ struct CalculatorWorkspaceView: View {
                 if case let .failure(error) = result { importError = error.localizedDescription }
             }
             .sheet(isPresented: $showingGallery) {
-                TemplateGalleryView(templates: templates) { text in
+                TemplateGalleryView(templates: templates, workspaceWidth: windowWidth) { text in
                     if let text { store.importText(text, named: "") } else { store.createNote() }
-                    newNoteCount += 1
                 }
             }
             .alert("Templates", isPresented: Binding(get: { templates.saveError != nil }, set: { if !$0 { templates.saveError = nil } })) {
@@ -63,32 +64,69 @@ struct CalculatorWorkspaceView: View {
     private var workspace: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             NotesSidebarView(store: store, onRename: startRename, onDelete: { deleting = $0 })
+                // Removed here, on the sidebar column: on the split view itself the system button stays.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             CalculatorDocumentView(
                 note: store.selectedNote,
                 onTextChange: store.updateSelected,
-                onExplain: explain,
+                onHighlightsChange: store.setHighlights,
+                onExplain: { explain($0, $1, $2, context: store.selectedNote?.title ?? "") },
                 onCorrect: correct,
                 preview: $sumToolsPreview,
-                applyPreviewToken: applyPreviewToken
+                scanningLine: sumToolsProgress?.line,
+                titleProposal: sumToolsMetadata,
+                onApplyTitle: applyTitleProposal,
+                onDismissTitle: { withAnimation(.easeOut(duration: 0.15)) { sumToolsMetadata = nil } },
+                showsInspector: $showsInspector,
+                inspectorWidth: inspectorColumnWidth
             )
             // Keeps the editor and results usable; the window grows when the sidebar opens.
             .frame(minWidth: 420)
             .background(SumlineAppearance.canvas)
-            .toolbar { toolbarContent }
+            // Flat: the toolbar sits on the editor's own ground, without the glass band.
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
+        .toolbar(removing: .sidebarToggle)
+        .toolbar { toolbarContent }
+        .overlay(alignment: .topLeading) {
+            VStack {
+                notesToggle
+                    .padding(.leading, 92)
+                    .padding(.top, 6)
+                Spacer(minLength: 0)
+            }
+            .ignoresSafeArea(.container, edges: .top)
+        }
+        .onAppear { store.undoManager = undoManager }
+        .onChange(of: undoManager) { store.undoManager = undoManager }
+        .overlay(alignment: .topLeading) { sumToolsOverlay }
+        .overlay(alignment: .topLeading) { explanationCard }
         .toolbar(removing: .title)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+            windowWidth = $0
+            guard showsInspector, columnVisibility != .detailOnly, isTooNarrowForBothPanels else { return }
+            if inspectorOpenedLast { columnVisibility = .detailOnly } else { showsInspector = false }
+        }
         .foregroundStyle(SumlineAppearance.ink)
         // Double-clicked .sumline files arrive here; they become a new note and the file itself is never modified.
-        .onOpenURL { url in importNote(from: .success(url)) }
+        .onOpenURL { url in
+            if let id = WidgetSnapshot.noteID(from: url),
+               let note = store.notes.first(where: { $0.id == id }) {
+                store.select(note)
+            } else if url.isFileURL {
+                importNote(from: .success(url))
+            }
+        }
         .focusedSceneValue(\.noteCommands, NoteCommands(
             newNote: newNote,
             importNote: { showingImporter = true },
             exportNote: { export(as: .sumlineNote) },
             exportMarkdown: { export(as: .markdownText) },
-            exportPDF: { export(as: .pdf) },
+            exportPDF: previewNoteReceipt,
             printNote: printNote,
             openSumTools: openSumTools,
+            toggleInspector: toggleInspector,
             renameNote: store.selectedNote.map { note in { startRename(note) } },
             duplicateNote: store.selectedNote.map { note in { store.duplicate(note.id) } },
             deleteNote: store.selectedNote.map { note in { deleting = note } },
@@ -114,11 +152,40 @@ struct CalculatorWorkspaceView: View {
             Text("You can undo this with ⌘Z.")
         }
         .onAppear {
-            // Settings › Behavior: closed (default), open, or as it was when the app last quit.
+            // Settings › Behavior: open by default, closed, or as it was when the app last quit.
             if sidebarAtLaunch == "open" || sidebarAtLaunch == "last" && lastSidebarOpen { columnVisibility = .all }
             consumePendingClipboardRequest()
+            #if DEBUG
+            // `-uiTestReceipt YES` in UI tests: the receipt sheet with fixed data, without the file picker or the model.
+            if ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] == "1", UserDefaults.standard.bool(forKey: "uiTestReceipt") {
+                sheet = WorkspaceSheet(.receipt(SumlineReceipt(
+                    merchant: "Café Nord", currency: "EUR", subtotal: 18.6, tax: 4.09, total: 22.69,
+                    items: [.init(name: "Espresso", quantity: 2, unitPrice: 1.5, total: 3),
+                            .init(name: "Croissant", quantity: 3, unitPrice: 2.2, total: 6.6),
+                            .init(name: "Lunch menu", quantity: 1, unitPrice: 9, total: 9)])))
+            }
+            // `-uiTestProposal YES`: the proposal sheet with fixed lines, without the model.
+            if ProcessInfo.processInfo.environment["SUMLINE_UI_TESTING"] == "1", UserDefaults.standard.bool(forKey: "uiTestProposal") {
+                sheet = WorkspaceSheet(.proposal(SumlineProposal(
+                    lines: ["discount = 5% of net", "to invoice: sum - discount"],
+                    rationale: "Adds a 5% discount on the net amount and subtracts it from the total.",
+                    source: .localFallback), title: "Suggestion to Review", destination: .append))
+            }
+            #endif
         }
-        .onChange(of: columnVisibility) { lastSidebarOpen = columnVisibility != .detailOnly }
+        .onChange(of: columnVisibility) {
+            lastSidebarOpen = columnVisibility != .detailOnly
+            guard lastSidebarOpen else { return }
+            inspectorOpenedLast = false
+            if showsInspector, isTooNarrowForBothPanels { showsInspector = false }
+        }
+        // Notes and inspector together need room for the editor too; when there isn't, the newest one wins.
+        .onChange(of: showsInspector) {
+            lastInspectorOpen = showsInspector
+            guard showsInspector else { return }
+            inspectorOpenedLast = true
+            if columnVisibility != .detailOnly, isTooNarrowForBothPanels { columnVisibility = .detailOnly }
+        }
         // A preview belongs to the note it was made from.
         .onChange(of: store.selectedID) {
             sumToolsTask?.cancel()
@@ -151,10 +218,12 @@ struct CalculatorWorkspaceView: View {
                     case let .replaceLine(index, original): replaceLine(index, original: original, with: proposal.lines)
                     }
                 }
-            case let .explanation(explanation):
-                SumlineExplanationSheet(explanation: explanation)
+            case let .explanation(explanation, line, context):
+                SumlineExplanationSheet(explanation: explanation, line: line, context: context)
             case let .receipt(receipt):
                 SumlineReceiptSheet(receipt: receipt) { store.appendToSelected(SumlineReceiptNoteFormatter.source(for: receipt)) }
+            case let .noteReceipt(receipt):
+                NoteReceiptSheet(receipt: receipt)
             }
         }
         .alert("Couldn’t Get a Suggestion", isPresented: Binding(get: { ai.errorMessage != nil }, set: { if !$0 { ai.clearError() } })) {} message: { Text(ai.errorMessage ?? "") }
@@ -167,7 +236,6 @@ struct CalculatorWorkspaceView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // Sidebar toggle stays on the left; document actions sit on the right.
         ToolbarSpacer(.flexible)
         if ai.isWorking {
             ToolbarItem {
@@ -175,58 +243,106 @@ struct CalculatorWorkspaceView: View {
                     .controlSize(.small)
                     .accessibilityLabel("Getting a suggestion")
             }
+            .sharedBackgroundVisibility(.hidden)
         }
-        ToolbarItem {
-            Button(action: openSumTools) {
-                Label("SumTools", image: "SumTools")
+        ToolbarItem { toolbarActions }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem { InspectorToggle(isPresented: showsInspector, action: toggleInspector) }
+        .sharedBackgroundVisibility(.hidden)
+    }
+
+    /// AppKit positions navigation toolbar items relative to the sidebar divider.
+    private var notesToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) {
+                columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
+            }
+        } label: {
+            Label { Text("Notes") } icon: { SumlineIcon(name: "IconNotes", accent: columnVisibility != .detailOnly) }
+        }
+        .buttonStyle(SumlineToolbarButtonStyle())
+        .help("Show or hide notes (⌃⌘S)")
+        .accessibilityAddTraits(columnVisibility == .detailOnly ? [] : .isSelected)
+        .accessibilityIdentifier("toggleNotes")
+    }
+
+    /// Keep the actions in the same window toolbar slots across inspector and sidebar states.
+    private var toolbarActions: some View {
+        HStack(spacing: 2) {
+            Button(action: newNote) {
+                Label { Text("New Calculation") } icon: { SumlineIcon(name: "IconNewNote") }
+            }
+            .buttonStyle(SumlineToolbarButtonStyle())
+            .accessibilityIdentifier("newCalculation")
+            .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
+            Button(action: toggleSumTools) {
+                // The SumTools bar is always lime (sheet R02): it marks the app's one AI door.
+                Label { Text("SumTools") } icon: { SumlineIcon(name: "SumTools", accent: true) }
+            }
+            .buttonStyle(SumlineToolbarButtonStyle(isOn: showingSumTools))
+            // The count of broken lines, so SumTools can be found when it would help (sheet S2 · A).
+            .overlay(alignment: .topTrailing) {
+                if sumToolsNoteState.errors > 0 {
+                    Text("\(sumToolsNoteState.errors)")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(SumlineAppearance.sidebar)
+                        .padding(.horizontal, 3)
+                        .frame(minWidth: 15, minHeight: 15)
+                        .background(SumlineAppearance.error, in: Capsule())
+                        .offset(x: 3, y: -3)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .help("SumTools (⌘J)")
             .accessibilityIdentifier("sumTools")
-            .popover(isPresented: $showingSumTools, arrowEdge: .bottom) {
-                SumToolsPanel(
-                    aiAvailable: sumToolsAvailable,
-                    running: sumToolsRunning,
-                    hasPreview: sumToolsPreview != nil,
-                    explanation: sumToolsExplanation,
-                    metadata: sumToolsMetadata,
-                    message: sumToolsMessage,
-                    request: $sumToolsRequest,
-                    onRun: runSumTool,
-                    onApply: { applyPreviewToken += 1; showingSumTools = false },
-                    onDiscard: { sumToolsPreview = nil },
-                    onApplyMetadata: {
-                        if let sumToolsMetadata { store.applyMetadata(sumToolsMetadata) }
-                        sumToolsMetadata = nil
-                        showingSumTools = false
-                    },
-                    onClose: { showingSumTools = false }
-                )
-            }
-        }
-        ToolbarItem {
-            Menu("More", systemImage: "ellipsis") {
-                Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
-                Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
-                Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
-                Button("Export as Markdown…", systemImage: "doc.richtext") { export(as: .markdownText) }
-                Button("Export as PDF…", systemImage: "doc") { export(as: .pdf) }
-                Button("Print…", systemImage: "printer", action: printNote)
-                if let note = store.selectedNote {
-                    ShareLink(item: NoteExport.markdown(lines: evaluate(note), precision: precision), subject: Text(note.title)) {
-                        Label("Share…", systemImage: "square.and.arrow.up.on.square")
+            .accessibilityValue(sumToolsNoteState.errors > 0 ? Text("\(sumToolsNoteState.errors) errors") : Text(""))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { sumToolsButtonFrame = $0 }
+            Menu {
+                Group {
+                    Button("Import Note…", systemImage: "square.and.arrow.down") { showingImporter = true }
+                    Button("Import Receipt or Document…", systemImage: "doc.viewfinder") { showingReceiptImporter = true }
+                    Button("Export Note…", systemImage: "square.and.arrow.up") { export(as: .sumlineNote) }
+                    Button("Export as Markdown…", systemImage: "doc.richtext") { export(as: .markdownText) }
+                    Button("Export as PDF…", systemImage: "doc", action: previewNoteReceipt)
+                    Button("Print…", systemImage: "printer", action: printNote)
+                    if let note = store.selectedNote {
+                        ShareLink(item: NoteExport.markdown(lines: evaluate(note), precision: precision), subject: Text(note.title)) {
+                            Label("Share…", systemImage: "square.and.arrow.up.on.square")
+                        }
+                        Divider()
+                        Button("Save as Template", systemImage: "square.grid.2x2") { saveAsTemplate(note) }
                     }
-                    Divider()
-                    Button("Save as Template", systemImage: "square.grid.2x2") { saveAsTemplate(note) }
                 }
+                .labelStyle(.titleAndIcon)
+            } label: {
+                Label("More", image: "IconMore")
             }
+            .menuStyle(.button)
+            .buttonStyle(SumlineToolbarButtonStyle())
+            .menuIndicator(.hidden)
+            .help("More")
             .accessibilityIdentifier("moreActions")
         }
-        ToolbarItem {
-            Button("New Calculation", systemImage: "square.and.pencil", action: newNote)
-                .symbolEffect(.bounce, value: reduceMotion || animations == false ? 0 : newNoteCount)
-                .accessibilityIdentifier("newCalculation")
-                .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
+    }
+
+    private static let inspectorWidth: CGFloat = 296
+
+    private var inspectorColumnWidth: CGFloat {
+        min(Self.inspectorWidth, max(175, windowWidth - 340))
+    }
+
+    /// Sidebar 248 + editor and results 420 + inspector 296.
+    private var isTooNarrowForBothPanels: Bool {
+        windowWidth < 964
+    }
+
+    private func toggleInspector() {
+        if !showsInspector, isTooNarrowForBothPanels {
+            inspectorOpenedLast = true
+            columnVisibility = .detailOnly
         }
+        showsInspector.toggle()
     }
 
     /// ⌘N and the toolbar button open the gallery; Blank is preselected, so Return still makes an empty note.
@@ -241,11 +357,18 @@ struct CalculatorWorkspaceView: View {
     private func export(as type: UTType) {
         guard let note = store.selectedNote else { return }
         let data = switch type {
-        case .pdf: NoteExport.pdf(lines: evaluate(note), precision: precision)
         case .markdownText: Data(NoteExport.markdown(lines: evaluate(note), precision: precision).utf8)
         default: Data(note.text.utf8)
         }
         exportFile = SumlineExportFile(data: data, contentType: type)
+    }
+
+    private func previewNoteReceipt() {
+        guard let note = store.selectedNote else { return }
+        sheet = WorkspaceSheet(.noteReceipt(NoteReceipt(
+            note: note, lines: evaluate(note), precision: precision, notation: SumlineSettings.notation,
+            ratesAreStale: rates.current.isStale
+        )))
     }
 
     private func printNote() {
@@ -310,60 +433,208 @@ struct CalculatorWorkspaceView: View {
         }
     }
 
+    /// Errors and the lines that only fail because of them, counted by the engine on the open note.
+    private var sumToolsNoteState: SumToolsPanel.NoteState {
+        guard let note = store.selectedNote else { return .init() }
+        var state = SumToolsPanel.NoteState()
+        for line in evaluate(note) {
+            guard let message = line.message else { continue }
+            if message.hasPrefix("Depends on") { state.dependents += 1 } else { state.errors += 1 }
+        }
+        return state
+    }
+
+    /// The panel hangs from the button's bottom-right corner; a click anywhere else closes it.
+    @ViewBuilder
+    private var sumToolsOverlay: some View {
+        if showingSumTools {
+            GeometryReader { proxy in
+                let origin = proxy.frame(in: .global).origin
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { showingSumTools = false }
+                        .accessibilityHidden(true)
+                    SumToolsPanel(
+                        aiAvailable: sumToolsAvailable,
+                        running: sumToolsRunning,
+                        progress: sumToolsProgress,
+                        note: sumToolsNoteState,
+                        notice: sumToolsNotice,
+                        request: $sumToolsRequest,
+                        onRun: runSumTool,
+                        onOpenSettings: openAppleIntelligenceSettings,
+                        onStop: stopSumTools,
+                        onClose: { showingSumTools = false }
+                    )
+                    .offset(x: max(8, sumToolsButtonFrame.maxX - origin.x - 340 + 8), y: sumToolsButtonFrame.maxY - origin.y + 6)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing)), removal: .opacity))
+                }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    /// Esc while a tool works: it stops, and the note stays as it is.
+    private func stopSumTools() {
+        sumToolsTask?.cancel()
+        sumToolsTask = nil
+        sumToolsRunning = nil
+        sumToolsProgress = nil
+        sumToolsNotice = .stopped
+    }
+
+    /// Explain's answer: a card under the button, not a rewrite (sheet S4 · J).
+    @ViewBuilder
+    private var explanationCard: some View {
+        if let explanation = sumToolsExplanation, showingSumTools == false {
+            GeometryReader { proxy in
+                let origin = proxy.frame(in: .global).origin
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { closeExplanation() }
+                        .accessibilityHidden(true)
+                    SumToolsExplanationCard(
+                        text: explanation,
+                        onCopy: {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(explanation, forType: .string)
+                        },
+                        onAddAsComment: {
+                            let comment = explanation.components(separatedBy: .newlines)
+                                .filter { $0.trimmingCharacters(in: .whitespaces).isEmpty == false }
+                                .map { "// \($0)" }.joined(separator: "\n")
+                            store.appendToSelected(comment)
+                            closeExplanation()
+                        },
+                        onClose: closeExplanation
+                    )
+                    .offset(x: max(8, sumToolsButtonFrame.maxX - origin.x - 300 + 8), y: sumToolsButtonFrame.maxY - origin.y + 6)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing)))
+                }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func closeExplanation() {
+        withAnimation(.easeOut(duration: 0.12)) { sumToolsExplanation = nil }
+    }
+
+    /// Title and tags together, as one step ⌘Z takes back.
+    private func applyTitleProposal() {
+        guard let metadata = sumToolsMetadata, let note = store.selectedNote else { return }
+        _ = note
+        store.applyMetadata(metadata)
+        undoManager?.setActionName("Title & Tags")
+        withAnimation(.easeOut(duration: 0.15)) { sumToolsMetadata = nil }
+    }
+
+    /// UI tests (Debug only): fixed answers instead of the model, so Explain, Title & Tags and requests can be captured.
+    private static var cannedSumToolsAnswers: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "uiTestSumToolsAnswers")
+        #else
+        false
+        #endif
+    }
+
+    private func cannedAnswer(for tool: SumTool, document: String) {
+        switch tool {
+        case .explain:
+            sumToolsExplanation = "It adds up a four-day trip to Lisbon: flights for two, four hotel nights, three taxis and food, then splits the total between three people."
+        case .titleAndTags:
+            sumToolsMetadata = SumlineNoteMetadata(title: "Lisbon, 4 days for 3", summary: "", tags: ["travel", "budget"])
+        case .describe:
+            let lines = document.components(separatedBy: .newlines)
+            sumToolsPreview = SumToolsPreview(text: (lines + ["per_person = total / 3"]).joined(separator: "\n"), changedLines: [lines.count])
+            sumToolsRequest = ""
+            showingSumTools = false
+        default:
+            sumToolsNotice = .alreadyTidy
+        }
+    }
+
+    private func toggleSumTools() {
+        if showingSumTools { showingSumTools = false } else { openSumTools() }
+    }
+
+    private func openAppleIntelligenceSettings() {
+        // shortcut: the Apple Intelligence & Siri pane's URL is undocumented; falls back to System Settings if it changes.
+        let pane = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!
+        if NSWorkspace.shared.open(pane) == false {
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+        }
+    }
+
     private func openSumTools() {
         if sumToolsPreview == nil {
             sumToolsExplanation = nil
             sumToolsMetadata = nil
-            sumToolsMessage = nil
+            sumToolsNotice = nil
         }
-        sumToolsAvailable = SumlineAIService().availability() == .available
-        showingSumTools = true
+        sumToolsAvailable = SumlineAIService().availability() == .available || Self.cannedSumToolsAnswers
+        withAnimation(.easeOut(duration: 0.12)) { showingSumTools = true }
     }
 
     private func runSumTool(_ tool: SumTool) {
         guard let document = store.selectedNote?.text else { return }
         sumToolsExplanation = nil
         sumToolsMetadata = nil
-        sumToolsMessage = nil
+        sumToolsNotice = nil
         sumToolsRunning = tool
         let request = sumToolsRequest
         sumToolsTask?.cancel()
         sumToolsTask = Task { @MainActor in
-            defer { sumToolsRunning = nil }
+            defer { sumToolsRunning = nil; sumToolsProgress = nil }
             let service = SumlineAIService()
+            if Self.cannedSumToolsAnswers, tool != .fixAll {
+                cannedAnswer(for: tool, document: document)
+                if sumToolsExplanation != nil || sumToolsMetadata != nil { withAnimation(.easeOut(duration: 0.12)) { showingSumTools = false } }
+                return
+            }
             do {
                 var preview: SumToolsPreview?
                 switch tool {
                 case .fixAll:
-                    preview = try await service.fixAll(document: document)
-                    if preview == nil { sumToolsMessage = "Nothing to fix." }
+                    preview = try await service.fixAll(document: document) { line, count in
+                        withAnimation(.easeOut(duration: 0.18)) { sumToolsProgress = (line, count) }
+                    }
+                    if preview == nil { sumToolsNotice = .nothingToFix }
                 case .tidyUp:
                     preview = try await service.tidyUp(document: document)
-                    if preview == nil { sumToolsMessage = "The note is already tidy." }
+                    if preview == nil { sumToolsNotice = .alreadyTidy }
                 case .explain:
                     sumToolsExplanation = try await service.explainNote(document: document)
                 case .titleAndTags:
                     sumToolsMetadata = try await service.metadata(for: document)
                 case .describe:
                     preview = try await service.describeChange(request, document: document)
-                    if preview == nil { sumToolsMessage = "Sumline couldn’t turn that into calculation lines." } else { sumToolsRequest = "" }
+                    if preview == nil { sumToolsNotice = .nothingToAdd } else { sumToolsRequest = "" }
                 }
                 guard Task.isCancelled == false else { return }
                 // A preview made from an older text would overwrite your edits on Tab.
                 guard store.selectedNote?.text == document else {
-                    sumToolsMessage = "The note changed while SumTools was working. Try again."
+                    sumToolsNotice = .noteChanged(tool)
                     return
                 }
-                if let preview { sumToolsPreview = preview }
+                // Reviewed in the editor, so the panel makes way; Explain and Title & Tags show where they belong.
+                if let preview { sumToolsPreview = preview; showingSumTools = false }
+                if sumToolsExplanation != nil || sumToolsMetadata != nil {
+                    withAnimation(.easeOut(duration: 0.12)) { showingSumTools = false }
+                }
             } catch is CancellationError {
             } catch {
-                sumToolsMessage = error.localizedDescription
+                sumToolsNotice = error is SumToolsError ? .resultsWouldChange : .failed(tool)
             }
         }
     }
 
-    private func explain(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine]) {
-        ai.explain(line: line, document: snapshot(text: text, lines: lines)) { explanation in sheet = WorkspaceSheet(.explanation(explanation)) }
+    private func explain(_ line: CalculationLine, _ text: String, _ lines: [CalculationLine], context: String) {
+        ai.explain(line: line, document: snapshot(text: text, lines: lines)) { explanation in
+            sheet = WorkspaceSheet(.explanation(explanation, line: line, context: context))
+        }
     }
 
     private func startRename(_ note: Note) {
@@ -372,10 +643,7 @@ struct CalculatorWorkspaceView: View {
     }
 
     private func delete(_ note: Note) {
-        guard let removed = store.delete(note.id) else { return }
-        undoManager?.registerUndo(withTarget: store) { store in
-            store.restore(removed.note, at: removed.index)
-        }
+        store.delete(note.id)
         undoManager?.setActionName("Delete Note")
     }
 
@@ -410,7 +678,7 @@ struct CalculatorWorkspaceView: View {
         case .note: store.appendToSelected(text)
         case .explain:
             let line = CalculatorEngine(rates: rates.current).evaluate(document: text).first ?? CalculationLine(id: 0, source: text, result: nil, message: "Nessun risultato deterministico disponibile.")
-            explain(line, text, [line])
+            explain(line, text, [line], context: String(localized: "Clipboard"))
         case .scenario:
             ai.propose(request: "Create a non-destructive scenario from: \(text)", document: snapshot()) { proposal in
                 sheet = WorkspaceSheet(.proposal(proposal, title: "Scenario to Review", destination: .scenarioCopy))
@@ -427,7 +695,7 @@ private enum ProposalDestination {
     case scenarioCopy
     case replaceLine(Int, original: String)
 
-    var confirmTitle: String {
+    var confirmTitle: LocalizedStringResource {
         switch self {
         case .append: "Insert"
         case .scenarioCopy: "Create Scenario"
@@ -439,9 +707,10 @@ private enum ProposalDestination {
 /// The one sheet the workspace can show at a time.
 private struct WorkspaceSheet: Identifiable {
     enum Kind {
-        case proposal(SumlineProposal, title: String, destination: ProposalDestination)
-        case explanation(SumlineExplanation)
+        case proposal(SumlineProposal, title: LocalizedStringResource, destination: ProposalDestination)
+        case explanation(SumlineExplanation, line: CalculationLine, context: String)
         case receipt(SumlineReceipt)
+        case noteReceipt(NoteReceipt)
     }
 
     let id = UUID()

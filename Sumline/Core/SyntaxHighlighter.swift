@@ -2,6 +2,8 @@ import Foundation
 
 nonisolated enum SyntaxRole: Sendable {
     case number, unit, variable, function, label, comment
+    /// `+ - * / = ( )` and the words that join values (`of`, `in`, `to`…): quieter than the values themselves.
+    case `operator`
 }
 
 /// Names a note has defined so far, read top to bottom like the engine does.
@@ -73,6 +75,21 @@ nonisolated enum SyntaxHighlighter {
         return (code, spans, bodyStart)
     }
 
+    private static let joiningWords: Set<String> = ["of", "in", "to", "as", "per", "off", "on"]
+
+    /// The text before `:` in `Label: value`, or nil when the line has no label.
+    static func label(of line: String) -> String? {
+        let characters = Array(line)
+        guard let span = split(characters).spans.first(where: { $0.role == .label }) else { return nil }
+        return String(characters[span.range]).dropLast().trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The part of `line` the engine evaluates: after any `label:`, with comments blanked out.
+    static func body(of line: String) -> String {
+        let parts = split(Array(line))
+        return String(parts.code[parts.bodyStart...])
+    }
+
     /// Spans in UTF-16 offsets of `line`. `scope` grows with the line's own definitions, so call it line by line, in order.
     static func spans(in line: String, scope: inout SyntaxScope) -> [(role: SyntaxRole, range: NSRange)] {
         let characters = Array(line)
@@ -86,10 +103,13 @@ nonisolated enum SyntaxHighlighter {
             let role: SyntaxRole? = switch token {
             case .number: .number
             case .currency: .unit
+            case .plus, .minus, .multiply, .divide, .modulo, .power, .percent, .leftParenthesis, .rightParenthesis: .operator
+            case .invalid("="): .operator
             case let .identifier(name):
                 if scope.variables.contains(name.lowercased()) { .variable }
                 else if scope.functions.contains(name.lowercased()) || MathFunction(name: name) != nil { .function }
                 else if UnitIdentifier.parse(name) != nil { .unit }
+                else if Self.joiningWords.contains(name.lowercased()) { .operator }
                 else { nil }
             default: nil
             }
