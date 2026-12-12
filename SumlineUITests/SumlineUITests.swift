@@ -511,12 +511,10 @@ final class SumlineUITests: XCTestCase {
             defer { app.terminate() }
             XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
             app.typeKey(",", modifierFlags: .command)
-            let general = app.toolbars.buttons["General"]
-            XCTAssertTrue(general.waitForExistence(timeout: 5))
-            general.click()
-            let window = app.windows["General"]
-            let preview = window.descendants(matching: .any)["displayPreview"].firstMatch
-            XCTAssertTrue(preview.waitForExistence(timeout: 3))
+            // General is the first tab of the Settings window, so it is already showing.
+            let preview = app.descendants(matching: .any)["displayPreview"].firstMatch
+            XCTAssertTrue(preview.waitForExistence(timeout: 5))
+            let window = app.windows.containing(.any, identifier: "displayPreview").firstMatch
             let result = preview.staticTexts[total]
             XCTAssertTrue(result.exists, preview.debugDescription)
             let screenshot = XCTAttachment(screenshot: window.screenshot())

@@ -88,13 +88,83 @@ nonisolated enum SumlineSettings {
 }
 
 struct SumlineSettingsView: View {
+    private enum Tab: Hashable, CaseIterable { case general, ai, behavior }
+
+    @State private var tab = Tab.general
+    @State private var heights: [Tab: CGFloat] = [:]
+    @State private var barHeight: CGFloat = 0
+    @AppStorage(SumlineSettings.animationsKey) private var animations = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var moves: Bool { animations && !reduceMotion }
+
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { GeneralSettings() }
-            Tab("AI", systemImage: "text.badge.plus") { AISettings() }
-            Tab("Behavior", systemImage: "slider.horizontal.3") { BehaviorSettings() }
+        VStack(spacing: 0) {
+            SettingsTabBar(tabs: [(Tab.general, "General", "gearshape"), (.ai, "AI", "text.badge.plus"), (.behavior, "Behavior", "slider.horizontal.3")],
+                           selection: $tab)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+            // The window follows the page height by itself (see SettingsWindowConfigurator); the pages only fade.
+            ZStack(alignment: .top) {
+                switch tab {
+                case .general: GeneralSettings().transition(pageTransition)
+                case .ai: AISettings().transition(pageTransition)
+                case .behavior: BehaviorSettings().transition(pageTransition)
+                }
+            }
+            // minHeight 0: while the window is still growing, a taller page is cut at the bottom instead of pushing the tabs.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+            .clipped()
+            .animation(moves ? SettingsMotion.page : nil, value: tab)
         }
+        // A constant ideal height: SwiftUI never resizes the window by itself, the configurator does.
         .frame(width: 460)
+        .frame(minHeight: 0, idealHeight: 700, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea(.container, edges: .top)
+        .background(SumlineAppearance.canvas.ignoresSafeArea())
+        .background(alignment: .top) { measurers }
+        .background(SettingsWindowConfigurator(height: barHeight + (heights[tab] ?? 0), animated: moves))
+        .toggleStyle(.sumline)
+    }
+
+    /// Invisible copies of the three pages that only report their heights.
+    private var measurers: some View {
+        ZStack(alignment: .top) {
+            ForEach(Tab.allCases, id: \.self) { which in
+                Group {
+                    switch which {
+                    case .general: GeneralSettings()
+                    case .ai: AISettings()
+                    case .behavior: BehaviorSettings()
+                    }
+                }
+                .frame(width: 460)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[which] = $0 }
+            }
+        }
+        .toggleStyle(.sumline)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// The old page fades fast, the new one rises 6 pt and fades in just after, so the two never blur together.
+    private var pageTransition: AnyTransition {
+        guard moves else { return .opacity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: 6)).animation(SettingsMotion.enter),
+            removal: .opacity.animation(SettingsMotion.exit))
+    }
+}
+
+private struct SettingsPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) { content }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -119,36 +189,56 @@ private struct GeneralSettings: View {
     }
 
     var body: some View {
-        Form {
-            Section { displayPreview }
-            Section("Display") {
-                Picker("Appearance", selection: $appearance) {
-                    Text("System").tag("system")
-                    Text("Light").tag("light")
-                    Text("Dark").tag("dark")
+        SettingsPage {
+            displayPreview
+            SettingsSection(number: "1.1", title: "Display") {
+                SettingsRow(title: "Appearance", symbol: SettingsSymbols.appearance) {
+                    SumlineSegmented(label: "Appearance", options: [("system", "System"), ("light", "Light"), ("dark", "Dark")], selection: $appearance)
                 }
-                .pickerStyle(.segmented)
-                Stepper("Font size: \(Int(fontSize)) pt", value: $fontSize, in: 10...24)
-                Stepper("Decimal places: \(precision)", value: $precision, in: 0...10)
-                Picker("Number notation", selection: $notation) {
-                    Text("Standard").tag(NumberNotation.standard.rawValue)
-                    Text("Scientific").tag(NumberNotation.scientific.rawValue)
-                    Text("Engineering").tag(NumberNotation.engineering.rawValue)
-                }
-                TextField("1 em in px", value: $emPixels, format: .number)
-                TextField("Screen density (ppi)", value: $ppi, format: .number)
-            }
-            Section("Exchange rates") {
-                HStack {
-                    if rates.isUpdatingECB {
-                        Text("Updating…")
-                    } else {
-                        Text(rates.current.summary)
+                SettingsRow(title: "Font size", symbol: SettingsSymbols.fontSize) {
+                    HStack(spacing: 10) {
+                        SumlineSlider(label: "Font size", value: $fontSize, range: 10...24, step: 1)
+                        Text("\(Int(fontSize)) pt")
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: fontSize))
+                            .animation(.smooth(duration: 0.2), value: fontSize)
+                            .frame(width: 44, alignment: .trailing)
+                            .foregroundStyle(SumlineAppearance.inkSecondary)
                     }
+                }
+                SettingsRow(title: "Decimal places", symbol: SettingsSymbols.decimals) {
+                    SumlineStepper(label: "Decimal places", value: $precision, range: 0...10)
+                }
+                SettingsRow(title: "Number notation", symbol: SettingsSymbols.notation) {
+                    SumlineSegmented(label: "Number notation", options: [
+                        (NumberNotation.standard.rawValue, "Standard"),
+                        (NumberNotation.scientific.rawValue, "Scientific"),
+                        (NumberNotation.engineering.rawValue, "Engineering"),
+                    ], selection: $notation)
+                }
+                SettingsRow(title: "1 em in px", symbol: SettingsSymbols.em) {
+                    TextField("1 em in px", value: $emPixels, format: .number)
+                        .sumlineField().frame(width: 84).multilineTextAlignment(.trailing)
+                }
+                SettingsRow(title: "Screen density (ppi)", symbol: SettingsSymbols.density) {
+                    TextField("Screen density (ppi)", value: $ppi, format: .number)
+                        .sumlineField().frame(width: 84).multilineTextAlignment(.trailing)
+                }
+            }
+            SettingsSection(number: "1.2", title: "Exchange rates") {
+                HStack(spacing: 12) {
+                    SettingsIcon(symbol: SettingsSymbols.rates)
+                    Circle()
+                        .fill(rates.ecbUpdateFailed ? SumlineAppearance.error : SumlineAppearance.mark)
+                        .frame(width: 7, height: 7)
+                        .accessibilityHidden(true)
+                    Text(rates.isUpdatingECB ? "Updating…" : rates.current.summary)
+                        .foregroundStyle(SumlineAppearance.ink)
                     Spacer()
                     Button("Update now") {
                         Task { await rates.refreshECBNow() }
                     }
+                    .buttonStyle(SumlineSecondaryButtonStyle())
                     .disabled(rates.isUpdatingECB)
                 }
                 if rates.ecbUpdateFailed {
@@ -156,24 +246,25 @@ private struct GeneralSettings: View {
                         .foregroundStyle(SumlineAppearance.error)
                 }
             }
-            Section {
-                TextEditor(text: $functionLibrary)
-                    .font(.body.monospaced())
-                    .frame(height: 72)
-                    .accessibilityLabel("Functions for every note")
+            SettingsSection(number: "1.3", title: "Functions",
+                            footer: "One per line, like vat(x) = x * 1.22. Every note can use them; a note’s own definition wins.") {
+                HStack(alignment: .top, spacing: 12) {
+                    SettingsIcon(symbol: SettingsSymbols.functions)
+                    TextEditor(text: $functionLibrary)
+                        .font(Font(SumlineAppearance.editorFont(size: 13) as CTFont))
+                        .scrollContentBackground(.hidden)
+                        .padding(8)
+                        .frame(height: 84)
+                        .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium))
+                        .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).stroke(SumlineAppearance.hairline))
+                        .accessibilityLabel("Functions for every note")
+                }
                 ForEach(libraryProblems, id: \.self) { problem in
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(SumlineAppearance.error)
                 }
-            } header: {
-                Text("Functions")
-            } footer: {
-                Text("One per line, like vat(x) = x * 1.22. Every note can use them; a note’s own definition wins.")
-                    // Both levels: the grouped Form shows footers at the secondary level of the style.
-                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
             }
         }
-        .settingsFormStyle()
         .onChange(of: appearance) { SumlineSettings.apply(appearance: appearance) }
     }
 
@@ -232,60 +323,60 @@ private struct AISettings: View {
     @State private var tryToken = 0
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Use Apple Intelligence", isOn: $aiEnabled)
-            } header: {
-                Text("Apple Intelligence")
-            } footer: {
-                Text("When off, fixes and suggestions come only from Sumline’s own rules.")
-                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
+        SettingsPage {
+            SettingsSection(number: "2.1", title: "Apple Intelligence",
+                            footer: "When off, fixes and suggestions come only from Sumline’s own rules.") {
+                SettingsToggle("Use Apple Intelligence", symbol: SettingsSymbols.intelligence, isOn: $aiEnabled)
             }
-            Section("Suggestions") {
-                Toggle("Show gray suggestions (Tab to accept)", isOn: $inlineSuggestions)
+            SettingsSection(number: "2.2", title: "Suggestions") {
+                SettingsToggle("Show gray suggestions (Tab to accept)", symbol: SettingsSymbols.ghost, isOn: $inlineSuggestions)
                 // With Apple Intelligence off, show the source actually in use.
-                Picker("Suggestions from", selection: aiEnabled ? $inlineSource : .constant("rules")) {
-                    Text("Apple Intelligence and rules").tag("aiAndRules")
-                    Text("Rules only").tag("rules")
+                SettingsRow(title: "Suggestions from", symbol: SettingsSymbols.source) {
+                    SumlineSegmented(label: "Suggestions from",
+                                     options: [("aiAndRules", "AI and rules"), ("rules", "Rules only")],
+                                     selection: aiEnabled ? $inlineSource : .constant("rules"))
                 }
                 .disabled(inlineSuggestions == false || aiEnabled == false)
-                Toggle("Suggest fixes for odd units, like km·EUR", isOn: $unitRewrites)
+                SettingsToggle("Suggest fixes for odd units, like km·EUR", symbol: SettingsSymbols.oddUnits, isOn: $unitRewrites)
                     .disabled(inlineSuggestions == false)
-                LabeledContent("Wait before suggesting") {
-                    HStack {
-                        Slider(value: $delay, in: 0.1...2, step: 0.05)
-                            .frame(width: 160)
-                            .accessibilityValue("\(delay.formatted(.number.precision(.fractionLength(2)))) seconds")
+                SettingsRow(title: "Wait before suggesting", symbol: SettingsSymbols.wait) {
+                    HStack(spacing: 10) {
+                        SumlineSlider(label: "Wait before suggesting", value: $delay, range: 0.1...2, step: 0.05)
                         Text("\(delay.formatted(.number.precision(.fractionLength(2)))) s")
                             .monospacedDigit()
+                            .contentTransition(.numericText(value: delay))
+                            .animation(.smooth(duration: 0.2), value: delay)
                             .frame(width: 48, alignment: .trailing)
-                            .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
+                            .foregroundStyle(SumlineAppearance.inkSecondary)
                     }
                 }
                 .disabled(inlineSuggestions == false)
             }
-            Section("SumTools") {
-                Picker("Effect when applying", selection: $effect) {
-                    Text("Lime").tag(TextWaveTiming.Effect.lime.rawValue)
-                    Text("Multicolor").tag(TextWaveTiming.Effect.multicolor.rawValue)
-                    Text("Off").tag(TextWaveTiming.Effect.off.rawValue)
+            SettingsSection(number: "2.3", title: "SumTools") {
+                SettingsRow(title: "Effect when applying", symbol: SettingsSymbols.effect) {
+                    SumlineSegmented(label: "Effect when applying", options: [
+                        (TextWaveTiming.Effect.lime.rawValue, "Lime"),
+                        (TextWaveTiming.Effect.multicolor.rawValue, "Multicolor"),
+                        (TextWaveTiming.Effect.off.rawValue, "Off"),
+                    ], selection: $effect)
                 }
-                .pickerStyle(.segmented)
-                Picker("Speed", selection: $speed) {
-                    Text("Short").tag(TextWaveTiming.Speed.short.rawValue)
-                    Text("Medium").tag(TextWaveTiming.Speed.medium.rawValue)
-                    Text("Slow").tag(TextWaveTiming.Speed.slow.rawValue)
+                SettingsRow(title: "Speed", symbol: SettingsSymbols.speed) {
+                    SumlineSegmented(label: "Speed", options: [
+                        (TextWaveTiming.Speed.short.rawValue, "Short"),
+                        (TextWaveTiming.Speed.medium.rawValue, "Medium"),
+                        (TextWaveTiming.Speed.slow.rawValue, "Slow"),
+                    ], selection: $speed)
                 }
                 .disabled(TextWaveTiming.Effect.saved(effect) == .off)
-                HStack(alignment: .top) {
+                HStack(alignment: .center, spacing: 12) {
                     WaveSampleView(playToken: tryToken)
                         .frame(height: 70)
                         .accessibilityHidden(true)
                     Button("Try Effect") { tryToken += 1 }
+                        .buttonStyle(SumlineSecondaryButtonStyle())
                 }
             }
         }
-        .settingsFormStyle()
     }
 }
 
@@ -301,53 +392,31 @@ private struct BehaviorSettings: View {
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
 
     var body: some View {
-        Form {
-            Section("Launch") {
-                Picker("Sidebar at launch", selection: $sidebarAtLaunch) {
-                    Text("Closed").tag("closed")
-                    Text("Open").tag("open")
-                    Text("As I left it").tag("last")
+        SettingsPage {
+            SettingsSection(number: "3.1", title: "Launch") {
+                SettingsRow(title: "Sidebar at launch", symbol: SettingsSymbols.sidebar) {
+                    SumlineSegmented(label: "Sidebar at launch", options: [("closed", "Closed"), ("open", "Open"), ("last", "As I left it")],
+                                     selection: $sidebarAtLaunch)
                 }
-                .pickerStyle(.segmented)
-                Picker("Inspector at launch", selection: $inspectorAtLaunch) {
-                    Text("Open").tag("open")
-                    Text("As I left it").tag("last")
-                    Text("Hidden").tag("hidden")
+                SettingsRow(title: "Inspector at launch", symbol: SettingsSymbols.inspector) {
+                    SumlineSegmented(label: "Inspector at launch", options: [("open", "Open"), ("last", "As I left it"), ("hidden", "Hidden")],
+                                     selection: $inspectorAtLaunch)
                 }
-                .pickerStyle(.segmented)
-                Toggle("Show Sumline in the menu bar", isOn: $menuBarIcon)
-                Toggle("Open the mini window with ⌃⌥N", isOn: $globalHotKey)
+                SettingsToggle("Show Sumline in the menu bar", symbol: SettingsSymbols.menuBar, isOn: $menuBarIcon)
+                SettingsToggle("Open the mini window with ⌃⌥N", symbol: SettingsSymbols.miniWindow, isOn: $globalHotKey)
             }
-            Section {
-                Toggle("Suggest names while typing", isOn: $completionList)
-                Toggle("Number sections, like [1.0]", isOn: $sectionNumbers)
-            } header: {
-                Text("Editor")
-            } footer: {
-                Text("A list of variables, units and functions. Press F5 to open it yourself. While it shows, gray suggestions wait.")
-                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
+            SettingsSection(number: "3.2", title: "Editor",
+                            footer: "A list of variables, units and functions. Press F5 to open it yourself. While it shows, gray suggestions wait.") {
+                SettingsToggle("Suggest names while typing", symbol: SettingsSymbols.names, isOn: $completionList)
+                SettingsToggle("Number sections, like [1.0]", symbol: SettingsSymbols.sections, isOn: $sectionNumbers)
             }
-            Section("Errors") {
-                Toggle("Tint lines that have an error", isOn: $errorHighlight)
-                Toggle("Show the full error under the editor", isOn: $errorBar)
+            SettingsSection(number: "3.3", title: "Errors") {
+                SettingsToggle("Tint lines that have an error", symbol: SettingsSymbols.errorTint, isOn: $errorHighlight)
+                SettingsToggle("Show the full error under the editor", symbol: SettingsSymbols.errorBar, isOn: $errorBar)
             }
-            Section {
-                Toggle("Animations", isOn: $animations)
-            } header: {
-                Text("Motion")
-            } footer: {
-                Text("With Reduce Motion on in System Settings, Sumline only fades.")
-                    .foregroundStyle(SumlineAppearance.inkSecondary, SumlineAppearance.inkSecondary)
+            SettingsSection(number: "3.4", title: "Motion", footer: "With Reduce Motion on in System Settings, Sumline only fades.") {
+                SettingsToggle("Animations", symbol: SettingsSymbols.motion, isOn: $animations)
             }
         }
-        .settingsFormStyle()
-    }
-}
-
-private extension View {
-    func settingsFormStyle() -> some View {
-        formStyle(.grouped)
-            .scrollDisabled(true)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }

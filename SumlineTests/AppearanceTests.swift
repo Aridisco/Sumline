@@ -55,6 +55,14 @@ struct AppearanceTests {
         }
     }
 
+    @Test("Every symbol used in Settings exists")
+    func settingsSymbolsExist() {
+        #expect(Set(SettingsSymbols.all).count == SettingsSymbols.all.count)
+        for symbol in SettingsSymbols.all {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol) is not an SF Symbol")
+        }
+    }
+
     @Test("An emoji icon is read from typed text and survives encoding; older files without it still load")
     func emojiIconRoundTrips() throws {
         #expect(SidebarSymbols.firstEmoji(in: "ab✈️🎉") == "✈️")
