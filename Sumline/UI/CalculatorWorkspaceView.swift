@@ -98,6 +98,8 @@ struct CalculatorWorkspaceView: View {
             }
             .ignoresSafeArea(.container, edges: .top)
         }
+        .onAppear { store.undoManager = undoManager }
+        .onChange(of: undoManager) { store.undoManager = undoManager }
         .overlay(alignment: .topLeading) { sumToolsOverlay }
         .overlay(alignment: .topLeading) { explanationCard }
         .toolbar(removing: .title)
@@ -256,7 +258,7 @@ struct CalculatorWorkspaceView: View {
                 columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
             }
         } label: {
-            Label("Notes", image: "IconNotes")
+            Label { Text("Notes") } icon: { SumlineIcon(name: "IconNotes", accent: columnVisibility != .detailOnly) }
         }
         .buttonStyle(SumlineToolbarButtonStyle())
         .help("Show or hide notes (⌃⌘S)")
@@ -268,13 +270,14 @@ struct CalculatorWorkspaceView: View {
     private var toolbarActions: some View {
         HStack(spacing: 2) {
             Button(action: newNote) {
-                Label("New Calculation", image: "IconNewNote")
+                Label { Text("New Calculation") } icon: { SumlineIcon(name: "IconNewNote") }
             }
             .buttonStyle(SumlineToolbarButtonStyle())
             .accessibilityIdentifier("newCalculation")
             .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
             Button(action: toggleSumTools) {
-                Label("SumTools", image: "SumTools")
+                // The SumTools bar is always lime (sheet R02): it marks the app's one AI door.
+                Label { Text("SumTools") } icon: { SumlineIcon(name: "SumTools", accent: true) }
             }
             .buttonStyle(SumlineToolbarButtonStyle(isOn: showingSumTools))
             // The count of broken lines, so SumTools can be found when it would help (sheet S2 · A).
@@ -522,12 +525,8 @@ struct CalculatorWorkspaceView: View {
     /// Title and tags together, as one step ⌘Z takes back.
     private func applyTitleProposal() {
         guard let metadata = sumToolsMetadata, let note = store.selectedNote else { return }
-        let before = (note.title, note.hasCustomTitle, note.summary, note.tags)
+        _ = note
         store.applyMetadata(metadata)
-        let id = note.id
-        undoManager?.registerUndo(withTarget: store) { store in
-            store.restoreMetadata(title: before.0, hasCustomTitle: before.1, summary: before.2, tags: before.3, for: id)
-        }
         undoManager?.setActionName("Title & Tags")
         withAnimation(.easeOut(duration: 0.15)) { sumToolsMetadata = nil }
     }
@@ -644,10 +643,7 @@ struct CalculatorWorkspaceView: View {
     }
 
     private func delete(_ note: Note) {
-        guard let removed = store.delete(note.id) else { return }
-        undoManager?.registerUndo(withTarget: store) { store in
-            store.restore(removed.note, at: removed.index)
-        }
+        store.delete(note.id)
         undoManager?.setActionName("Delete Note")
     }
 

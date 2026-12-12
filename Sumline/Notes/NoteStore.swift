@@ -21,6 +21,16 @@ final class NoteStore {
     }
     var saveError: String?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    /// The window's undo manager (set by the workspace): every change to notes and folders becomes one ⌘Z step.
+    @ObservationIgnored weak var undoManager: UndoManager?
+    @ObservationIgnored private var undoBaseline: UndoState?
+    @ObservationIgnored private var revertingUndo = false
+
+    private struct UndoState: Equatable {
+        var notes: [Note]
+        var folders: [NoteFolder]
+        var manualOrder: Bool
+    }
 
     nonisolated static var defaultFileURL: URL {
         URL.applicationSupportDirectory.appending(path: "Sumline/notes.json")
@@ -43,6 +53,31 @@ final class NoteStore {
         let lastID = selectionDefaults?.string(forKey: Self.lastOpenedNoteKey).flatMap(UUID.init(uuidString:))
         selectedID = notes.first { $0.id == lastID }?.id ?? notes.first?.id
         if canSave { onSave?(loaded.archive.notes) }
+        undoBaseline = undoState
+    }
+
+    private var undoState: UndoState { UndoState(notes: notes, folders: folders, manualOrder: manualOrder) }
+
+    /// Called on every save: if notes or folders changed since the last one, ⌘Z puts them back.
+    /// Typing is left out (see `updateSelected`): the editor keeps its own undo for the text.
+    private func recordUndo() {
+        let now = undoState
+        defer { undoBaseline = now }
+        guard revertingUndo == false, let before = undoBaseline, before != now, let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { $0.revert(to: before) }
+    }
+
+    /// Undo and redo: registering while undoing gives the redo step.
+    private func revert(to state: UndoState) {
+        let current = undoState
+        revertingUndo = true
+        notes = state.notes
+        folders = state.folders
+        manualOrder = state.manualOrder
+        if let id = selectedID, notes.contains(where: { $0.id == id }) == false { selectedID = notes.first?.id }
+        save()
+        revertingUndo = false
+        undoManager?.registerUndo(withTarget: self) { $0.revert(to: current) }
     }
 
     var selectedNote: Note? {
@@ -205,6 +240,8 @@ final class NoteStore {
         }
         notes[index].summary = String(text.prefix(120))
         notes[index].modifiedAt = .now
+        // The editor's own undo covers typing; the baseline moves with it so a later ⌘Z here doesn't undo text too.
+        undoBaseline = undoState
         scheduleSave()
     }
 
@@ -381,6 +418,7 @@ final class NoteStore {
     private func save() {
         pendingSave?.cancel()
         pendingSave = nil
+        recordUndo()
         guard canSave else { return }
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)

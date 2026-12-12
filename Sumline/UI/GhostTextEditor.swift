@@ -378,8 +378,7 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange range: NSRange, color: NSColor
     ) {
         guard let container = textContainers.first,
-              matches(color, SumlineAppearance.editorSelectionFillColor) ||
-              matches(color, SumlineAppearance.manualHighlightColor) else {
+              matches(color, SumlineAppearance.editorSelectionFillColor) else {
             // The inspector's tint belongs to the occurrence, so let an actual selection take its place.
             if range.location != NSNotFound, matches(color, SumlineAppearance.inspectedVariableFillColor),
                textContainers.first?.textView?.selectedRanges.contains(where: {
@@ -387,13 +386,15 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
                }) == true {
                 return
             }
-            guard let container = textContainers.first, matches(color, SumlineAppearance.inspectedVariableFillColor) else {
+            guard let container = textContainers.first,
+                  matches(color, SumlineAppearance.inspectedVariableFillColor) || matches(color, SumlineAppearance.manualHighlightColor) else {
                 super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: range, color: color)
                 return
             }
             // A chip around the text, not the full line fragment AppKit hands over.
             for rect in UnsafeBufferPointer(start: rectArray, count: rectCount) where !rect.isEmpty {
-                drawSelection(in: rect, container: container, radius: SumlineAppearance.Radius.small)
+                drawSelection(in: rect, container: container, radius: SumlineAppearance.Radius.small,
+                              outline: matches(color, SumlineAppearance.manualHighlightColor) ? SumlineAppearance.manualHighlightOutlineColor : nil)
             }
             return
         }
@@ -412,7 +413,7 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         }
     }
 
-    private func drawSelection(in rect: NSRect, container: NSTextContainer, radius fixedRadius: CGFloat? = nil) {
+    private func drawSelection(in rect: NSRect, container: NSTextContainer, radius fixedRadius: CGFloat? = nil, outline: NSColor? = nil) {
         let font = selectionFont(for: rect, in: container)
         let padding = min(7, font.pointSize / 4)
         let height = min(rect.height, defaultLineHeight(for: font) + 6)
@@ -431,6 +432,15 @@ private final class EditorSelectionLayoutManager: NSLayoutManager {
         let highlight = NSRect(x: left, y: top, width: rect.maxX + padding - left, height: height)
         let radius = min(fixedRadius ?? SumlineAppearance.Radius.medium, highlight.height / 2)
         NSBezierPath(roundedRect: highlight, xRadius: radius, yRadius: radius).fill()
+        if let outline {
+            // A 1 pt line inside the chip's edge, as on the defined variable in sheet R02.
+            NSGraphicsContext.saveGraphicsState()
+            outline.setStroke()
+            let path = NSBezierPath(roundedRect: highlight.insetBy(dx: 0.5, dy: 0.5), xRadius: radius - 0.5, yRadius: radius - 0.5)
+            path.lineWidth = 1
+            path.stroke()
+            NSGraphicsContext.restoreGraphicsState()
+        }
     }
 
     private func matches(_ color: NSColor, _ role: NSColor) -> Bool {
@@ -519,6 +529,14 @@ final class PredictiveTextView: NSTextView {
         guard isEditable, text.length > 0 else { return }
         var target = selectedRange()
         guard target.location != NSNotFound, target.location <= text.length else { return }
+        // The caret inside (or at the edge of) a highlight with nothing selected: Highlight takes that highlight off.
+        if target.length == 0,
+           let hit = manualHighlights.first(where: { $0.isValid(in: text.length) && $0.start <= target.location && target.location <= $0.end }) {
+            manualHighlights.removeAll { $0 == hit }
+            refreshHighlights(for: highlightedVariable)
+            onHighlightsChange?(manualHighlights)
+            return
+        }
         if target.length == 0 {
             var start = 0
             var end = 0

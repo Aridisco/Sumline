@@ -36,7 +36,8 @@ struct SumlineToolbarButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .foregroundStyle(isOn ? SumlineAppearance.accent : SumlineAppearance.inkSecondary)
+            // On: ink with the lime fill; the icon's own bar carries the lime (sheet R11).
+            .foregroundStyle(isOn ? SumlineAppearance.ink : SumlineAppearance.inkSecondary)
             .frame(width: 36, height: 36) // 24 pt icon + 6 pt around it
             .background(fill(pressed: configuration.isPressed), in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.large))
             .contentShape(Rectangle())
@@ -57,7 +58,7 @@ struct InspectorToggle: View {
 
     var body: some View {
         Button(action: action) {
-            Label("Inspector", image: "IconInspector")
+            Label { Text("Inspector") } icon: { SumlineIcon(name: "IconInspector", accent: isPresented) }
         }
         .buttonStyle(SumlineToolbarButtonStyle(isOn: isPresented))
         // Align to the other toolbar controls.
@@ -107,5 +108,24 @@ struct ReceiptCut: Shape {
             path.move(to: CGPoint(x: rect.minX, y: rect.midY))
             path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
         }
+    }
+}
+
+
+/// A Sumline icon (24 grid, the logo's dash as its bar). Active, the bar turns lime and the rest keeps its colour (sheet R11).
+struct SumlineIcon: View {
+    let name: String
+    var accent = false
+    var size: CGFloat = 24
+
+    var body: some View {
+        ZStack {
+            Image(name).resizable()
+            if accent {
+                Image(name + "Bar").resizable().foregroundStyle(SumlineAppearance.mark)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }

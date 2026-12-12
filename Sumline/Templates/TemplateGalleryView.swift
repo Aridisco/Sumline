@@ -90,10 +90,8 @@ struct TemplateGalleryView: View {
         let isOn = category == value
         return Button { category = value } label: {
             HStack(spacing: 10) {
-                Image(icon)
-                    .resizable()
-                    .frame(width: 18, height: 18)
-                    .foregroundStyle(isOn ? SumlineAppearance.accent : SumlineAppearance.inkSecondary)
+                SumlineIcon(name: icon, accent: isOn, size: 18)
+                    .foregroundStyle(isOn ? SumlineAppearance.ink : SumlineAppearance.inkSecondary)
                 Text(title).font(.callout).lineLimit(isCompact ? 3 : 1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 Text("\(count)")

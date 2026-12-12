@@ -57,8 +57,9 @@ enum SumlineAppearance {
     static let editorSelectionFillColor = color(editorSelectionFillTone)
     static let editorSelectionInkColor = color(editorSelectionInkTone)
     static let inspectedVariableFillColor = selectionColor.withAlphaComponent(0.16)
-    static let manualHighlightColor = color(Tone(light: 0xEEF4D9, dark: 0x242913,
-                                                 contrastLight: 0xE2EABD, contrastDark: 0x303C18))
+    /// Highlight (⇧⌘H): the lime chip of sheet R02, as on the variable the inspector shows, with the text's own colours.
+    static let manualHighlightColor = color(Tone(light: 0x9EC200, dark: 0xC3EC2F), darkAlpha: 0.12, lightAlpha: 0.2)
+    static let manualHighlightOutlineColor = color(Tone(light: 0x9EC200, dark: 0xC3EC2F), darkAlpha: 0.45, lightAlpha: 0.7)
     /// Results stay in ink; only totals take the accent.
     static let resultColor = inkColor
     static let errorTone = Tone(light: 0xB3261E, dark: 0xFF8A80, contrastLight: 0x8C1D18, contrastDark: 0xFFB4AB)
