@@ -103,6 +103,7 @@ enum SumlineAppearance {
     static let ghostTone = Tone(light: 0x8A8B88, dark: 0x6A6B68, contrastLight: 0x6B6C69, contrastDark: 0x8A8B88)
     static let ghostColor = color(ghostTone)
 
+    #if !SUMLINE_WIDGET
     static func syntaxColor(for role: SyntaxRole) -> NSColor {
         switch role {
         case .number: inkColor
@@ -113,6 +114,7 @@ enum SumlineAppearance {
         case .comment: inkTertiaryColor
         }
     }
+    #endif
 
     // MARK: Shape
 

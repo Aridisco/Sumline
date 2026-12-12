@@ -90,7 +90,14 @@ struct CalculatorWorkspaceView: View {
         }
         .foregroundStyle(SumlineAppearance.ink)
         // Double-clicked .sumline files arrive here; they become a new note and the file itself is never modified.
-        .onOpenURL { url in importNote(from: .success(url)) }
+        .onOpenURL { url in
+            if let id = WidgetSnapshot.noteID(from: url),
+               let note = store.notes.first(where: { $0.id == id }) {
+                store.select(note)
+            } else if url.isFileURL {
+                importNote(from: .success(url))
+            }
+        }
         .focusedSceneValue(\.noteCommands, NoteCommands(
             newNote: newNote,
             importNote: { showingImporter = true },

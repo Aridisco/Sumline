@@ -31,10 +31,17 @@ struct ContentView: View {
         return environment["SUMLINE_UI_TESTING"] == "1" || environment["XCTestConfigurationFilePath"] != nil
     }
 
-    static func makeNoteStore() -> NoteStore {
+    static func makeNoteStore(rates: CurrencyRateStore) -> NoteStore {
         guard isTesting else {
             let spotlight = NoteSpotlightIndex()
-            return NoteStore(selectionDefaults: .standard, onSave: spotlight.update(with:))
+            return NoteStore(selectionDefaults: .standard) { notes in
+                spotlight.update(with: notes)
+                NoteWidgetPublisher.publish(
+                    notes: notes, rates: rates.current,
+                    precision: UserDefaults.standard.object(forKey: SumlineSettings.precisionKey) as? Int ?? SumlineSettings.defaultPrecision,
+                    notation: SumlineSettings.notation
+                )
+            }
         }
         let file = URL.temporaryDirectory.appending(path: "SumlineUITests-\(UUID()).json")
         let store = NoteStore(fileURL: file)

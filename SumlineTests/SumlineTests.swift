@@ -657,6 +657,23 @@ struct SumlineTests {
         #expect(NoteSpotlightIndex.noteID(from: activity) == nil)
     }
 
+    @Test("The widget selects a pinned calculation, preserves its total, and links to the note")
+    @MainActor
+    func widgetSnapshot() throws {
+        let pinned = Note(id: UUID(), title: "Budget", text: "rent = 100 EUR\nfood = 20 EUR\nsum",
+                          createdAt: .distantPast, modifiedAt: .distantPast, pinned: true)
+        let recent = Note(id: UUID(), title: "Recent", text: "30 EUR", createdAt: .now, modifiedAt: .now)
+        let empty = Note(id: UUID(), title: "Empty", text: "// blank", createdAt: .now, modifiedAt: .now, pinned: true)
+        let snapshot = try #require(NoteWidgetPublisher.snapshot(
+            notes: [recent, pinned, empty], rates: .builtIn, precision: 2, notation: .standard
+        ))
+        #expect(snapshot.noteID == pinned.id)
+        #expect(snapshot.total == "120 EUR")
+        #expect(snapshot.rows.map(\.result) == ["100 EUR", "20 EUR"])
+        #expect(WidgetSnapshot.noteID(from: snapshot.noteURL) == pinned.id)
+        #expect(WidgetSnapshot.noteID(from: URL(fileURLWithPath: "/tmp/notes.sumline")) == nil)
+    }
+
     @Test("Editor line frames match the engine's lines, including wrapped and trailing empty lines", arguments: [
         "", "1 + 1", "1 + 1\n", "a = 1\n\nb = 2\n" + String(repeating: "1 + ", count: 60) + "1\nsum"
     ])

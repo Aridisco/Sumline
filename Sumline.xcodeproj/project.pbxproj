@@ -6,6 +6,18 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		F01000000000000000000005 = { isa = PBXBuildFile; fileRef = F01000000000000000000002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
+		F01000000000000000000012 = { isa = PBXBuildFile; fileRef = F0100000000000000000000E; };
+		F01000000000000000000013 = { isa = PBXBuildFile; fileRef = F0100000000000000000000F; };
+		F01000000000000000000014 = { isa = PBXBuildFile; fileRef = F01000000000000000000010; };
+		F01000000000000000000015 = { isa = PBXBuildFile; fileRef = F01000000000000000000011; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F01000000000000000000004 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; files = (F01000000000000000000005, ); runOnlyForDeploymentPostprocessing = 0; dstPath = ""; dstSubfolderSpec = 13; name = "Embed App Extensions"; };
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXContainerItemProxy section */
 		E958E4683058482800F1224F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -21,12 +33,18 @@
 			remoteGlobalIDString = E958E4593058482700F1224F;
 			remoteInfo = Sumline;
 		};
+		F01000000000000000000006 = { isa = PBXContainerItemProxy; containerPortal = E958E4523058482700F1224F; proxyType = 1; remoteGlobalIDString = F01000000000000000000001; remoteInfo = SumlineWidget; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		E958E45A3058482800F1224F /* Sumline.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sumline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E958E4673058482800F1224F /* SumlineTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SumlineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E958E4713058482800F1224F /* SumlineUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SumlineUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F01000000000000000000002 = { isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = SumlineWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0100000000000000000000E = { isa = PBXFileReference; path = Sumline/Notes/WidgetSnapshot.swift; sourceTree = SOURCE_ROOT; };
+		F0100000000000000000000F = { isa = PBXFileReference; path = Sumline/UI/SumlineAppearance.swift; sourceTree = SOURCE_ROOT; };
+		F01000000000000000000010 = { isa = PBXFileReference; path = Sumline/Fonts/SplineSansMono.ttf; sourceTree = SOURCE_ROOT; };
+		F01000000000000000000011 = { isa = PBXFileReference; path = Sumline/Fonts/SplineSansMono-OFL.txt; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -45,6 +63,7 @@
 			path = SumlineUITests;
 			sourceTree = "<group>";
 		};
+		F01000000000000000000003 = { isa = PBXFileSystemSynchronizedRootGroup; path = SumlineWidget; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -63,6 +82,7 @@
 			files = (
 			);
 		};
+		F0100000000000000000000A = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;  };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -73,6 +93,11 @@
 				E958E46A3058482800F1224F /* SumlineTests */,
 				E958E4743058482800F1224F /* SumlineUITests */,
 				E958E45B3058482800F1224F /* Products */,
+				F01000000000000000000003,
+				F0100000000000000000000E,
+				F0100000000000000000000F,
+				F01000000000000000000010,
+				F01000000000000000000011,
 			);
 			sourceTree = "<group>";
 		};
@@ -82,6 +107,7 @@
 				E958E45A3058482800F1224F /* Sumline.app */,
 				E958E4673058482800F1224F /* SumlineTests.xctest */,
 				E958E4713058482800F1224F /* SumlineUITests.xctest */,
+				F01000000000000000000002,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -96,12 +122,14 @@
 				E958E4563058482700F1224F /* Sources */,
 				E958E4573058482700F1224F /* Frameworks */,
 				E958E4583058482700F1224F /* Resources */,
+				F01000000000000000000004,
 			);
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
 				E958E45C3058482800F1224F /* Sumline */,
 			);
+			dependencies = (F01000000000000000000007, );
 			name = Sumline;
 			productName = Sumline;
 			productReference = E958E45A3058482800F1224F /* Sumline.app */;
@@ -149,6 +177,7 @@
 			productReference = E958E4713058482800F1224F /* SumlineUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		F01000000000000000000001 = { isa = PBXNativeTarget; buildConfigurationList = F0100000000000000000000B; buildPhases = (F01000000000000000000008, F0100000000000000000000A, F01000000000000000000009, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (F01000000000000000000003, ); name = SumlineWidget; productName = SumlineWidget; productReference = F01000000000000000000002; productType = "com.apple.product-type.app-extension"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -189,6 +218,7 @@
 				E958E4593058482700F1224F /* Sumline */,
 				E958E4663058482800F1224F /* SumlineTests */,
 				E958E4703058482800F1224F /* SumlineUITests */,
+				F01000000000000000000001,
 			);
 		};
 /* End PBXProject section */
@@ -209,6 +239,7 @@
 			files = (
 			);
 		};
+		F01000000000000000000009 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (F01000000000000000000014, F01000000000000000000015, ); runOnlyForDeploymentPostprocessing = 0;  };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -227,6 +258,7 @@
 			files = (
 			);
 		};
+		F01000000000000000000008 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F01000000000000000000012, F01000000000000000000013, ); runOnlyForDeploymentPostprocessing = 0;  };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -240,6 +272,7 @@
 			target = E958E4593058482700F1224F /* Sumline */;
 			targetProxy = E958E4723058482800F1224F /* PBXContainerItemProxy */;
 		};
+		F01000000000000000000007 = { isa = PBXTargetDependency; target = F01000000000000000000001; targetProxy = F01000000000000000000006; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -301,6 +334,8 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				SUMLINE_WIDGET_APP_GROUP = "";
+				SUMLINE_WIDGET_ENTITLEMENTS = "";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -357,6 +392,8 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
+				SUMLINE_WIDGET_APP_GROUP = "";
+				SUMLINE_WIDGET_ENTITLEMENTS = "";
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -376,6 +413,7 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Sumline-Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "$(SUMLINE_WIDGET_ENTITLEMENTS)";
 				INFOPLIST_KEY_CFBundleDisplayName = Sumline;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -410,6 +448,7 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Sumline-Info.plist";
+				CODE_SIGN_ENTITLEMENTS = "$(SUMLINE_WIDGET_ENTITLEMENTS)";
 				INFOPLIST_KEY_CFBundleDisplayName = Sumline;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -505,6 +544,42 @@
 			};
 			name = Release;
 		};
+		F0100000000000000000000C = { isa = XCBuildConfiguration; buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = "$(SUMLINE_WIDGET_ENTITLEMENTS)";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "SumlineWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Sumline;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks", );
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SUMLINE_WIDGET";
+			}; name = Debug; };
+		F0100000000000000000000D = { isa = XCBuildConfiguration; buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = "$(SUMLINE_WIDGET_ENTITLEMENTS)";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "SumlineWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Sumline;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks", "@executable_path/../../../../Frameworks", );
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.arielefumagalli.sumline.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SUMLINE_WIDGET";
+			}; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -540,6 +615,7 @@
 			);
 			defaultConfigurationName = Release;
 		};
+		F0100000000000000000000B = { isa = XCConfigurationList; buildConfigurations = (F0100000000000000000000C, F0100000000000000000000D, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = E958E4523058482700F1224F /* Project object */;

@@ -11,10 +11,18 @@ import AppKit
 @main
 struct SumlineApp: App {
     @State private var commandCenter = SumlineCommandCenter()
-    @State private var rates = Self.makeRateStore()
-    @State private var notes = ContentView.makeNoteStore()
+    @State private var rates: CurrencyRateStore
+    @State private var notes: NoteStore
     @AppStorage(SumlineSettings.appearanceKey) private var appearance = "system"
     @AppStorage(SumlineSettings.menuBarIconKey) private var menuBarIcon = true
+    @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
+    @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
+
+    init() {
+        let rates = Self.makeRateStore()
+        _rates = State(initialValue: rates)
+        _notes = State(initialValue: ContentView.makeNoteStore(rates: rates))
+    }
 
     var body: some Scene {
         WindowGroup(id: "main") {
@@ -23,6 +31,9 @@ struct SumlineApp: App {
                 .environment(commandCenter)
                 .environment(rates)
                 .onAppear { SumlineSettings.apply(appearance: appearance) }
+                .onChange(of: rates.current) { refreshWidget() }
+                .onChange(of: precision) { refreshWidget() }
+                .onChange(of: notation) { refreshWidget() }
                 .task {
                     // UI tests stay offline so results are deterministic.
                     guard !ContentView.isTesting else { return }
@@ -70,6 +81,12 @@ struct SumlineApp: App {
             Image("MenuBarSymbol")
                 .accessibilityLabel("Sumline")
         }
+    }
+
+    private func refreshWidget() {
+        guard !ContentView.isTesting, notes.saveError == nil else { return }
+        NoteWidgetPublisher.publish(notes: notes.notes, rates: rates.current, precision: precision,
+                                    notation: NumberNotation(rawValue: notation) ?? .standard)
     }
 
     private static func makeRateStore() -> CurrencyRateStore {

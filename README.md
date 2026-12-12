@@ -41,6 +41,15 @@ The full syntax is in [docs/Syntax.md](docs/Syntax.md). The original requirement
 
 ## Build and run
 
+The macOS widget is embedded in the app. To share live results, sign both targets with the same development team and set these two build settings for the project:
+
+```text
+SUMLINE_WIDGET_APP_GROUP = <TEAM_ID>.com.arielefumagalli.sumline.widgets
+SUMLINE_WIDGET_ENTITLEMENTS = Sumline-AppGroups.entitlements
+```
+
+The default ad-hoc build and test configuration leaves widget data sharing disabled.
+
 ```bash
 git clone https://github.com/Aridisco/Sumline.git
 cd Sumline
