@@ -114,16 +114,8 @@ struct SumlineStepper: View {
         }
         .padding(2)
         .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).stroke(SumlineAppearance.hairline))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue("\(value)")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: value = min(value + 1, range.upperBound)
-            case .decrement: value = max(value - 1, range.lowerBound)
-            @unknown default: break
-            }
-        }
+        // VoiceOver and the audit see a native stepper: role, value, increment and decrement.
+        .accessibilityRepresentation { Stepper(label, value: $value, in: range) }
     }
 
     private func stepButton(_ symbol: String, delta: Int) -> some View {
@@ -173,16 +165,7 @@ struct SumlineSlider: View {
             let snapped = (raw / step).rounded() * step
             value = min(max(snapped, range.lowerBound), range.upperBound)
         })
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue("\(value.formatted(.number.precision(.fractionLength(0...2))))")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: value = min(value + step, range.upperBound)
-            case .decrement: value = max(value - step, range.lowerBound)
-            @unknown default: break
-            }
-        }
+        .accessibilityRepresentation { Slider(value: $value, in: range, step: step) { Text(label) } }
     }
 }
 

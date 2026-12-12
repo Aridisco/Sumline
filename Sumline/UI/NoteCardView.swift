@@ -4,6 +4,7 @@ import SwiftUI
 struct NoteCardView: View {
     let note: Note
     var pulse = 0
+    var selected = false
     @Environment(CurrencyRateStore.self) private var rates
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
@@ -47,7 +48,7 @@ struct NoteCardView: View {
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(SumlineAppearance.ink)
+        .foregroundStyle(selected ? SumlineAppearance.rowSelectedInk : SumlineAppearance.ink)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("\(note.title), modified \(note.modifiedAt.formatted(date: .abbreviated, time: .shortened)), \(lineCountLabel)\(total.map { ", total \($0)" } ?? "")")
@@ -63,7 +64,7 @@ struct NoteCardView: View {
                 .font(.body.weight(.semibold))
                 .lineLimit(1)
                 .foregroundStyle(note.appearance?.symbol == nil && note.appearance?.emoji == nil && note.appearance?.color != nil
-                                 ? SumlineAppearance.sidebarItemTint(note.appearance?.color) : SumlineAppearance.ink)
+                                 ? SumlineAppearance.sidebarItemTint(note.appearance?.color) : selected ? SumlineAppearance.rowSelectedInk : SumlineAppearance.ink)
         }
         .help(note.title)
     }
@@ -73,7 +74,7 @@ struct NoteCardView: View {
         TimelineView(.everyMinute) { _ in
             Text("\(note.modifiedAt, format: .relative(presentation: .named)) · \(lineCountLabel)")
                 .font(.caption)
-                .foregroundStyle(SumlineAppearance.inkSecondary)
+                .foregroundStyle(selected ? SumlineAppearance.rowSelectedInkSecondary : SumlineAppearance.inkSecondary)
                 .lineLimit(1)
         }
     }
@@ -83,6 +84,7 @@ struct NoteCardView: View {
         if let total {
             Text(total)
                 .font(Font(SumlineAppearance.editorFont(size: 13, weight: .semibold) as CTFont))
+                .foregroundStyle(selected ? SumlineAppearance.rowSelectedTotal : SumlineAppearance.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .help(total)

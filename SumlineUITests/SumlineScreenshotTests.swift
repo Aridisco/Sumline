@@ -95,7 +95,7 @@ final class SumlineScreenshotTests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["notesSidebar"].waitForExistence(timeout: 2))
             attach(app, "C-\(mode.name)")
             if mode.name == "dark" {
-                let search = app.searchFields.firstMatch
+                let search = app.textFields["notesSearch"]
                 XCTAssertTrue(search.waitForExistence(timeout: 3))
                 search.click()
                 search.typeText("october")
@@ -427,10 +427,10 @@ final class SumlineScreenshotTests: XCTestCase {
             XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
             app.typeKey(",", modifierFlags: .command)
             for tab in ["General", "AI", "Behavior"] {
-                let button = app.toolbars.buttons[tab]
+                let button = app.windows["Sumline Settings"].buttons[tab]
                 XCTAssertTrue(button.waitForExistence(timeout: 5), "\(mode.name) \(tab)")
                 button.click()
-                let window = app.windows[tab]
+                let window = app.windows["Sumline Settings"]
                 XCTAssertTrue(window.waitForExistence(timeout: 3), "\(mode.name) \(tab)")
                 let attachment = XCTAttachment(screenshot: window.screenshot())
                 attachment.name = "L-\(tab.lowercased())-\(mode.name)"
@@ -519,22 +519,27 @@ final class SumlineScreenshotTests: XCTestCase {
     /// the AI tab again with suggestions on, so the delay slider is audited while enabled.
     @MainActor
     func testAccessibilitySettings() throws {
-        // In the grouped Form a control's name is the row's text, not the control's own label.
-        let expected: [String: (texts: [String], controls: [XCUIElement.ElementType: Int])] = [
-            "General": (["Font size: 15 pt", "Decimal places: 2", "Number notation"], [.stepper: 2, .popUpButton: 1]),
-            "AI": (["Use Apple Intelligence", "Suggestions from", "Wait before suggesting", "Speed"],
-                   [.switch: 3, .slider: 1, .popUpButton: 2, .radioButton: 3]),
-            "Behavior": (["Show Sumline in the menu bar", "Tint lines that have an error", "Animations"], [.switch: 7, .radioButton: 5]),
+        // Rows are a label plus a control, so the label is a static text and the control keeps its own role:
+        // switches are check boxes, the font size and the delay are sliders, Decimal places is a stepper, and the
+        // segmented selectors are groups of buttons where the chosen one is selected.
+        let expected: [String: (texts: [String], controls: [XCUIElement.ElementType: Int], segments: [String])] = [
+            "General": (["Appearance", "Font size", "Decimal places", "Number notation"], [.slider: 1, .stepper: 1],
+                        ["System", "Light", "Dark", "Standard", "Scientific", "Engineering"]),
+            "AI": (["Use Apple Intelligence", "Suggestions from", "Wait before suggesting", "Speed"], [.checkBox: 3, .slider: 1],
+                   ["AI and rules", "Rules only", "Lime", "Multicolor", "Off", "Short", "Medium", "Slow"]),
+            "Behavior": (["Sidebar at launch", "Inspector at launch"], [.checkBox: 7],
+                         ["Closed", "Open", "As I left it", "Hidden"]),
         ]
         for suggestions in ["NO", "YES"] {
-            let app = launch(["-appearance", "light", "-inlineSuggestions", suggestions])
+            // The audit covers the whole app, so the Inspector stays hidden: this test is about Settings.
+            let app = launch(["-appearance", "light", "-inlineSuggestions", suggestions, "-inspectorAtLaunch", "hidden"])
             XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
             app.typeKey(",", modifierFlags: .command)
             for tab in suggestions == "NO" ? ["General", "AI", "Behavior"] : ["AI"] {
-                let button = app.toolbars.buttons[tab]
+                let button = app.windows["Sumline Settings"].buttons[tab]
                 XCTAssertTrue(button.waitForExistence(timeout: 5), tab)
                 button.click()
-                let window = app.windows[tab]
+                let window = app.windows["Sumline Settings"]
                 XCTAssertTrue(window.waitForExistence(timeout: 3), tab)
                 let tree = XCTAttachment(string: window.debugDescription)
                 tree.name = "L-accessibility-tree-\(tab.lowercased())-suggestions-\(suggestions)"
@@ -545,22 +550,26 @@ final class SumlineScreenshotTests: XCTestCase {
                 shot.lifetime = .keepAlways
                 add(shot)
                 for text in expected[tab]!.texts {
-                    let match = window.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", text)).firstMatch
+                    let match = window.descendants(matching: .any)
+                        .matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", text, text)).firstMatch
                     XCTAssertTrue(match.exists, "\(tab): \(text)")
                 }
                 for (type, count) in expected[tab]!.controls {
                     XCTAssertEqual(window.descendants(matching: type).count, count, "\(tab) \(type.rawValue)")
                 }
+                for segment in expected[tab]!.segments {
+                    XCTAssertTrue(window.buttons[segment].exists, "\(tab): \(segment)")
+                }
                 // inkSecondary, measured on the L-accessibility screenshots: footers 7.4:1, the delay value 6.9:1.
                 try audit(app, measured: ["One per line", "When off", "A list of variables", "With Reduce Motion", "0.10 s"])
             }
             if suggestions == "YES" {
-                XCTAssertTrue(app.windows["AI"].sliders.firstMatch.isEnabled)
-                // The audit reports system menu pickers as having no action; opening one shows it has.
-                let speed = app.windows["AI"].popUpButtons["Medium"]
-                speed.click()
-                XCTAssertTrue(app.menuItems["Slow"].waitForExistence(timeout: 2))
-                app.typeKey(.escape, modifierFlags: [])
+                let window = app.windows["Sumline Settings"]
+                XCTAssertTrue(window.sliders.firstMatch.isEnabled)
+                // A segmented selector is a group of buttons: choosing one selects it.
+                let slow = window.buttons["Slow"]
+                slow.click()
+                XCTAssertTrue(slow.isSelected)
             }
             app.terminate()
         }

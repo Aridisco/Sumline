@@ -76,6 +76,20 @@ enum SumlineAppearance {
     static let accent = Color(nsColor: accentColor)
     static let mark = Color(nsColor: markColor)
     static let selection = Color(nsColor: selectionColor)
+
+    // Notes sidebar rows (sheet R12): on dark a lime wash with a lime outline; on light a solid graphite row.
+    static let rowSelectedFillColor = color(Tone(light: 0x1B1E1B, dark: 0xC3EC2F), darkAlpha: 0.12)
+    static let rowSelectedOutlineColor = color(Tone(light: 0x1B1E1B, dark: 0xC3EC2F), darkAlpha: 0.45)
+    static let rowSelectedInkColor = color(Tone(light: 0xF3F3F1, dark: 0xF3F3F1))
+    static let rowSelectedInkSecondaryColor = color(Tone(light: 0xA1A2A0, dark: 0xA1A2A0))
+    static let rowSelectedTotalColor = color(Tone(light: 0xC3EC2F, dark: 0xDDFA9E))
+    static let rowHoverColor = color(Tone(light: 0x1B1E1B, dark: 0xFFFFFF), darkAlpha: 0.05, lightAlpha: 0.05)
+    static let rowSelectedFill = Color(nsColor: rowSelectedFillColor)
+    static let rowSelectedOutline = Color(nsColor: rowSelectedOutlineColor)
+    static let rowSelectedInk = Color(nsColor: rowSelectedInkColor)
+    static let rowSelectedInkSecondary = Color(nsColor: rowSelectedInkSecondaryColor)
+    static let rowSelectedTotal = Color(nsColor: rowSelectedTotalColor)
+    static let rowHover = Color(nsColor: rowHoverColor)
     static let result = Color(nsColor: resultColor)
     static let error = Color(nsColor: errorColor)
     static let warning = Color(nsColor: warningColor)
@@ -265,14 +279,14 @@ enum SumlineAppearance {
     private static let simulatesIncreasedContrast = false
     #endif
 
-    private static func color(_ tone: Tone) -> NSColor {
+    private static func color(_ tone: Tone, darkAlpha: CGFloat = 1, lightAlpha: CGFloat = 1) -> NSColor {
         NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             // `bestMatch` folds the high-contrast appearances into aqua/darkAqua, so read the name and the setting.
             let isContrast = highContrastNames.contains(appearance.name)
                 || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
                 || simulatesIncreasedContrast
-            return rgb(tone.value(dark: isDark, contrast: isContrast))
+            return rgb(tone.value(dark: isDark, contrast: isContrast)).withAlphaComponent(isDark ? darkAlpha : lightAlpha)
         }
     }
 }

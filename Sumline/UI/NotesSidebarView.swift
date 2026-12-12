@@ -69,6 +69,8 @@ struct NotesSidebarView: View {
                 ForEach(rows) { row in rowView(row, folders: store.orderedFolders) }
             }
             .animation(folderAnimation, value: rows.map(\.id))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Notes")
             .coordinateSpace(name: Self.space)
             .overlay(alignment: .topLeading) { dragGhost }
             .padding(.horizontal, 8)
@@ -85,7 +87,11 @@ struct NotesSidebarView: View {
                 SearchEmptyState(query: query.isEmpty ? selectedTag ?? "" : query)
             }
         }
-        .searchable(text: $query, placement: .sidebar, prompt: "Find a note")
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SidebarSearchField(text: $query)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 6)
+        }
         .safeAreaInset(edge: .bottom) {
             HStack {
                 Text(noteCount(matching: matches.count))
@@ -213,7 +219,7 @@ struct NotesSidebarView: View {
     private func noteRow(_ note: Note, indent: CGFloat, folders: [NoteFolder]) -> some View {
         let selected = store.selectedID == note.id
         let rowID = Row.note(note, indent: indent).id
-        return NoteCardView(note: note, pulse: notePulse[note.id, default: 0])
+        return NoteCardView(note: note, pulse: notePulse[note.id, default: 0], selected: selected)
             .padding(.leading, indent)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -305,7 +311,8 @@ struct NotesSidebarView: View {
             gesture: dragGesture(.folder(folder.id), rowID: rowID),
             dragEnabled: !isFiltering
         ))
-        .accessibilityIdentifier("noteFolder")
+        // While the name is being edited, the row must not hide the field's own identifier.
+        .accessibilityIdentifier(folderToRename == folder.id ? "folderName" : "noteFolder")
         .accessibilityValue(Text(collapsed ? "Collapsed" : "Expanded"))
         .popover(isPresented: appearancePopover(for: folder.id), arrowEdge: .trailing) { appearanceContent(folder.id) }
         .contextMenu {
@@ -374,7 +381,13 @@ struct NotesSidebarView: View {
 
     private func rowBackground(selected: Bool, hovered: Bool) -> some View {
         RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium)
-            .fill(selected ? SumlineAppearance.selection.opacity(0.16) : SumlineAppearance.ink.opacity(hovered && drag == nil ? 0.06 : 0))
+            .fill(selected ? SumlineAppearance.rowSelectedFill : hovered && drag == nil ? SumlineAppearance.rowHover : .clear)
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium)
+                        .strokeBorder(SumlineAppearance.rowSelectedOutline, lineWidth: 1)
+                }
+            }
     }
 
     private func toggle(_ id: UUID) {
@@ -618,5 +631,48 @@ struct SearchEmptyState: View {
         .multilineTextAlignment(.center)
         .padding(12)
         .accessibilityElement(children: .contain)
+    }
+}
+
+
+/// The search field of sheet R12: 30 pt tall, 8 pt corners, a hairline that turns lime with a soft halo when focused.
+private struct SidebarSearchField: View {
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(SumlineAppearance.inkSecondary)
+                .accessibilityHidden(true)
+            TextField("Find a note", text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13))
+                .foregroundStyle(SumlineAppearance.ink)
+                .focused($focused)
+                .onExitCommand { text = ""; focused = false }
+                .accessibilityIdentifier("notesSearch")
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(SumlineAppearance.inkSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 6)
+        .frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium).fill(SumlineAppearance.canvas))
+        .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium)
+            .strokeBorder(focused ? SumlineAppearance.accent : SumlineAppearance.hairline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.medium + 1.5)
+            .stroke(SumlineAppearance.accent.opacity(focused ? 0.25 : 0), lineWidth: 3)
+            .padding(-1.5)
+            .allowsHitTesting(false))
+        .animation(.easeOut(duration: 0.15), value: focused)
+        // ⌘F, as the system search field offered.
+        .background { Button("") { focused = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
     }
 }

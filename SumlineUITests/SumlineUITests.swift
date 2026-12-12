@@ -266,7 +266,7 @@ final class SumlineUITests: XCTestCase {
 
         XCTAssertTrue(sidebar.waitForExistence(timeout: 2))
         XCTAssertTrue(app.descendants(matching: .any)["result-2"].exists)
-        let search = app.searchFields.firstMatch
+        let search = app.textFields["notesSearch"]
         XCTAssertTrue(search.waitForExistence(timeout: 2))
         search.click()
         search.typeText("My Calculations")
@@ -362,7 +362,7 @@ final class SumlineUITests: XCTestCase {
         let light = sidebar.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Light luggage, modified '")).firstMatch
         XCTAssertTrue(heavy.waitForExistence(timeout: 3))
         XCTAssertTrue(light.exists)
-        let search = app.searchFields.firstMatch
+        let search = app.textFields["notesSearch"]
         search.click()
         search.typeText("< 50 kg")
         XCTAssertTrue(heavy.waitForNonExistence(timeout: 3))
@@ -404,13 +404,11 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(tagged.waitForExistence(timeout: 3))
         XCTAssertGreaterThan(tagged.frame.minY, folder.frame.minY)
 
-        func drag(_ note: XCUIElement, to destination: XCUIElement, at x: CGFloat = 0.5) {
-            note.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
-                .press(forDuration: 0.35,
-                       thenDragTo: destination.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)),
-                       withVelocity: .slow, thenHoldForDuration: 0.4)
+        // The sidebar's own drag gesture reacts to element drags; `coordinate.press(thenDragTo:)` doesn't reach it.
+        func drag(_ note: XCUIElement, to destination: XCUIElement) {
+            note.click(forDuration: 0.1, thenDragTo: destination)
         }
-        drag(plain, to: folder, at: 0.8)
+        drag(plain, to: folder)
         let isInsideFolder = NSPredicate { _, _ in plain.frame.minY > folder.frame.minY }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isInsideFolder, object: nil)], timeout: 4), .completed)
         folder.click()
@@ -424,7 +422,7 @@ final class SumlineUITests: XCTestCase {
         drag(plain, to: root)
         let isOutsideFolder = NSPredicate { _, _ in plain.frame.minY < folder.frame.minY }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOutsideFolder, object: nil)], timeout: 4), .completed)
-        drag(plain, to: folder, at: 0.25)
+        drag(plain, to: folder)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isInsideFolder, object: nil)], timeout: 4), .completed)
 
         tagged.rightClick()
@@ -486,17 +484,15 @@ final class SumlineUITests: XCTestCase {
             XCTAssertTrue(app.textViews["Calculation editor"].waitForExistence(timeout: 3))
             XCTAssertFalse(app.descendants(matching: .any)["inspector"].exists)
             app.typeKey(",", modifierFlags: .command)
-            let general = app.toolbars.buttons["General"]
-            XCTAssertTrue(general.waitForExistence(timeout: 5))
-            general.click()
-            let update = app.windows["General"].buttons["Update now"]
+            // Settings opens on General.
+            let update = app.windows["Sumline Settings"].buttons["Update now"]
             XCTAssertTrue(update.waitForExistence(timeout: 3))
             update.click()
             let text = fails == "YES" ? "Couldn’t update ECB rates." : "ECB rates"
-            let status = app.windows["General"].staticTexts.matching(
+            let status = app.windows["Sumline Settings"].staticTexts.matching(
                 NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", text, text)
             ).firstMatch
-            XCTAssertTrue(status.waitForExistence(timeout: 3), app.windows["General"].debugDescription)
+            XCTAssertTrue(status.waitForExistence(timeout: 3), app.windows["Sumline Settings"].debugDescription)
         }
     }
 
