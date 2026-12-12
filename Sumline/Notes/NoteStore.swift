@@ -122,6 +122,51 @@ final class NoteStore {
         return true
     }
 
+    /// Puts a note right before or after another one, joining its folder unless both are pinned.
+    @discardableResult
+    func placeNote(_ id: UUID, relativeTo target: UUID, after: Bool) -> Bool {
+        guard id != target, let from = notes.firstIndex(where: { $0.id == id }),
+              let to = notes.firstIndex(where: { $0.id == target }),
+              notes[from].pinned == notes[to].pinned else { return false }
+        let destination = notes[to]
+        if !manualOrder { folders = orderedFolders }
+        var moved = notes.remove(at: from)
+        if !destination.pinned { moved.folderID = destination.folderID }
+        let index = notes.firstIndex { $0.id == target } ?? notes.endIndex
+        notes.insert(moved, at: after ? index + 1 : index)
+        manualOrder = true
+        save()
+        return true
+    }
+
+    @discardableResult
+    func placeFolder(_ id: UUID, relativeTo target: UUID, after: Bool) -> Bool {
+        var ordered = orderedFolders
+        guard id != target, let from = ordered.firstIndex(where: { $0.id == id }),
+              ordered.contains(where: { $0.id == target }) else { return false }
+        let moved = ordered.remove(at: from)
+        let index = ordered.firstIndex { $0.id == target } ?? ordered.endIndex
+        ordered.insert(moved, at: after ? index + 1 : index)
+        folders = ordered
+        manualOrder = true
+        save()
+        return true
+    }
+
+    /// Moves a note to the end of a folder, or of the notes outside any folder.
+    @discardableResult
+    func appendNote(_ id: UUID, to folderID: UUID?) -> Bool {
+        guard let from = notes.firstIndex(where: { $0.id == id }) else { return false }
+        if let folderID, !folders.contains(where: { $0.id == folderID }) { return false }
+        if !manualOrder { folders = orderedFolders }
+        var moved = notes.remove(at: from)
+        moved.folderID = folderID
+        notes.append(moved)
+        manualOrder = true
+        save()
+        return true
+    }
+
     func moveNote(_ id: UUID, to folderID: UUID?) {
         guard let index = notes.firstIndex(where: { $0.id == id }),
               notes[index].folderID != folderID else { return }

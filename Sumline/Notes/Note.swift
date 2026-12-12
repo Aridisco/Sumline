@@ -67,6 +67,8 @@ nonisolated struct NoteFolder: Codable, Identifiable, Equatable, Sendable {
 
 nonisolated struct SidebarItemAppearance: Codable, Equatable, Sendable {
     var symbol: String?
+    /// A single emoji used instead of the symbol. Optional, so files written before it existed still load.
+    var emoji: String?
     var color: String?
 }
 

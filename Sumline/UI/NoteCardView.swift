@@ -3,6 +3,7 @@ import SwiftUI
 /// One row of the notes sidebar. Selection and its highlight come from the system list.
 struct NoteCardView: View {
     let note: Note
+    var pulse = 0
     @Environment(CurrencyRateStore.self) private var rates
     @AppStorage(SumlineSettings.precisionKey) private var precision = SumlineSettings.defaultPrecision
     @AppStorage(SumlineSettings.notationKey) private var notation = NumberNotation.standard.rawValue
@@ -54,14 +55,14 @@ struct NoteCardView: View {
 
     private var title: some View {
         HStack(spacing: 6) {
-            if let symbol = note.appearance?.symbol {
-                Image(systemName: symbol)
-                    .foregroundStyle(SumlineAppearance.sidebarItemTint(note.appearance?.color))
+            if note.appearance?.symbol != nil || note.appearance?.emoji != nil {
+                SidebarItemIcon(appearance: note.appearance, defaultSymbol: "doc.text", pulse: pulse)
+                    .accessibilityHidden(true)
             }
             Text(note.title)
                 .font(.body.weight(.semibold))
                 .lineLimit(1)
-                .foregroundStyle(note.appearance?.symbol == nil && note.appearance?.color != nil
+                .foregroundStyle(note.appearance?.symbol == nil && note.appearance?.emoji == nil && note.appearance?.color != nil
                                  ? SumlineAppearance.sidebarItemTint(note.appearance?.color) : SumlineAppearance.ink)
         }
         .help(note.title)

@@ -81,15 +81,29 @@ enum SumlineAppearance {
     static let warning = Color(nsColor: warningColor)
     static let preview = Color(nsColor: previewColor)
 
+    /// The colors a note or folder can take in the sidebar, in the order the picker shows them.
+    /// Names are stored in `notes.json`, so existing ones never change; every tone holds AA as text on both grounds.
+    static let sidebarTints: [(name: String, tone: Tone)] = [
+        ("lime", accentTone),
+        ("green", Tone(light: 0x2E7D32, dark: 0x8FD694, contrastLight: 0x225C25)),
+        ("teal", unitTone),
+        ("sky", Tone(light: 0x0E6E8C, dark: 0x7DD3EC, contrastLight: 0x0B5870)),
+        ("blue", Tone(light: 0x2B5EA8, dark: 0x8DB8F2, contrastLight: 0x255190)),
+        ("indigo", Tone(light: 0x3A4FA0, dark: 0xA9B1F2, contrastLight: 0x384C9A)),
+        ("violet", functionTone),
+        ("magenta", Tone(light: 0x9C2E9C, dark: 0xE6A0E6, contrastLight: 0x862886)),
+        ("pink", Tone(light: 0xB03A78, dark: 0xF2A0C8, contrastLight: 0x8D2E60)),
+        ("rose", errorTone),
+        ("orange", Tone(light: 0xB4510A, dark: 0xF5A56B, contrastLight: 0x853C07)),
+        ("amber", warningTone),
+        ("sand", Tone(light: 0x7D6A3F, dark: 0xD9C79A, contrastLight: 0x5C4E2F)),
+        ("brown", Tone(light: 0x7A5238, dark: 0xD1AB8E, contrastLight: 0x6E4A32)),
+        ("slate", Tone(light: 0x4A5B6B, dark: 0xA9BCCB, contrastLight: 0x445462)),
+    ]
+
     static func sidebarItemTint(_ name: String?) -> Color {
-        switch name {
-        case "lime": accent
-        case "teal": Color(nsColor: unitColor)
-        case "violet": Color(nsColor: functionColor)
-        case "amber": warning
-        case "rose": error
-        default: inkSecondary
-        }
+        guard let tone = sidebarTints.first(where: { $0.name == name })?.tone else { return inkSecondary }
+        return Color(nsColor: color(tone))
     }
 
     // MARK: 3 · Syntax

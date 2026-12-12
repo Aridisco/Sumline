@@ -32,6 +32,40 @@ struct AppearanceTests {
         }
     }
 
+    @Test("All fifteen sidebar colors meet WCAG on the canvas and the sidebar, in every mode")
+    func sidebarTintContrast() {
+        #expect(SumlineAppearance.sidebarTints.count == 15)
+        #expect(Set(SumlineAppearance.sidebarTints.map(\.name)).count == 15)
+        for mode in Self.modes {
+            for ground in [SumlineAppearance.canvasTone, SumlineAppearance.sidebarTone] {
+                for (name, tone) in SumlineAppearance.sidebarTints {
+                    let ratio = contrast(tone, ground, mode)
+                    #expect(ratio >= mode.minimum, "\(name) is \(ratio):1 (dark \(mode.dark), contrast \(mode.contrast))")
+                }
+            }
+        }
+    }
+
+    @Test("Every picker symbol exists and the picker offers no duplicates")
+    func pickerSymbolsExist() {
+        let all = SidebarSymbols.all
+        #expect(Set(all).count == all.count)
+        for symbol in all {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol) is not an SF Symbol")
+        }
+    }
+
+    @Test("An emoji icon is read from typed text and survives encoding; older files without it still load")
+    func emojiIconRoundTrips() throws {
+        #expect(SidebarSymbols.firstEmoji(in: "ab✈️🎉") == "✈️")
+        #expect(SidebarSymbols.firstEmoji(in: "abc 123") == nil)
+        let appearance = SidebarItemAppearance(symbol: nil, emoji: "🎯", color: "blue")
+        let data = try JSONEncoder().encode(appearance)
+        #expect(try JSONDecoder().decode(SidebarItemAppearance.self, from: data) == appearance)
+        let old = Data(#"{"symbol":"star","color":"lime"}"#.utf8)
+        #expect(try JSONDecoder().decode(SidebarItemAppearance.self, from: old) == SidebarItemAppearance(symbol: "star", color: "lime"))
+    }
+
     @Test("Light text roles stay readable on receipt paper")
     func paperContrast() {
         for (role, tone) in Self.textTones {

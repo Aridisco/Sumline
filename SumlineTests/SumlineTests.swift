@@ -641,6 +641,46 @@ struct SumlineTests {
         #expect(afterRemoval.selectedNote?.id == id)
     }
 
+    @Test("Placing a note or folder before or after another keeps the chosen side")
+    @MainActor
+    func placingNotesAndFoldersHonoursTheSide() throws {
+        let file = URL.temporaryDirectory.appending(path: "SumlineTests-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = NoteStore(fileURL: file)
+        store.importText("1", named: "A")
+        let a = try #require(store.selectedID)
+        store.importText("2", named: "B")
+        let b = try #require(store.selectedID)
+        store.importText("3", named: "C")
+        let c = try #require(store.selectedID)
+        let trips = try #require(store.saveFolder(named: "Trips"))
+        let budget = try #require(store.saveFolder(named: "Budget"))
+        func ids(_ folder: UUID?) -> [UUID] { store.notes.filter { $0.folderID == folder }.map(\.id) }
+
+        let start = ids(nil)
+        let movedID = try #require(start.first)
+        let target = try #require(start.last)
+        #expect(store.placeNote(movedID, relativeTo: target, after: true))
+        #expect(ids(nil).last == movedID)
+        #expect(store.placeNote(movedID, relativeTo: target, after: false))
+        #expect(ids(nil).firstIndex(of: movedID) == ids(nil).firstIndex(of: target).map { $0 - 1 })
+
+        #expect(store.appendNote(a, to: trips))
+        #expect(store.appendNote(b, to: trips))
+        #expect(ids(trips) == [a, b])
+        #expect(store.placeNote(c, relativeTo: a, after: true))
+        #expect(ids(trips) == [a, c, b])
+        #expect(store.appendNote(c, to: nil))
+        #expect(ids(trips) == [a, b])
+        #expect(!store.appendNote(a, to: UUID()))
+
+        #expect(store.placeFolder(trips, relativeTo: budget, after: true))
+        #expect(store.orderedFolders.map(\.id) == [budget, trips])
+        #expect(store.placeFolder(trips, relativeTo: budget, after: false))
+        #expect(store.orderedFolders.map(\.id) == [trips, budget])
+        #expect(!store.placeFolder(trips, relativeTo: trips, after: true))
+    }
+
     @Test("Manual sidebar order and appearance survive reloading notes and folders")
     @MainActor
     func manualSidebarOrganizationPersists() throws {

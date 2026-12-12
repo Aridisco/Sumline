@@ -385,9 +385,7 @@ final class SumlineUITests: XCTestCase {
         let plain = card("Plain note")
         XCTAssertTrue(tagged.waitForExistence(timeout: 5))
         XCTAssertTrue(plain.exists)
-        let organize = app.descendants(matching: .any)["organizeNotes"].firstMatch
-        organize.click()
-        app.menuItems["New Folder…"].click()
+        app.buttons["newFolder"].firstMatch.click()
         let name = app.textFields["folderName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.click()
@@ -434,7 +432,7 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(sidebar.staticTexts["Pinned"].waitForExistence(timeout: 3))
         XCTAssertLessThan(tagged.frame.minY, plain.frame.minY)
 
-        organize.click()
+        app.descendants(matching: .any)["organizeNotes"].firstMatch.click()
         let tagMenu = app.menuItems["Filter by Tag"]
         if tagMenu.exists { tagMenu.hover() }
         let budget = app.menuItems["Budget"]
