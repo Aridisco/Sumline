@@ -21,6 +21,38 @@ final class SumlineUITests: XCTestCase {
     }
 
     @MainActor
+    func testMiniWindowCalculatesCopiesAndOpensANote() {
+        let restore = restoreClipboardAfterTest()
+        defer { restore() }
+        let app = launchApp(arguments: ["-globalHotKey", "YES", "-fontSize", "24"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        let original = editor.value as? String
+        let field = app.textFields["quickExpression"]
+        app.typeKey("n", modifierFlags: [.control, .option])
+        guard field.waitForExistence(timeout: 5) else { return XCTFail("The mini window did not open") }
+        field.typeText("12 * 4.5 kg")
+        let result = app.staticTexts["quickResult"]
+        XCTAssertTrue(result.waitForExistence(timeout: 3))
+        XCTAssertTrue(result.label == "54 kg" || result.value as? String == "54 kg")
+        field.typeKey(.return, modifierFlags: [])
+        XCTAssertEqual(NSPasteboard.general.string(forType: .string), "54 kg")
+        let capture = XCTAttachment(screenshot: app.windows["quickCalculation"].screenshot())
+        capture.name = "R04-mini-window-24pt"
+        capture.lifetime = .keepAlways
+        add(capture)
+        field.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, original)
+
+        app.typeKey("n", modifierFlags: [.control, .option])
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeKey(.return, modifierFlags: .command)
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "12 * 4.5 kg")
+    }
+
+    @MainActor
     func testCalculationUpdatesResultAndNewNoteClearsEditor() throws {
         let app = launchApp()
         let editor = app.textViews["Calculation editor"]

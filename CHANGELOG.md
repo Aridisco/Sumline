@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Open the Mini Window with ⌃⌥N to calculate, copy a result, or open the calculation as a note.
 - A small or medium macOS widget shows a pinned note total or recent calculations when built with App Group sharing.
 - Find note titles and tags in Spotlight and open the matching note in Sumline.
 - Organize notes in folders, filter by tag, and pin notes to the top of the sidebar.

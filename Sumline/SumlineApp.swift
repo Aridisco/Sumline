@@ -137,6 +137,9 @@ private struct SumlineMenuBarActions: View {
             }
             Divider()
         }
+        Button("Mini Window") {
+            QuickCalculationPanel.shared.show(store: notes, rates: rates) { showMainWindow(openWindow) }
+        }
         Button("Turn Clipboard into Calculation") {
             perform(.calculation)
         }

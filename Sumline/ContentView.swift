@@ -13,6 +13,7 @@ struct ContentView: View {
     let store: NoteStore
     @State private var templates: TemplateStore
     @Environment(\.openWindow) private var openWindow
+    @Environment(CurrencyRateStore.self) private var rates
     @AppStorage(SumlineSettings.globalHotKeyKey) private var globalHotKey = true
 
     init(store: NoteStore) {
@@ -67,7 +68,9 @@ struct ContentView: View {
             }
             .frame(minWidth: 460, minHeight: 460)
             .onChange(of: globalHotKey, initial: true) {
-                GlobalHotKey.shared.onPress = { [openWindow] in showMainWindow(openWindow) }
+                GlobalHotKey.shared.onPress = {
+                    QuickCalculationPanel.shared.show(store: store, rates: rates) { showMainWindow(openWindow) }
+                }
                 GlobalHotKey.shared.setEnabled(globalHotKey)
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in

@@ -311,7 +311,7 @@ private struct BehaviorSettings: View {
                 }
                 .pickerStyle(.segmented)
                 Toggle("Show Sumline in the menu bar", isOn: $menuBarIcon)
-                Toggle("Open Sumline with ⌃⌥N from anywhere", isOn: $globalHotKey)
+                Toggle("Open the mini window with ⌃⌥N", isOn: $globalHotKey)
             }
             Section {
                 Toggle("Suggest names while typing", isOn: $completionList)

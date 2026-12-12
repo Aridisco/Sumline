@@ -145,5 +145,8 @@ Choose **Export as PDF…** from File or More to preview the note receipt. It in
 | ⌘P | Print the note with its results |
 | ⇧⌘C | Copy the current line's result |
 | ⌥⌘C | Copy the whole note with results (tab-separated) |
-| ⌃⌥N | Bring Sumline forward from any app (can be turned off in Settings) |
+| ⌃⌥N | Open the Mini Window from any app (can be turned off in Settings) |
+| ↩ | Copy the result in the Mini Window |
+| ⌘↩ | Open the Mini Window calculation as a new note |
+| Esc | Close the Mini Window |
 | Tab / → | Accept an inline suggestion; Esc dismisses it |
