@@ -89,7 +89,7 @@ struct GhostTextEditor: NSViewRepresentable {
         if let preview, preview != coordinator.appliedPreview {
             textView.manualHighlights = []
             textView.refreshHighlights(for: nil)
-            let review = SumToolsReview(from: text, to: preview.text)
+            let review = preview.review(of: text)
             let removed = review.removedRanges
             if textView.isEditable || textView.string != review.text || textView.removedPreviewRanges != removed {
                 coordinator.isApplyingExternalText = true

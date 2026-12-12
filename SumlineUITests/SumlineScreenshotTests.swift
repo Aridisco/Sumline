@@ -246,8 +246,7 @@ final class SumlineScreenshotTests: XCTestCase {
         }
     }
 
-    /// Voce E: the SumTools popover (⌘J) over the R02 note. The popover is its own window,
-    /// so the whole screen is captured and the popover alone is kept beside it.
+    /// Voce E: the SumTools panel (⌘J) over the R02 note, the window and the panel alone (sheet S2).
     @MainActor
     func testScreenshotSumTools() throws {
         for mode in Self.modes {
@@ -258,10 +257,10 @@ final class SumlineScreenshotTests: XCTestCase {
             editor.typeKey("a", modifierFlags: .command)
             editor.typeText(Self.mainNote)
             app.typeKey("j", modifierFlags: .command)
-            let popover = app.popovers.firstMatch
-            XCTAssertTrue(popover.waitForExistence(timeout: 3))
-            XCTAssertTrue(popover.staticTexts["SumTools"].exists)
-            for (name, shot) in [("E-\(mode.name)", XCUIScreen.main.screenshot()), ("E-\(mode.name)-popover", popover.screenshot())] {
+            let panel = app.descendants(matching: .any)["sumToolsPanel"].firstMatch
+            XCTAssertTrue(panel.waitForExistence(timeout: 3))
+            XCTAssertTrue(panel.buttons["Fix All"].exists, panel.debugDescription)
+            for (name, shot) in [("E-\(mode.name)", app.windows.firstMatch.screenshot()), ("E-\(mode.name)-panel", panel.screenshot())] {
                 let attachment = XCTAttachment(screenshot: shot)
                 attachment.name = name
                 attachment.lifetime = .keepAlways
@@ -290,7 +289,7 @@ final class SumlineScreenshotTests: XCTestCase {
             fixAll.click()
             XCTAssertTrue(app.buttons["applyProposal"].waitForExistence(timeout: 10))
             // The popover makes way for the review; capture once it has faded out.
-            XCTAssertTrue(app.popovers.firstMatch.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.descendants(matching: .any)["sumToolsPanel"].firstMatch.waitForNonExistence(timeout: 5))
             attach(app, "F-\(mode.name)")
             app.terminate()
         }
@@ -927,7 +926,7 @@ final class SumlineScreenshotTests: XCTestCase {
         app.terminate()
     }
 
-    /// Voce E, VoiceOver: SumTools header, Close, request field and tiles; tree as an attachment; XCUI audit.
+    /// Voce E, VoiceOver: the request field and the tool rows of the panel; tree as an attachment; XCUI audit.
     @MainActor
     func testAccessibilitySumTools() throws {
         let app = launch(["-appearance", "light"])
@@ -937,20 +936,18 @@ final class SumlineScreenshotTests: XCTestCase {
         editor.typeKey("a", modifierFlags: .command)
         editor.typeText(Self.mainNote)
         app.typeKey("j", modifierFlags: .command)
-        let popover = app.popovers.firstMatch
-        XCTAssertTrue(popover.waitForExistence(timeout: 3))
+        let panel = app.descendants(matching: .any)["sumToolsPanel"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 3))
 
-        let tree = XCTAttachment(string: popover.debugDescription)
+        let tree = XCTAttachment(string: panel.debugDescription)
         tree.name = "E-accessibility-tree"
         tree.lifetime = .keepAlways
         add(tree)
 
-        XCTAssertEqual(popover.label, "SumTools", popover.debugDescription)
-        XCTAssertTrue(popover.staticTexts["SumTools"].exists, popover.debugDescription)
-        XCTAssertTrue(popover.buttons["Close"].exists, popover.debugDescription)
-        XCTAssertTrue(popover.textFields["Describe your change"].exists, popover.debugDescription)
+        XCTAssertEqual(panel.label, "SumTools", panel.debugDescription)
+        XCTAssertTrue(panel.textFields["Describe your change"].exists, panel.debugDescription)
         for title in ["Fix All", "Tidy Up", "Explain", "Title & Tags"] {
-            XCTAssertTrue(popover.buttons[title].exists, "\(title)\n\(popover.debugDescription)")
+            XCTAssertTrue(panel.buttons[title].exists, "\(title)\n\(panel.debugDescription)")
         }
 
         try audit(app)
@@ -972,7 +969,7 @@ final class SumlineScreenshotTests: XCTestCase {
         fixAll.click()
         let apply = app.buttons["applyProposal"]
         XCTAssertTrue(apply.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.popovers.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["sumToolsPanel"].firstMatch.waitForNonExistence(timeout: 5))
 
         let proposal = app.descendants(matching: .any)["sumToolsProposal"]
         let tree = XCTAttachment(string: proposal.debugDescription)
@@ -980,16 +977,22 @@ final class SumlineScreenshotTests: XCTestCase {
         tree.lifetime = .keepAlways
         add(tree)
 
-        XCTAssertTrue(proposal.staticTexts["1 proposed change"].exists, proposal.debugDescription)
-        XCTAssertEqual(apply.label, "Apply", proposal.debugDescription)
-        XCTAssertEqual(app.buttons["discardProposal"].label, "Discard", proposal.debugDescription)
+        // The review bar under the note carries the actions; the receipt in the Inspector only sums up (sheets S3 · F, H).
+        let bar = app.descendants(matching: .any)["sumToolsReviewBar"].firstMatch
+        XCTAssertTrue(bar.exists, app.debugDescription)
+        XCTAssertTrue(bar.staticTexts["1 change"].exists, bar.debugDescription)
+        XCTAssertEqual(apply.label, "Apply all", bar.debugDescription)
+        XCTAssertEqual(app.buttons["discardProposal"].label, "Discard", bar.debugDescription)
+        XCTAssertTrue(app.buttons["keepChange"].exists)
+        XCTAssertTrue(app.buttons["dropChange"].exists)
         // Combined text rows reach AX as the static text's value ("lines fixed, 1"), which VoiceOver reads.
-        for row in ["lines fixed, 1", "lines added, 0", "errors solved, 1", "total before, —", "total after, 2,580"] {
+        for row in ["lines fixed, 1", "lines healed, 0", "errors left, 0", "total before, —", "total after, 2,580"] {
             let element = proposal.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH %@", row)).firstMatch
             XCTAssertTrue(element.exists, "\(row)\n\(proposal.debugDescription)")
         }
 
-        try audit(app)
+        // The bar's totals: inkSecondary 6.9:1 and the accent 12:1 on the sidebar in dark, 7:1 and 6.6:1 in light.
+        try audit(app, measured: ["total "])
         app.terminate()
     }
 }

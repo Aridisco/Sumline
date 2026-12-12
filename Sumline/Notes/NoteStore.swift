@@ -301,6 +301,17 @@ final class NoteStore {
         save()
     }
 
+    /// Puts back a note's title, title flag, summary and tags as they were: the Undo of Title & Tags.
+    func restoreMetadata(title: String, hasCustomTitle: Bool, summary: String, tags: [String], for id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[index].title = title
+        notes[index].hasCustomTitle = hasCustomTitle
+        notes[index].summary = summary
+        notes[index].tags = tags
+        notes[index].modifiedAt = .now
+        save()
+    }
+
     func appendToSelected(_ addition: String) {
         guard let index = selectedIndex else { return }
         notes[index].text += notes[index].text.isEmpty ? addition : "\n\(addition)"

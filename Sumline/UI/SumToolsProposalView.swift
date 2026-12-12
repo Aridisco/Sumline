@@ -4,47 +4,17 @@ import SwiftUI
 /// The counts and totals come from the engine (`SumToolsReview`), never from the model.
 struct SumToolsProposalView: View {
     let review: SumToolsReview
-    let errorsSolved: Int
+    let linesHealed: Int
+    let errorsLeft: Int
     let totalBefore: String?
     let totalAfter: String?
-    let onApply: () -> Void
-    let onDiscard: () -> Void
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 8) {
-                    Circle().fill(SumlineAppearance.mark).frame(width: 6, height: 6)
-                    Text(review.changes == 1 ? String(localized: "1 proposed change") : String(localized: "\(review.changes) proposed changes"))
-                        .font(.caption)
-                        .foregroundStyle(SumlineAppearance.inkSecondary)
-                }
-                .frame(height: 20)
-                .padding(.top, 16)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-
-                receipt
-
-                VStack(spacing: 10) {
-                    Button(action: onApply) {
-                        HStack(spacing: 8) { Text("Apply"); KeyCap(key: "Tab") }.frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(SumlinePrimaryButtonStyle())
-                    .accessibilityHint("Or press Tab in the note")
-                    .accessibilityIdentifier("applyProposal")
-                    Button(action: onDiscard) {
-                        HStack(spacing: 8) { Text("Discard"); KeyCap(key: "Esc") }.frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(SumlineSecondaryButtonStyle())
-                    .accessibilityHint("Or press Escape in the note")
-                    .accessibilityIdentifier("discardProposal")
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
+            receipt
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
         }
-        .ignoresSafeArea(.container, edges: .top)
         .background(SumlineAppearance.sidebar)
         .accessibilityIdentifier("sumToolsProposal")
     }
@@ -61,14 +31,15 @@ struct SumToolsProposalView: View {
             .accessibilityElement(children: .combine)
             cut
             row("lines fixed", "\(review.fixed)")
-            row("lines added", "\(review.added)")
+            if review.added > 0 { row("lines added", "\(review.added)") }
             if review.removed > 0 { row("lines removed", "\(review.removed)") }
-            row("errors solved", "\(errorsSolved)")
+            row("lines healed", "\(linesHealed)")
+            row("errors left", "\(errorsLeft)")
             cut
             row("total before", totalBefore ?? "—", strong: true)
             row("total after", totalAfter ?? "—", strong: true)
             cut
-            Text("Proposal checked by the engine. Review it before applying.")
+            Text("Checked by the engine. Nothing is written until you apply.")
                 .font(mono(11))
                 .lineSpacing(2)
                 .foregroundStyle(SumlineAppearance.inkSecondary)
@@ -104,5 +75,29 @@ struct SumToolsProposalView: View {
 
     private func mono(_ size: CGFloat, _ weight: SumlineAppearance.Weight = .regular) -> Font {
         Font(SumlineAppearance.editorFont(size: size, weight: weight) as CTFont)
+    }
+}
+
+
+/// The small actions of a SumTools review: Keep / Drop beside a change, Discard / Apply all in the bar.
+/// Filled is lime with graphite text (12:1); the other is a hairline outline on the sidebar ground.
+struct SumToolsChipStyle: ButtonStyle {
+    let filled: Bool
+    var large = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: large ? 12.5 : 11, weight: filled ? .semibold : .regular))
+            .foregroundStyle(filled ? Color(nsColor: SumlineAppearance.graphite) : SumlineAppearance.ink)
+            .padding(.leading, large ? 12 : 8)
+            .padding(.trailing, large ? 10 : 8)
+            .frame(height: large ? 28 : 22)
+            .background(filled ? SumlineAppearance.mark : SumlineAppearance.sidebar,
+                        in: RoundedRectangle(cornerRadius: large ? SumlineAppearance.Radius.medium : 6))
+            .overlay(RoundedRectangle(cornerRadius: large ? SumlineAppearance.Radius.medium : 6)
+                .strokeBorder(filled ? .clear : SumlineAppearance.hairline))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .contentShape(.rect(cornerRadius: SumlineAppearance.Radius.medium))
     }
 }
