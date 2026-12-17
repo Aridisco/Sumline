@@ -780,9 +780,13 @@ final class SumlineScreenshotTests: XCTestCase {
     /// `measured`: text prefixes whose contrast was measured on screenshots and that the audit still flags.
     private func audit(_ app: XCUIApplication, sheet: XCUIElement? = nil, measured: [String] = []) throws {
         let sheetFrame = sheet?.frame
+        // The contrast audit reads screenshot pixels. The hosted CI runner's display is 1x (1024×768 px screenshots),
+        // where small text is anti-aliased over whole pixels and reads lighter than its token, so captions that pass
+        // on Retina fail there. Contrast is audited on 2x screens only; AppearanceTests still measure every token pair.
+        let types: XCUIAccessibilityAuditType = (NSScreen.screens.first?.backingScaleFactor ?? 2) < 2 ? .all.subtracting(.contrast) : .all
         // Skipped, not Sumline's: the system Touch Bar emoji picker and the unlabelled hosting groups that
         // SwiftUI and AppKit wrap around the window content. "More" is checked by opening it instead.
-        try app.performAccessibilityAudit { issue in
+        try app.performAccessibilityAudit(for: types) { issue in
             // shortcut: the SwiftUI sheet hosting reports a parent/child mismatch with no element (seen from the
             // moment the template gallery opens, whatever its content); revisit if the audit ever names an element.
             if issue.auditType == .parentChild, issue.element == nil { return true }
