@@ -79,6 +79,7 @@ struct SumlineApp: App {
         Settings {
             SumlineSettingsView()
                 .environment(rates)
+                .environment(notes)
         }
 
         MenuBarExtra(isInserted: $menuBarIcon) {

@@ -683,6 +683,12 @@
     "Display" : {
 
     },
+    "Copy Diagnostic Info" : {
+      "comment" : "Settings button that copies the app version, macOS version, AI status, rates age and note count to the pasteboard. Never note text."
+    },
+    "Diagnostics" : {
+      "comment" : "Settings section heading for the diagnostic info button."
+    },
     "Display preview" : {
       "comment" : "Accessibility label for the live calculation preview in General settings."
     },

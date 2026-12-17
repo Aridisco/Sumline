@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Copy Diagnostic Info in General settings copies the app and macOS versions, Apple Intelligence status, rates age and note count for bug reports. It never includes note text or titles.
 - Drag notes into folders, reorder notes and folders, and customize their icons and colors.
 - Highlight selected text or the current line with ⇧⌘H. Highlights stay with the note.
 - Open the Mini Window with ⌃⌥N to calculate, copy a result, or open the calculation as a note.

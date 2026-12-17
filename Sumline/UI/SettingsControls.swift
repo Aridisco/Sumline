@@ -232,11 +232,11 @@ enum SettingsSymbols {
     static let oddUnits = "exclamationmark.triangle", wait = "timer", effect = "wand.and.stars"
     static let speed = "gauge.with.dots.needle.67percent", sidebar = "sidebar.left", inspector = "sidebar.right"
     static let menuBar = "menubar.rectangle", miniWindow = "macwindow", names = "list.bullet", sections = "list.number"
-    static let errorTint = "paintbrush.pointed", errorBar = "rectangle.bottomthird.inset.filled", motion = "waveform.path"
+    static let errorTint = "paintbrush.pointed", errorBar = "rectangle.bottomthird.inset.filled", motion = "waveform.path", diagnostics = "doc.on.clipboard"
 
     static let all = [appearance, fontSize, decimals, notation, em, density, rates, functions, intelligence, ghost, source,
                       oddUnits, wait, effect, speed, sidebar, inspector, menuBar, miniWindow, names, sections,
-                      errorTint, errorBar, motion]
+                      errorTint, errorBar, motion, diagnostics]
 }
 
 /// The symbol at the left of a setting: it says what the row is about before it is read.
