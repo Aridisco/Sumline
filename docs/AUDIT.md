@@ -6,7 +6,7 @@ Severity: Critical · High · Medium · Low.
 
 | ID | Severity | Status | Area | Finding |
 |---|---|---|---|---|
-| A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
+| A-001 | Medium | Resolved | Quality | 10 Swift concurrency warnings |
 | A-002 | Medium | Resolved | Robustness | No nesting-depth limit in the recursive parser (guarded by SUM-005, merged) |
 | A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only (Xcode 27 runner fixed on 2026-12-04); UI test job added by SUM-011, not yet run on GitHub |
 | A-004 | Medium | Open (automated part done 2026-12-02) | Accessibility | Manual accessibility checks never done; VoiceOver and keyboard-only still open |
@@ -14,10 +14,10 @@ Severity: Critical · High · Medium · Low.
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
 | A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
-| A-010 | Low | Confirmed | Accessibility | Two template gallery text fields have no accessibility description |
-| A-011 | Low | Confirmed | Accessibility | Accent text in light mode is 4.01:1, below WCAG AA; accent/result/error have no Increase Contrast variant |
-| A-012 | Low | Suspected | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
-| A-013 | Low | Suspected | UI | Template gallery list looks clipped at the left edge in a window screenshot |
+| A-010 | Low | Resolved | Accessibility | Two template gallery text fields have no accessibility description |
+| A-011 | Low | Resolved | Accessibility | Accent text in light mode was 4.01:1 on the old palette; the current palette passes (6.86:1) and has Increase Contrast variants |
+| A-012 | Low | Suspected (re-checked 2026-12-17, still needs VoiceOver) | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
+| A-013 | Low | Resolved (obsolete) | UI | Template gallery list clipped at the left edge; the list no longer exists after the redesign |
 | A-009 | Medium | Confirmed (fixed in SUM-015, in review) | Release | Release zip carried AppleDouble `._` files that break the signature when extracted with `unzip` |
 
 ## A-001 · Swift concurrency warnings
@@ -97,3 +97,10 @@ Severity: Critical · High · Medium · Low.
 ## A-013 · Gallery list clipped at the left (Suspected)
 - **Evidence:** `gallery-light` screenshot shows section headers cut ("ersonal finance", "Vork and freelance") and icons touching the left edge.
 - **How to confirm:** open ⌘N and look; it may be how `windows.firstMatch` crops the sheet, not the real layout.
+
+## Re-check 2026-12-17 (after the redesign, at `0a9cee9`)
+- **A-001 · Resolved.** Unit-test build of `0a9cee9` with the command in `AGENTS.md`: 180 tests passed (2 known issues). No Swift concurrency or actor-isolation warnings: `SumlineSettings.swift` and `WaveSampleView.swift` are clean. The only warnings are `Text +` deprecations (macOS 26) in `UI/CalculatorDocumentView.swift:335,442`, a different issue, not tracked here.
+- **A-010 · Resolved.** Both fields now carry `.accessibilityLabel`: `Templates/TemplateGalleryView.swift:70` ("Search templates") and `:226` ("Describe a template to generate"); template fields are labeled with their name at `:335`. The XCUI audit was not re-run.
+- **A-011 · Resolved.** Recomputed with the WCAG formula from `SumlineAppearance.swift:35,54` (`accentTone` light `#556004`, Increase Contrast `#3F4700`): light 6.86:1 on canvas, 6.61:1 on sidebar, 6.17:1 on `#F3F3F1` (paper, sidebar with Increase Contrast); Increase Contrast 9.94 / 9.57 / 8.95. Dark `#C3EC2F`: 13.95 on canvas, 12.51 on sidebar. Error light 6.54 / 6.29, secondary ink light 7.39 / 7.11. Accent, error and ink tones now have `contrastLight`/`contrastDark` variants (`SumlineAppearance.swift:35-57`), and `AppearanceTests` measures the four modes. The two views named in the original finding (`TemplateFieldsView`, `TemplatePreviewView`) no longer exist.
+- **A-012 · Still Suspected.** `moreActions` is still a SwiftUI `Menu` with `.menuStyle(.button)` (`CalculatorWorkspaceView.swift:322-328`), labeled "More". Not confirmable without VoiceOver; the gallery container now has `.accessibilityElement(children: .contain)` with the label "Templates" (`TemplateGalleryView.swift:137-138`) and the preview has "Preview" (`:312-313`), so the original unlabeled groups changed. Needs a manual VoiceOver pass (A-004).
+- **A-013 · Resolved (obsolete).** The gallery is now a `LazyVGrid` of mini receipts (`TemplateGalleryView.swift:132`) with horizontal padding 12-20 pt; the section-header list in the screenshot is gone. Not re-screenshotted.
