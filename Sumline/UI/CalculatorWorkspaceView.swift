@@ -26,6 +26,8 @@ struct CalculatorWorkspaceView: View {
     @State private var sumToolsExplanation: String?
     @State private var sumToolsMetadata: SumlineNoteMetadata?
     @State private var sumToolsNotice: SumToolsNotice?
+    /// The lines "Show which" marks in the note, until it is edited.
+    @State private var sumToolsMarked: Set<Int> = []
     @State private var sumToolsAvailable = true
     @State private var sumToolsTask: Task<Void, Never>?
     @State private var sumToolsButtonFrame: CGRect = .zero
@@ -75,6 +77,7 @@ struct CalculatorWorkspaceView: View {
                 onCorrect: correct,
                 preview: $sumToolsPreview,
                 scanningLine: sumToolsProgress?.line,
+                markedLines: $sumToolsMarked,
                 isLocked: sumToolsRunning != nil,
                 onStopWork: stopSumTools,
                 onFixLine: fixLine,
@@ -193,6 +196,7 @@ struct CalculatorWorkspaceView: View {
         .onChange(of: store.selectedID) {
             sumToolsTask?.cancel()
             sumToolsPreview = nil
+            sumToolsMarked = []
         }
         .onChange(of: commandCenter.pendingClipboardRequest?.id) {
             consumePendingClipboardRequest()
@@ -471,7 +475,8 @@ struct CalculatorWorkspaceView: View {
                         onRun: { runSumTool($0) },
                         onOpenSettings: openAppleIntelligenceSettings,
                         onStop: stopSumTools,
-                        onClose: { showingSumTools = false }
+                        onClose: { showingSumTools = false },
+                        onShowWhich: showWhich
                     )
                     .offset(x: max(8, sumToolsButtonFrame.maxX - origin.x - 340 + 8), y: sumToolsButtonFrame.maxY - origin.y + 6)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing)), removal: .opacity))
@@ -557,9 +562,22 @@ struct CalculatorWorkspaceView: View {
             sumToolsPreview = SumToolsPreview(text: (lines + ["per_person = total / 3"]).joined(separator: "\n"), changedLines: [lines.count])
             sumToolsRequest = ""
             showingSumTools = false
+        case .tidyUp where Self.cannedTidyStops:
+            // Tidy Up stopped on the first two results of the note, as it would if it had rewritten them.
+            let withResults = CalculatorEngine(rates: rates.current).evaluate(document: document).filter { $0.result != nil }.prefix(2)
+            sumToolsNotice = .resultsWouldChange(lines: withResults.map(\.id))
         default:
             sumToolsNotice = .alreadyTidy
         }
+    }
+
+    /// UI tests (Debug only): Tidy Up stops because it would change results, so "Show which" can be captured.
+    private static var cannedTidyStops: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "uiTestTidyStops")
+        #else
+        false
+        #endif
     }
 
     private func toggleSumTools() {
@@ -584,6 +602,12 @@ struct CalculatorWorkspaceView: View {
         withAnimation(.easeOut(duration: 0.12)) { showingSumTools = true }
     }
 
+    /// "Show which" on Tidy Up stopped: the panel makes way and the lines whose results would change are marked in the note.
+    private func showWhich(_ lines: [Int]) {
+        sumToolsMarked = Set(lines)
+        withAnimation(.easeOut(duration: 0.12)) { showingSumTools = false }
+    }
+
     /// The Fix chip on an error line: that line alone, straight into review (sheet S2 · A).
     private func fixLine(_ index: Int) {
         guard sumToolsRunning == nil else { return }
@@ -596,6 +620,7 @@ struct CalculatorWorkspaceView: View {
         sumToolsExplanation = nil
         sumToolsMetadata = nil
         sumToolsNotice = nil
+        sumToolsMarked = []
         sumToolsRunning = tool
         let request = sumToolsRequest
         sumToolsTask?.cancel()
@@ -649,7 +674,11 @@ struct CalculatorWorkspaceView: View {
                 }
             } catch is CancellationError {
             } catch {
-                sumToolsNotice = error is SumToolsError ? .resultsWouldChange : .failed(tool)
+                if let stopped = error as? SumToolsError, case let .resultsChanged(lines) = stopped {
+                    sumToolsNotice = .resultsWouldChange(lines: lines)
+                } else {
+                    sumToolsNotice = .failed(tool)
+                }
             }
         }
     }

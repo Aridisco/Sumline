@@ -487,7 +487,19 @@ final class PredictiveTextView: NSTextView {
         // spelling and speech submenus behave as before; only the drawing is Sumline's.
         guard let menu, let window else { return menu }
         menu.update()
-        let items = Self.sumlineItems(from: menu, target: self)
+        var items = Self.sumlineItems(from: menu, target: self)
+        // AppKit adds Writing Tools and Services only when it pops the menu up itself; `menu(for:)` hands back the menu
+        // without them, and this one is drawn by Sumline, so they are added here.
+        if let services = Self.servicesRow(target: self) {
+            items.insert(services, at: items.lastIndex(where: \.isSeparator) ?? items.endIndex)
+        }
+        if isEditable, string.isEmpty == false, writingToolsBehavior != .none, NSWritingToolsCoordinator.isWritingToolsAvailable {
+            items.insert(.button(String(localized: "Writing Tools")) { [weak self] in
+                self?.window?.makeKey()
+                self?.showWritingTools(nil)
+            }, at: 0)
+            items.insert(.separator, at: 1)
+        }
         SumlineMenuPanel.show(items, at: window.convertPoint(toScreen: event.locationInWindow), over: window)
         return nil
     }
@@ -514,6 +526,14 @@ final class PredictiveTextView: NSTextView {
         }
         if result.last?.isSeparator == true { result.removeLast() }
         return result
+    }
+
+    /// The Services submenu: the services that take the selection, as AppKit validates them for this text view.
+    private static func servicesRow(target: NSTextView) -> SumlineMenuItem? {
+        guard let services = NSApp.servicesMenu else { return nil }
+        services.update()
+        let children = sumlineItems(from: services, target: target)
+        return children.isEmpty ? nil : .submenu(String(localized: "Services"), children)
     }
 
     private static func icon(for title: String) -> String? {

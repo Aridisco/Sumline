@@ -1052,6 +1052,20 @@ struct SumlineTests {
         #expect(SumlineAIService.preservesResults(of: before, in: ["price = 2", "count = 4", "total = price * count"]) == false)
     }
 
+    @Test("Show which: the lines whose result Tidy Up would have changed")
+    func tidyUpNamesTheLinesItWouldChange() {
+        let before = engine.evaluate(document: "x = 2\ny = 3\nx * y")
+        #expect(SumlineAIService.lostResultLines(of: before, in: ["price = 2", "count = 4", "total = price * count"]) == [1, 2])
+        #expect(SumlineAIService.lostResultLines(of: before, in: ["# Totals", "price = 2", "count = 3", "total = price * count"]).isEmpty)
+    }
+
+    @Test("Tidy Up stopped says how many results, in the singular too")
+    func tidyUpStoppedCountsResults() {
+        #expect(SumToolsNoticeCard.resultsText(count: 2) == "It would have changed 2 results, so the note was left as it is.")
+        #expect(SumToolsNoticeCard.resultsText(count: 1) == "It would have changed 1 result, so the note was left as it is.")
+        #expect(SumToolsNoticeCard.resultsText(count: 0) == "It would have changed some results, so the note was left as it is.")
+    }
+
     @Test("A failed reassignment does not keep the old value")
     func failedReassignmentDropsOldValue() {
         let lines = engine.evaluate(document: "x = 5\nx = 5 +\nx * 2\nx = 3\nx * 2")

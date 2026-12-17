@@ -150,7 +150,7 @@ private struct SumlineMenuView: View {
             panel(items, width: mainWidth, hovered: $hovered, isSub: false)
             if let openSub, let parent = items.first(where: { $0.id == openSub }) {
                 panel(parent.children, width: subWidth, hovered: $subHovered, isSub: true)
-                    .offset(x: mainWidth - 4, y: Self.top(of: openSub, in: items))
+                    .offset(x: mainWidth - 4, y: Self.subTop(of: parent, in: items))
                     .transition(.opacity)
             }
         }
@@ -201,33 +201,50 @@ private struct SumlineMenuView: View {
         return y
     }
 
+    /// A list's height: its rows, its separators and the 5 pt of padding above and below.
+    private static func height(of list: [SumlineMenuItem]) -> CGFloat {
+        list.reduce(CGFloat(10)) { $0 + ($1.isSeparator ? 9 : 28) }
+    }
+
+    /// A long submenu (Services can list dozens of entries) stops at this height and scrolls.
+    static let submenuMaxHeight: CGFloat = 340
+
+    private static func subHeight(of item: SumlineMenuItem) -> CGFloat {
+        min(height(of: item.children), submenuMaxHeight)
+    }
+
+    /// Where a submenu starts: beside its row, or higher when it would reach past the bottom of the main list.
+    static func subTop(of item: SumlineMenuItem, in items: [SumlineMenuItem]) -> CGFloat {
+        min(top(of: item.id, in: items), max(0, height(of: items) - subHeight(of: item)))
+    }
+
     /// The panel's whole size, known before it is shown.
     static func size(of items: [SumlineMenuItem]) -> CGSize {
-        let height = items.reduce(CGFloat(10)) { $0 + ($1.isSeparator ? 9 : 28) }
+        let height = height(of: items)
         let main = width(of: items, minimum: 220)
         let hasSub = items.contains { $0.children.isEmpty == false }
         let sub = width(of: items.flatMap(\.children), minimum: 190)
         let overhang = items.map { item -> CGFloat in
             guard item.children.isEmpty == false else { return 0 }
-            let subHeight = item.children.reduce(CGFloat(10)) { $0 + ($1.isSeparator ? 9 : 28) }
-            return max(0, top(of: item.id, in: items) + subHeight - height)
+            return max(0, subTop(of: item, in: items) + subHeight(of: item) - height)
         }.max() ?? 0
         return CGSize(width: (hasSub ? main - 4 + sub : main) + margin * 2, height: height + overhang + margin * 2)
     }
 
     /// How far the tallest submenu can reach below the last row, at most.
     private var submenuOverhang: CGFloat {
-        Self.size(of: items).height - Self.margin * 2 - items.reduce(CGFloat(10)) { $0 + ($1.isSeparator ? 9 : 28) }
+        Self.size(of: items).height - Self.margin * 2 - Self.height(of: items)
     }
 
     private func panel(_ list: [SumlineMenuItem], width: CGFloat, hovered: Binding<UUID?>, isSub: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let rows = VStack(alignment: .leading, spacing: 0) {
             ForEach(list) { item in
                 if item.isSeparator {
                     Rectangle().fill(SumlineAppearance.hairline).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 8)
                         .accessibilityHidden(true)
                 } else {
                     row(item, on: hovered.wrappedValue == item.id || (isSub == false && openSub == item.id))
+                        .id(item.id)
                         .onHover { inside in
                             guard inside, item.disabled == false else { return }
                             hovered.wrappedValue = item.id
@@ -238,6 +255,19 @@ private struct SumlineMenuView: View {
             }
         }
         .padding(5)
+        let scrolls = isSub && Self.height(of: list) > Self.submenuMaxHeight
+        return Group {
+            if scrolls {
+                ScrollViewReader { proxy in
+                    ScrollView { rows }
+                        .scrollIndicators(.hidden)
+                        .onChange(of: subHovered) { if let subHovered { proxy.scrollTo(subHovered) } }
+                }
+                .frame(height: Self.submenuMaxHeight)
+            } else {
+                rows
+            }
+        }
         .frame(width: width)
         .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.large))
         .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.large).strokeBorder(SumlineAppearance.hairline))

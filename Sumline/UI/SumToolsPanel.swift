@@ -21,6 +21,8 @@ struct SumToolsPanel: View {
     let onOpenSettings: () -> Void
     let onStop: () -> Void
     let onClose: () -> Void
+    /// Tidy Up stopped: mark these lines in the note.
+    var onShowWhich: ([Int]) -> Void = { _ in }
 
     @State private var highlighted = 0
     @FocusState private var fieldFocused: Bool
@@ -187,7 +189,7 @@ struct SumToolsPanel: View {
     @ViewBuilder
     private var outcome: some View {
         if let notice {
-            SumToolsNoticeCard(notice: notice, onAction: { tool in onRun(tool) })
+            SumToolsNoticeCard(notice: notice, onAction: { tool in onRun(tool) }, onShowWhich: onShowWhich)
                 .padding(.top, 8)
                 .transition(.opacity)
         }
@@ -304,7 +306,9 @@ struct SumToolsExplanationCard: View {
 
 /// Why SumTools left the note as it was (sheet S4 · M): short, specific, and never a change to the note.
 enum SumToolsNotice: Equatable {
-    case nothingToFix, alreadyTidy, resultsWouldChange, stopped, nothingToAdd
+    case nothingToFix, alreadyTidy, stopped, nothingToAdd
+    /// Tidy Up stopped because it would have changed the results on these lines of the note.
+    case resultsWouldChange(lines: [Int])
     case failed(SumTool)
     case noteChanged(SumTool)
 }
@@ -312,21 +316,32 @@ enum SumToolsNotice: Equatable {
 struct SumToolsNoticeCard: View {
     let notice: SumToolsNotice
     let onAction: (SumTool) -> Void
+    var onShowWhich: ([Int]) -> Void = { _ in }
 
-    private var content: (icon: String, tone: Color, title: LocalizedStringKey, text: LocalizedStringKey, action: (LocalizedStringKey, SumTool)?) {
+    /// "It would have changed 2 results…", with the count the engine found.
+    static func resultsText(count: Int) -> String {
+        switch count {
+        case ..<1: String(localized: "It would have changed some results, so the note was left as it is.")
+        case 1: String(localized: "It would have changed 1 result, so the note was left as it is.")
+        default: String(localized: "It would have changed \(count) results, so the note was left as it is.")
+        }
+    }
+
+    private var content: (icon: String, tone: Color, title: LocalizedStringKey, text: LocalizedStringKey, action: (LocalizedStringKey, () -> Void)?) {
         switch notice {
         case .nothingToFix:
             ("IconFix", SumlineAppearance.accent, "Nothing to fix", "No errors or odd units in this note.", nil)
         case .alreadyTidy:
             ("IconTidy", SumlineAppearance.accent, "Already tidy", "Tidy Up found nothing clearer to write.", nil)
-        case .resultsWouldChange:
-            ("IconTidy", SumlineAppearance.error, "Tidy Up stopped", "It would have changed some results, so the note was left as it is.", nil)
+        case .resultsWouldChange(let lines):
+            ("IconTidy", SumlineAppearance.error, "Tidy Up stopped", LocalizedStringKey(Self.resultsText(count: lines.count)),
+             lines.isEmpty ? nil : ("Show which", { onShowWhich(lines) }))
         case .failed(let tool):
-            ("SumTools", SumlineAppearance.error, "SumTools couldn’t finish", "The model didn’t answer. Nothing in the note changed.", ("Try Again", tool))
+            ("SumTools", SumlineAppearance.error, "SumTools couldn’t finish", "The model didn’t answer. Nothing in the note changed.", ("Try Again", { onAction(tool) }))
         case .stopped:
             ("IconUndo", SumlineAppearance.inkSecondary, "Stopped", "You pressed Esc. The note is as it was.", nil)
         case .noteChanged(let tool):
-            ("IconExplain", SumlineAppearance.inkSecondary, "The note changed", "You edited the note while SumTools worked, so nothing was changed. Run it again on the new text.", ("Run Again", tool))
+            ("IconExplain", SumlineAppearance.inkSecondary, "The note changed", "You edited the note while SumTools worked, so nothing was changed. Run it again on the new text.", ("Run Again", { onAction(tool) }))
         case .nothingToAdd:
             ("IconSuggest", SumlineAppearance.inkSecondary, "Nothing to add", "The request didn’t give lines the engine could check. Try saying it another way.", nil)
         }
@@ -347,7 +362,7 @@ struct SumToolsNoticeCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
             if let action = item.action {
-                Button(action.0) { onAction(action.1) }
+                Button(action.0, action: action.1)
                     .buttonStyle(SumToolsChipStyle(filled: false, large: true))
                     .padding(.top, 12)
             }
@@ -357,7 +372,8 @@ struct SumToolsNoticeCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(SumlineAppearance.sidebar, in: RoundedRectangle(cornerRadius: SumlineAppearance.Radius.large))
         .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.large).strokeBorder(SumlineAppearance.hairline))
-        .accessibilityElement(children: .combine)
+        // A card with a button keeps it as its own element, so VoiceOver and keyboard users can press it.
+        .accessibilityElement(children: item.action == nil ? .combine : .contain)
         .accessibilityIdentifier("sumToolsNotice")
     }
 }

@@ -399,6 +399,48 @@ final class SumlineUITests: XCTestCase {
         wait(for: [expectation(for: typed, evaluatedWith: nil)], timeout: 3)
     }
 
+    /// Tidy Up stopped: the card counts the results and "Show which" closes the panel to mark them in the note.
+    @MainActor
+    func testTidyUpStoppedOffersShowWhich() {
+        let app = launchApp(arguments: ["-aiEnabled", "NO", "-uiTestSumToolsAnswers", "YES", "-uiTestTidyStops", "YES"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("flight = 2 * 189 EUR\ntaxi = 3 * 18 EUR\ntotal = flight + taxi")
+        app.typeKey("j", modifierFlags: .command)
+        let tidy = app.buttons["Tidy Up"]
+        XCTAssertTrue(tidy.waitForExistence(timeout: 3))
+        tidy.click()
+        let showWhich = app.buttons["Show which"]
+        XCTAssertTrue(showWhich.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["It would have changed 2 results, so the note was left as it is."].exists)
+        showWhich.click()
+        XCTAssertTrue(app.descendants(matching: .any)["sumToolsPanel"].firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(editor.value as? String, "flight = 2 * 189 EUR\ntaxi = 3 * 18 EUR\ntotal = flight + taxi", "marking never edits the note")
+    }
+
+    /// The editor's right-click menu keeps the system's Writing Tools and Services next to Sumline's own rows.
+    @MainActor
+    func testEditorMenuHasWritingToolsAndServices() throws {
+        // Needs a Mac where Writing Tools is available and some service takes text; a CI runner may have neither.
+        try XCTSkipIf(ProcessInfo.processInfo.environment["CI"] != nil, "Writing Tools and Services depend on the machine")
+        let app = launchApp()
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("width = 30 cm + 12 mm")
+        editor.typeKey("a", modifierFlags: .command)
+        editor.rightClick()
+        let menu = app.descendants(matching: .any)["sumlineMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertTrue(menu.buttons["Writing Tools"].exists, menu.debugDescription)
+        XCTAssertTrue(menu.buttons["Services"].exists, menu.debugDescription)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 3))
+    }
+
     @MainActor
     func testSidebarFiltersByDisplayedTotal() {
         let app = launchApp(arguments: ["-inspectorAtLaunch", "hidden"])

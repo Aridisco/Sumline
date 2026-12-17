@@ -203,7 +203,9 @@ nonisolated struct SumToolsReview: Equatable, Sendable {
 }
 
 nonisolated enum SumToolsError: LocalizedError {
-    case resultsChanged
+    /// Tidy Up would have changed these results: the lines (from 0) of the note whose result no longer appears.
+    /// Empty when the rewrite was refused for another reason, such as new errors.
+    case resultsChanged(lines: [Int])
 
     var errorDescription: String? {
         switch self {
@@ -254,7 +256,9 @@ extension SumlineAIService {
         )
         try Task.checkCancellation()
         let after = response.content.lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains(where: \.isNewline) == false }
-        guard Self.preservesResults(of: before, in: after) else { throw SumToolsError.resultsChanged }
+        guard Self.preservesResults(of: before, in: after) else {
+            throw SumToolsError.resultsChanged(lines: Self.lostResultLines(of: before, in: after))
+        }
         let old = Set(document.components(separatedBy: .newlines))
         let changed = Set(after.indices.filter { old.contains(after[$0]) == false })
         return changed.isEmpty ? nil : SumToolsPreview(text: after.joined(separator: "\n"), changedLines: changed)
@@ -264,12 +268,18 @@ extension SumlineAIService {
     nonisolated static func preservesResults(of before: [CalculationLine], in after: [String]) -> Bool {
         let evaluated = CalculatorEngine().evaluate(document: after.joined(separator: "\n"))
         guard evaluated.filter({ $0.message != nil }).count <= before.filter({ $0.message != nil }).count else { return false }
-        var remaining = evaluated.compactMap(\.displayResult)
-        for value in before.compactMap(\.displayResult) {
-            guard let match = remaining.firstIndex(of: value) else { return false }
-            remaining.remove(at: match)
+        return lostResultLines(of: before, in: after).isEmpty
+    }
+
+    /// The lines of the old note whose result is missing from the rewrite, in note order: what "Show which" marks.
+    nonisolated static func lostResultLines(of before: [CalculationLine], in after: [String]) -> [Int] {
+        var remaining = CalculatorEngine().evaluate(document: after.joined(separator: "\n")).compactMap(\.displayResult)
+        var lost: [Int] = []
+        for (index, line) in before.enumerated() {
+            guard let value = line.displayResult else { continue }
+            if let match = remaining.firstIndex(of: value) { remaining.remove(at: match) } else { lost.append(index) }
         }
-        return true
+        return lost
     }
 
     /// Two to four plain sentences on what the note works out, from the engine's results only.

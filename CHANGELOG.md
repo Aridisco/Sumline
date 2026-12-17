@@ -30,6 +30,8 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Settings with General, AI and Behavior tabs; new app icon (2026-11-03).
 
 ### Changed
+- When Tidy Up stops because it would change results, the card says how many ("2 results", "1 result") and Show which marks those lines in the note until you edit it.
+- The editor's right-click menu has Writing Tools and Services again.
 - While a SumTools tool is working, the note stays readable but cannot be edited; Esc stops the tool and leaves the note as it was.
 - The Colonna app icon uses the Sumline “i” with its lime bar. The notes sidebar shows matching and total counts during a search.
 - The View menu opens and closes the inspector with ⌥⌘I. In narrow windows, the results column makes room for larger type and the empty editor prompt wraps.

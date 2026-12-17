@@ -11,6 +11,8 @@ struct CalculatorDocumentView: View {
     @Binding var preview: SumToolsPreview?
     /// The line SumTools is reading, lit by a lime band (sheet S3 · E).
     var scanningLine: Int? = nil
+    /// Lines (from 0) SumTools points at, such as the results Tidy Up would have changed ("Show which"); cleared by the next edit.
+    @Binding var markedLines: Set<Int>
     /// A SumTools tool is working: the editor stays readable but not editable (sheet S3 · E).
     var isLocked = false
     var onStopWork: () -> Void = {}
@@ -156,6 +158,7 @@ struct CalculatorDocumentView: View {
                 onStopWork: onStopWork,
                 onTextChanged: { updatedText in
                     text = updatedText
+                    if markedLines.isEmpty == false { markedLines = [] }
                     emptyNoteExamples.update(for: note?.id, isEmpty: updatedText.isEmpty)
                     updateResults()
                 },
@@ -192,7 +195,9 @@ struct CalculatorDocumentView: View {
         .background(alignment: .topLeading) {
             activeLine(editorInset: editorInset)
             reviewMarks(editorInset: editorInset)
+            markedBands(editorInset: editorInset)
         }
+        .onChange(of: markedLines) { announceMarkedLines() }
         .overlay(alignment: .topLeading) { fixChip(trailingEdge: geometry.size.width - resultsWidth) }
         .overlay(alignment: .bottom) { reviewBar }
         .overlay(alignment: .bottom) { appliedToast }
@@ -243,6 +248,37 @@ struct CalculatorDocumentView: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// The lines "Show which" marks: the review's outlined chip look, in the lime of `mark`.
+    private func markedBands(editorInset: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(markedLines.sorted().filter { $0 < lineFrames.count }, id: \.self) { index in
+                let (y, height) = band(at: index)
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(SumlineAppearance.mark.opacity(0.12))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(SumlineAppearance.mark.opacity(0.45)))
+                    .frame(height: height)
+                    .padding(.leading, editorInset - 9)
+                    .offset(y: y)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
+        .animation(animations ? .easeOut(duration: 0.2) : nil, value: markedLines)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Brings the first marked line into view and says which lines are marked, since the marks are only drawn.
+    private func announceMarkedLines() {
+        guard let first = markedLines.min() else { return }
+        jump = EditorJump(line: first)
+        guard let window = NSApp.keyWindow else { return }
+        let numbers = markedLines.sorted().map { String($0 + 1) }.joined(separator: ", ")
+        let announcement = String(localized: "Tidy Up would have changed the results on lines \(numbers).")
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: announcement])
     }
 
     /// A proposal's changed rows: a red band and `−` for removed lines, a lime band and `+` for new ones.
