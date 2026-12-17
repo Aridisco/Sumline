@@ -60,6 +60,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Keep the editor usable when the notes window is resized, and show long titles and their captions in the right order.
 - Keep the template preview and creation action in sync with search and categories. Adapt the gallery to narrow windows and keep keyboard navigation in view. Show receipt results for calculations that refer to template fields directly.
 - Keep note titles and totals readable in the compact sidebar.
+- VoiceOver now names the Notes and New Calculation buttons in the toolbar; they had no label after the icon redesign.
 - The release zip no longer breaks the app's signature when unpacked with `unzip` or other archivers (2026-12-02).
 - The clipboard Explain fallback message was in Italian; it is now in English (2026-12-02).
 

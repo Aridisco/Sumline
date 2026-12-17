@@ -262,6 +262,8 @@ struct CalculatorWorkspaceView: View {
         }
         .buttonStyle(SumlineToolbarButtonStyle())
         .help("Show or hide notes (⌃⌘S)")
+        // The icon-only style hides the label's title, and the icon itself is hidden from VoiceOver.
+        .accessibilityLabel("Notes")
         .accessibilityAddTraits(columnVisibility == .detailOnly ? [] : .isSelected)
         .accessibilityIdentifier("toggleNotes")
     }
@@ -273,6 +275,7 @@ struct CalculatorWorkspaceView: View {
                 Label { Text("New Calculation") } icon: { SumlineIcon(name: "IconNewNote") }
             }
             .buttonStyle(SumlineToolbarButtonStyle())
+            .accessibilityLabel("New Calculation")
             .accessibilityIdentifier("newCalculation")
             .accessibilityInputLabels(["New Calculation", "New note", "Add calculation"])
             Button(action: toggleSumTools) {
