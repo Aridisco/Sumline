@@ -16,7 +16,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Empty notes rotate through four example calculations. Screen readers can read the example as editor help.
 - General settings show a live calculation preview that follows the editor font size, precision, and number notation.
 - Search notes by their sidebar totals with comparisons such as `> 1,000 EUR`, `< 50 kg`, or `= 16:30`.
-- Calculation errors underline the affected expression. Fix with SumTools appears on the active error and opens a correction for review.
+- Calculation errors underline the affected expression. A Fix chip (⌘↩) appears on the active error line and repairs that line alone, straight into review; Fix with SumTools under the editor still opens a correction to review.
 - Update ECB rates on demand, start with the inspector hidden, or apply SumTools changes with its effect turned off.
 - Copy an explanation’s summary and steps. Open the last note from the menu bar, with its total shown beside the title.
 - Template gallery on ⌘N with built-in and user templates, `{{Field}}` placeholders and live previews (2026-11-05 to 2026-11-09).
@@ -30,6 +30,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Settings with General, AI and Behavior tabs; new app icon (2026-11-03).
 
 ### Changed
+- While a SumTools tool is working, the note stays readable but cannot be edited; Esc stops the tool and leaves the note as it was.
 - The Colonna app icon uses the Sumline “i” with its lime bar. The notes sidebar shows matching and total counts during a search.
 - The View menu opens and closes the inspector with ⌥⌘I. In narrow windows, the results column makes room for larger type and the empty editor prompt wraps.
 - The line explanation sheet shows the line number, the note, the expression, numbered steps with the result on the right, the summary under "In words" and a Done button.

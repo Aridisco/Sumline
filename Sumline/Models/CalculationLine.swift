@@ -30,6 +30,9 @@ nonisolated struct CalculationLine: Identifiable, Equatable, Sendable {
 
     var displayResult: String? { formattedResult(precision: 4) }
 
+    /// An error of its own, not a line that only fails because an earlier one did (`Depends on line 4`).
+    var isRootError: Bool { message.map { $0.hasPrefix("Depends on") == false } ?? false }
+
     /// Units that don't combine, or a currency times another quantity (`km·EUR`): the AI offers a rewrite.
     var needsRewrite: Bool {
         result?.units.isSuspicious == true || message == CalculatorError.incompatibleUnits.localizedDescription

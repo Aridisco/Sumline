@@ -216,11 +216,13 @@ extension SumlineAIService {
     /// Repairs every broken or odd-unit line, top to bottom: Sumline's rules first, then the model.
     /// Lines that only depend on a broken one heal once that one is fixed, so they are skipped.
     /// `progress` gets the line being read (from 0) and the line count, so the panel and the editor can show where it is.
-    func fixAll(document: String, progress: @escaping @MainActor @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> SumToolsPreview? {
+    /// `only` limits the repair to those lines: the Fix chip on an error line repairs that line alone (sheet S2 · A).
+    func fixAll(document: String, only: Set<Int>? = nil, progress: @escaping @MainActor @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> SumToolsPreview? {
         let engine = CalculatorEngine()
         var sources = document.components(separatedBy: .newlines)
         var changed = Set<Int>()
         for index in sources.indices {
+            if let only, only.contains(index) == false { continue }
             await progress(index, sources.count)
             #if DEBUG
             // UI tests: hold each line long enough to capture the working state.
@@ -229,8 +231,7 @@ extension SumlineAIService {
             let text = sources.joined(separator: "\n")
             let lines = engine.evaluate(document: text)
             let line = lines[index]
-            let isRootError = line.message.map { $0.hasPrefix("Depends on") == false } ?? false
-            guard line.needsRewrite || isRootError else { continue }
+            guard line.needsRewrite || line.isRootError else { continue }
             let proposal = try await correct(line: line, document: SumlineDocumentSnapshot(text: text, lines: lines, noteTitle: ""))
             if let fix = proposal.lines.first, fix != line.source {
                 sources[index] = fix

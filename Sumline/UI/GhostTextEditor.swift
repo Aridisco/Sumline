@@ -17,6 +17,9 @@ struct GhostTextEditor: NSViewRepresentable {
     var applyPreviewToken = 0
     var onPreviewApplied: () -> Void = {}
     var onPreviewDiscarded: () -> Void = {}
+    /// A SumTools tool is working: the note stays readable and selectable but cannot be edited (sheet S3 · E). Esc stops it.
+    var isLocked = false
+    var onStopWork: () -> Void = {}
     let onTextChanged: (String) -> Void
     let onEligiblePause: (String) -> Void
     let onGhostDismissed: () -> Void
@@ -70,6 +73,7 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.onDismissGhost = { [weak coordinator = context.coordinator] in coordinator?.dismissGhost() }
         textView.onApplyPreview = { [weak coordinator = context.coordinator] in coordinator?.applyPreview() }
         textView.onDiscardPreview = { [weak coordinator = context.coordinator] in coordinator?.parent.onPreviewDiscarded() }
+        textView.onStopWork = { [weak coordinator = context.coordinator] in coordinator?.parent.onStopWork() }
         textView.onHighlightsChange = { [weak coordinator = context.coordinator] in coordinator?.parent.onHighlightsChange($0) }
         scrollView.documentView = textView
         scrollView.contentView.postsBoundsChangedNotifications = true
@@ -83,6 +87,7 @@ struct GhostTextEditor: NSViewRepresentable {
         let coordinator = context.coordinator
         textView.emptyNotePrompt = emptyNotePrompt
         textView.errorRanges = errorRanges
+        textView.isLocked = isLocked
         if textView.textContainerInset.width != horizontalInset {
             textView.textContainerInset = NSSize(width: horizontalInset, height: textView.textContainerInset.height)
         }
@@ -570,6 +575,9 @@ final class PredictiveTextView: NSTextView {
     var onDismissGhost: (() -> Void)?
     var onApplyPreview: (() -> Void)?
     var onDiscardPreview: (() -> Void)?
+    /// While a SumTools tool works: no typing, pasting or deleting, and Esc stops the tool. Reading and selecting still work.
+    var isLocked = false
+    var onStopWork: (() -> Void)?
     /// The lines a SumTools preview removes, struck through above their replacements; nil when no preview is shown
     /// (the view then shows `SumToolsReview.text` and is read-only).
     var removedPreviewRanges: [NSRange]?
@@ -687,7 +695,15 @@ final class PredictiveTextView: NSTextView {
         insertText(candidate, replacementRange: range)
     }
 
+    override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
+        isLocked ? false : super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
+    }
+
     override func keyDown(with event: NSEvent) {
+        if isLocked, event.keyCode == 53 { // Escape
+            onStopWork?()
+            return
+        }
         if isEditable == false, removedPreviewRanges != nil {
             switch event.keyCode {
             case 48: onApplyPreview?() // Tab

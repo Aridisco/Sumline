@@ -342,6 +342,63 @@ final class SumlineUITests: XCTestCase {
         wait(for: [expectation(for: corrected, evaluatedWith: nil)], timeout: 3)
     }
 
+    /// Sheet S2 · A: the chip sits on the caret's error line only and repairs that line alone, ⌘↩ included.
+    @MainActor
+    func testFixChipRepairsOnlyTheActiveErrorLine() {
+        let app = launchApp(arguments: ["-aiEnabled", "NO"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("tickets = 10 EUR\nfuel = tic * 2\nbroken = 5 +")
+        let chip = app.buttons["fixLine"]
+        // The caret is on the last line, itself an error: the chip names that line.
+        XCTAssertTrue(chip.waitForExistence(timeout: 3))
+        XCTAssertEqual(chip.label, "Fix line 3 with SumTools")
+        editor.typeKey(.upArrow, modifierFlags: [])
+        let onSecondLine = NSPredicate { _, _ in chip.exists && chip.label == "Fix line 2 with SumTools" }
+        wait(for: [expectation(for: onSecondLine, evaluatedWith: nil)], timeout: 3)
+        chip.click()
+        XCTAssertTrue(app.buttons["applyProposal"].waitForExistence(timeout: 5))
+        XCTAssertFalse(chip.exists, "no chip while a proposal is under review")
+        app.buttons["applyProposal"].click()
+        let corrected = NSPredicate { _, _ in (editor.value as? String ?? "") == "tickets = 10 EUR\nfuel = tickets * 2\nbroken = 5 +" }
+        wait(for: [expectation(for: corrected, evaluatedWith: nil)], timeout: 3)
+        // ⌘↩ does the same from the keyboard, on the line the caret is on.
+        editor.typeKey(.downArrow, modifierFlags: .command)
+        editor.typeKey(.return, modifierFlags: .command)
+        XCTAssertTrue(app.buttons["applyProposal"].waitForExistence(timeout: 5))
+        app.buttons["discardProposal"].click()
+        XCTAssertEqual(editor.value as? String, "tickets = 10 EUR\nfuel = tickets * 2\nbroken = 5 +")
+    }
+
+    /// Sheet S3 · E: while a tool works the note stays readable but cannot be edited, and Esc stops the tool.
+    @MainActor
+    func testEditorIsLockedWhileSumToolsWorks() {
+        let app = launchApp(arguments: ["-aiEnabled", "NO", "-uiTestSlowSumTools", "YES"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        let note = "a = 5 +\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\ng = 7\nh = 8\ni = 9\nj = 10"
+        editor.typeText(note)
+        app.typeKey("j", modifierFlags: .command)
+        let fixAll = app.buttons["Fix All"]
+        XCTAssertTrue(fixAll.waitForExistence(timeout: 3))
+        fixAll.click()
+        // A click outside closes the panel while the tool keeps working; the next one puts the caret back in the note.
+        editor.click()
+        XCTAssertTrue(app.descendants(matching: .any)["sumToolsPanel"].firstMatch.waitForNonExistence(timeout: 3))
+        editor.click()
+        editor.typeText("zzz")
+        XCTAssertEqual(editor.value as? String, note, "typing is ignored while SumTools works")
+        editor.typeKey(.escape, modifierFlags: [])
+        editor.click()
+        editor.typeText("zzz")
+        let typed = NSPredicate { _, _ in (editor.value as? String ?? "").contains("zzz") }
+        wait(for: [expectation(for: typed, evaluatedWith: nil)], timeout: 3)
+    }
+
     @MainActor
     func testSidebarFiltersByDisplayedTotal() {
         let app = launchApp(arguments: ["-inspectorAtLaunch", "hidden"])

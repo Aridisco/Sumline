@@ -11,6 +11,11 @@ struct CalculatorDocumentView: View {
     @Binding var preview: SumToolsPreview?
     /// The line SumTools is reading, lit by a lime band (sheet S3 · E).
     var scanningLine: Int? = nil
+    /// A SumTools tool is working: the editor stays readable but not editable (sheet S3 · E).
+    var isLocked = false
+    var onStopWork: () -> Void = {}
+    /// Fix on the caret's error line: repairs that line alone, straight into review (sheet S2 · A).
+    var onFixLine: (Int) -> Void = { _ in }
     /// A Title & Tags suggestion, previewed where the title lives (sheet S4 · K).
     var titleProposal: SumlineNoteMetadata? = nil
     var onApplyTitle: () -> Void = {}
@@ -55,67 +60,7 @@ struct CalculatorDocumentView: View {
     var body: some View {
         VStack(spacing: 0) {
             // The results column gives way first when space is tight (e.g. sidebar open), so the editor stays usable.
-            GeometryReader { geometry in
-                let compact = geometry.size.width < 600
-                let editorInset: CGFloat = compact ? 23 : 51
-                let fontScale = max(1, fontSize / SumlineSettings.defaultFontSize)
-                let resultShare = min(0.44, (compact ? 0.29 : 0.36) * fontScale)
-                HStack(alignment: .top, spacing: 0) {
-                    GhostTextEditor(
-                        text: $text,
-                        emptyNotePrompt: preview == nil ? emptyNoteExamples.prompt : nil,
-                        ghostText: ghostText,
-                        ghostReplacesLine: ghostReplacesLine,
-                        fontSize: fontSize,
-                        suggestionDelay: suggestionDelay,
-                        animatesGhost: animations,
-                        preview: preview,
-                        applyPreviewToken: applyPreviewToken,
-                        onPreviewApplied: finishApply,
-                        onPreviewDiscarded: { preview = nil },
-                        onTextChanged: { updatedText in
-                            text = updatedText
-                            emptyNoteExamples.update(for: note?.id, isEmpty: updatedText.isEmpty)
-                            updateResults()
-                        },
-                        onEligiblePause: requestPrediction,
-                        onGhostDismissed: dismissPrediction,
-                        onLineFramesChange: { lineFrames = $0 },
-                        onCaretLineChange: { caretLine = $0 },
-                        jump: jump,
-                        horizontalInset: editorInset,
-                        titleCaption: titleCaption,
-                        showsSectionNumbers: sectionNumbers,
-                        errorRanges: preview == nil ? CalculationLine.documentErrorRanges(lines) : [],
-                        highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil,
-                        manualHighlights: note?.highlights ?? [],
-                        onHighlightsChange: { highlights in
-                            if let id = note?.id { onHighlightsChange(highlights, id) }
-                        }
-                    )
-                    .background(alignment: .topLeading) { if errorHighlight, preview == nil { errorLineHighlights } }
-                    .overlay(alignment: .topTrailing) { keepOrDrop }
-                    .accessibilityLabel("Calculation editor")
-
-                    ResultsColumnView(
-                        lines: displayedLines,
-                        lineFrames: lineFrames,
-                        onExplain: { line in onExplain(line, text, lines) },
-                        onCorrect: { line in onCorrect(line, text, lines) },
-                        copiedLine: copiedLine,
-                        onCopy: copyResult
-                    )
-                    .background(alignment: .topLeading) { resultRules }
-                    .frame(width: min(190 * fontScale, max(92, geometry.size.width * resultShare)))
-                }
-                .background(alignment: .topLeading) {
-                    activeLine(editorInset: editorInset)
-                    reviewMarks(editorInset: editorInset)
-                }
-                .overlay(alignment: .bottom) { reviewBar }
-                .overlay(alignment: .bottom) { appliedToast }
-                .overlay(alignment: .topLeading) { titlePreview(editorInset: editorInset) }
-            }
+            GeometryReader { geometry in editorRow(geometry) }
 
             // The results column truncates long diagnostics; the caret's line shows its full text here.
             if errorBar, displayedLines.indices.contains(caretLine), let message = displayedLines[caretLine].message {
@@ -128,6 +73,7 @@ struct CalculatorDocumentView: View {
                     if preview == nil, lines.indices.contains(caretLine) {
                         Button("Fix with SumTools") { onCorrect(lines[caretLine], text, lines) }
                             .buttonStyle(SumlineSecondaryButtonStyle())
+                            .disabled(isLocked)
                     }
                 }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,6 +129,74 @@ struct CalculatorDocumentView: View {
             }
             .inspectorColumnWidth(inspectorWidth)
         }
+    }
+
+    /// The editor and the results column side by side, with the marks and offers that sit on top of them.
+    @ViewBuilder
+    private func editorRow(_ geometry: GeometryProxy) -> some View {
+        let compact = geometry.size.width < 600
+        let editorInset: CGFloat = compact ? 23 : 51
+        let fontScale = max(1, fontSize / SumlineSettings.defaultFontSize)
+        let resultShare = min(0.44, (compact ? 0.29 : 0.36) * fontScale)
+        let resultsWidth = min(190 * fontScale, max(92, geometry.size.width * resultShare))
+        HStack(alignment: .top, spacing: 0) {
+            GhostTextEditor(
+                text: $text,
+                emptyNotePrompt: preview == nil ? emptyNoteExamples.prompt : nil,
+                ghostText: ghostText,
+                ghostReplacesLine: ghostReplacesLine,
+                fontSize: fontSize,
+                suggestionDelay: suggestionDelay,
+                animatesGhost: animations,
+                preview: preview,
+                applyPreviewToken: applyPreviewToken,
+                onPreviewApplied: finishApply,
+                onPreviewDiscarded: { preview = nil },
+                isLocked: isLocked,
+                onStopWork: onStopWork,
+                onTextChanged: { updatedText in
+                    text = updatedText
+                    emptyNoteExamples.update(for: note?.id, isEmpty: updatedText.isEmpty)
+                    updateResults()
+                },
+                onEligiblePause: requestPrediction,
+                onGhostDismissed: dismissPrediction,
+                onLineFramesChange: { lineFrames = $0 },
+                onCaretLineChange: { caretLine = $0 },
+                jump: jump,
+                horizontalInset: editorInset,
+                titleCaption: titleCaption,
+                showsSectionNumbers: sectionNumbers,
+                errorRanges: preview == nil ? CalculationLine.documentErrorRanges(lines) : [],
+                highlightedVariable: preview == nil ? NoteVariables(text: text, functionLibrary: SumlineSettings.functionLibrary).focusedName(onLine: caretLine) : nil,
+                manualHighlights: note?.highlights ?? [],
+                onHighlightsChange: { highlights in
+                    if let id = note?.id { onHighlightsChange(highlights, id) }
+                }
+            )
+            .background(alignment: .topLeading) { if errorHighlight, preview == nil { errorLineHighlights } }
+            .overlay(alignment: .topTrailing) { keepOrDrop }
+            .accessibilityLabel("Calculation editor")
+
+            ResultsColumnView(
+                lines: displayedLines,
+                lineFrames: lineFrames,
+                onExplain: { line in onExplain(line, text, lines) },
+                onCorrect: { line in onCorrect(line, text, lines) },
+                copiedLine: copiedLine,
+                onCopy: copyResult
+            )
+            .background(alignment: .topLeading) { resultRules }
+            .frame(width: resultsWidth)
+        }
+        .background(alignment: .topLeading) {
+            activeLine(editorInset: editorInset)
+            reviewMarks(editorInset: editorInset)
+        }
+        .overlay(alignment: .topLeading) { fixChip(trailingEdge: geometry.size.width - resultsWidth) }
+        .overlay(alignment: .bottom) { reviewBar }
+        .overlay(alignment: .bottom) { appliedToast }
+        .overlay(alignment: .topLeading) { titlePreview(editorInset: editorInset) }
     }
 
     /// A line's band: the 32 pt row its text sits in the middle of (line spacing hangs below the text, so it moves up by half).
@@ -388,6 +402,37 @@ struct CalculatorDocumentView: View {
         current.decide(current.focus, keep: keep, note: text)
         // Every change dropped: nothing is left to apply, so the review ends with the note as it was.
         preview = current.dropped.count == total ? nil : current
+    }
+
+    /// The caret's line is an error of its own: Fix, with its key, just left of the results column (sheet S2 · A).
+    @ViewBuilder
+    private func fixChip(trailingEdge: CGFloat) -> some View {
+        if preview == nil, isLocked == false, lines.indices.contains(caretLine), lines[caretLine].isRootError,
+           lineFrames.indices.contains(caretLine) {
+            let (y, height) = band(at: caretLine)
+            Button { onFixLine(caretLine) } label: {
+                HStack(spacing: 5) {
+                    Image("IconFix").resizable().frame(width: 12, height: 12)
+                    Text("Fix")
+                    Text("⌘↩")
+                        .font(Font(SumlineAppearance.editorFont(size: 10.5) as CTFont))
+                        .foregroundStyle(SumlineAppearance.inkSecondary)
+                        .padding(.horizontal, 5)
+                        .frame(height: 18)
+                        .overlay(RoundedRectangle(cornerRadius: SumlineAppearance.Radius.small).strokeBorder(SumlineAppearance.hairline))
+                        .accessibilityHidden(true)
+                }
+            }
+            .buttonStyle(SumToolsChipStyle(filled: false, tinted: true))
+            .keyboardShortcut(.return, modifiers: .command)
+            .accessibilityLabel("Fix line \(caretLine + 1) with SumTools")
+            .accessibilityIdentifier("fixLine")
+            .help("Fix this line (⌘↩)")
+            .fixedSize()
+            .frame(width: max(0, trailingEdge - 12), height: 22, alignment: .trailing)
+            .offset(y: y + (height - 22) / 2)
+            .transition(.opacity)
+        }
     }
 
     /// Keep and Drop beside the change under review, at the editor's right edge.

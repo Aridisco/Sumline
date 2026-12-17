@@ -75,6 +75,9 @@ struct CalculatorWorkspaceView: View {
                 onCorrect: correct,
                 preview: $sumToolsPreview,
                 scanningLine: sumToolsProgress?.line,
+                isLocked: sumToolsRunning != nil,
+                onStopWork: stopSumTools,
+                onFixLine: fixLine,
                 titleProposal: sumToolsMetadata,
                 onApplyTitle: applyTitleProposal,
                 onDismissTitle: { withAnimation(.easeOut(duration: 0.15)) { sumToolsMetadata = nil } },
@@ -465,7 +468,7 @@ struct CalculatorWorkspaceView: View {
                         note: sumToolsNoteState,
                         notice: sumToolsNotice,
                         request: $sumToolsRequest,
-                        onRun: runSumTool,
+                        onRun: { runSumTool($0) },
                         onOpenSettings: openAppleIntelligenceSettings,
                         onStop: stopSumTools,
                         onClose: { showingSumTools = false }
@@ -581,7 +584,14 @@ struct CalculatorWorkspaceView: View {
         withAnimation(.easeOut(duration: 0.12)) { showingSumTools = true }
     }
 
-    private func runSumTool(_ tool: SumTool) {
+    /// The Fix chip on an error line: that line alone, straight into review (sheet S2 · A).
+    private func fixLine(_ index: Int) {
+        guard sumToolsRunning == nil else { return }
+        runSumTool(.fixAll, line: index)
+    }
+
+    /// `line` limits Fix All to one line; the panel stays closed, so a notice that would explain a failure opens it.
+    private func runSumTool(_ tool: SumTool, line: Int? = nil) {
         guard let document = store.selectedNote?.text else { return }
         sumToolsExplanation = nil
         sumToolsMetadata = nil
@@ -590,7 +600,11 @@ struct CalculatorWorkspaceView: View {
         let request = sumToolsRequest
         sumToolsTask?.cancel()
         sumToolsTask = Task { @MainActor in
-            defer { sumToolsRunning = nil; sumToolsProgress = nil }
+            defer {
+                sumToolsRunning = nil
+                sumToolsProgress = nil
+                if line != nil, sumToolsNotice != nil, Task.isCancelled == false { openSumTools() }
+            }
             let service = SumlineAIService()
             if Self.cannedSumToolsAnswers, tool != .fixAll {
                 cannedAnswer(for: tool, document: document)
@@ -601,10 +615,16 @@ struct CalculatorWorkspaceView: View {
                 var preview: SumToolsPreview?
                 switch tool {
                 case .fixAll:
-                    preview = try await service.fixAll(document: document) { line, count in
-                        withAnimation(.easeOut(duration: 0.18)) { sumToolsProgress = (line, count) }
+                    preview = try await service.fixAll(document: document, only: line.map { [$0] }) { current, count in
+                        withAnimation(.easeOut(duration: 0.18)) { sumToolsProgress = (current, count) }
                     }
-                    if preview == nil { sumToolsNotice = .nothingToFix }
+                    if preview == nil, let line, let note = store.selectedNote, note.text == document {
+                        // Neither the rules nor the model had a fix: the engine's reason, as a suggestion to review.
+                        let lines = evaluate(note)
+                        if lines.indices.contains(line) { correct(lines[line], document, lines) }
+                    } else if preview == nil {
+                        sumToolsNotice = .nothingToFix
+                    }
                 case .tidyUp:
                     preview = try await service.tidyUp(document: document)
                     if preview == nil { sumToolsNotice = .alreadyTidy }

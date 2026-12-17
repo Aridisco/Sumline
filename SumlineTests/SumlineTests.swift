@@ -1022,6 +1022,22 @@ struct SumlineTests {
         #expect(preview.changedLines == [0, 1])
     }
 
+    @Test("The Fix chip repairs only its own line")
+    func fixOneLineLeavesTheOthers() async throws {
+        let note = "broken = 5 +\nfuel = 450 km * 0.08 EUR\nok = 2"
+        let service = SumlineAIService()
+        let first = try #require(try await service.fixAll(document: note, only: [0]))
+        #expect(first.text == "broken = 5\nfuel = 450 km * 0.08 EUR\nok = 2")
+        #expect(first.changedLines == [0])
+        #expect(try await service.fixAll(document: note, only: [2]) == nil)
+    }
+
+    @Test("A line that only depends on a broken one is not a root error")
+    func dependentLinesAreNotRootErrors() {
+        let lines = engine.evaluate(document: "fuel = 450 km + 3 h\ntotal = fuel * 2\nok = 4")
+        #expect(lines.map(\.isRootError) == [true, false, false])
+    }
+
     @Test("Model fixes may not invent numbers")
     func fixesKeepTheLineNumbers() {
         #expect(SumlineAIService.addsNoNumbers("tickets + tickets", to: "tickets + tic"))

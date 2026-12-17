@@ -27,7 +27,7 @@ Maintained by Claude. Last updated: 2026-12-17.
 
 ## Known problems
 
-See [AUDIT.md](AUDIT.md) (written before the redesign): UI test job in CI added (SUM-011) but not yet run on GitHub, unverified manual accessibility (VoiceOver, keyboard only). [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) still describes the old palette.
+See [AUDIT.md](AUDIT.md) (written before the redesign): UI test job in CI added (SUM-011) but not yet run on GitHub, unverified manual accessibility (VoiceOver, keyboard only). [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) was rewritten on the Colonna palette and components.
 
 ## Release readiness
 

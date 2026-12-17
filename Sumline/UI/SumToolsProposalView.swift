@@ -84,19 +84,22 @@ struct SumToolsProposalView: View {
 struct SumToolsChipStyle: ButtonStyle {
     let filled: Bool
     var large = false
+    /// A quiet lime wash with the variable ink, for an offer that sits in the text (the Fix chip, sheet S2 · A).
+    var tinted = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: large ? 12.5 : 11, weight: filled ? .semibold : .regular))
-            .foregroundStyle(filled ? Color(nsColor: SumlineAppearance.graphite) : SumlineAppearance.ink)
+            .foregroundStyle(filled ? Color(nsColor: SumlineAppearance.graphite)
+                : tinted ? Color(nsColor: SumlineAppearance.syntaxColor(for: .variable)) : SumlineAppearance.ink)
             .padding(.leading, large ? 12 : 8)
             .padding(.trailing, large ? 10 : 8)
             .frame(height: large ? 28 : 22)
-            .background(filled ? SumlineAppearance.mark : SumlineAppearance.sidebar,
+            .background(filled ? SumlineAppearance.mark : tinted ? SumlineAppearance.selection.opacity(0.14) : SumlineAppearance.sidebar,
                         in: RoundedRectangle(cornerRadius: large ? SumlineAppearance.Radius.medium : 6))
             .overlay(RoundedRectangle(cornerRadius: large ? SumlineAppearance.Radius.medium : 6)
-                .strokeBorder(filled ? .clear : SumlineAppearance.hairline))
+                .strokeBorder(filled || tinted ? .clear : SumlineAppearance.hairline))
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
             .contentShape(.rect(cornerRadius: SumlineAppearance.Radius.medium))
     }
