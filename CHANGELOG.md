@@ -5,6 +5,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 ## [Unreleased]
 
 ### Added
+- Settings › Behavior › Diagnostics copies the app and macOS versions, Apple Intelligence status, exchange-rate age and the number of notes for a bug report. It never includes what the notes say.
 - Drag notes into folders, reorder notes and folders, and customize their icons and colors.
 - Highlight selected text or the current line with ⇧⌘H. Highlights stay with the note.
 - Open the Mini Window with ⌃⌥N to calculate, copy a result, or open the calculation as a note.

@@ -390,6 +390,9 @@ private struct BehaviorSettings: View {
     @AppStorage(SumlineSettings.errorHighlightKey) private var errorHighlight = true
     @AppStorage(SumlineSettings.errorBarKey) private var errorBar = true
     @AppStorage(SumlineSettings.animationsKey) private var animations = true
+    @Environment(NoteStore.self) private var store
+    @Environment(CurrencyRateStore.self) private var rates
+    @State private var copiedDiagnostics = false
 
     var body: some View {
         SettingsPage {
@@ -417,6 +420,22 @@ private struct BehaviorSettings: View {
             SettingsSection(number: "3.4", title: "Motion", footer: "With Reduce Motion on in System Settings, Sumline only fades.") {
                 SettingsToggle("Animations", symbol: SettingsSymbols.motion, isOn: $animations)
             }
+            SettingsSection(number: "3.5", title: "Diagnostics",
+                            footer: "Versions, Apple Intelligence, exchange rates and how many notes you have. Never what your notes say.") {
+                SettingsRow(title: copiedDiagnostics ? "Copied" : "For a bug report", symbol: SettingsSymbols.diagnostics) {
+                    Button("Copy Diagnostic Info", action: copyDiagnostics)
+                        .buttonStyle(SumlineSecondaryButtonStyle())
+                }
+            }
         }
+    }
+
+    private func copyDiagnostics() {
+        let info = DiagnosticInfo.current(noteCount: store.notes.count, rates: rates.current,
+                                          ai: SumlineAIService().availability())
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(info.text, forType: .string)
+        copiedDiagnostics = true
+        AccessibilityNotification.Announcement(String(localized: "Diagnostic info copied")).post()
     }
 }
