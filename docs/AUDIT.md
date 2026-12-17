@@ -6,7 +6,7 @@ Severity: Critical · High · Medium · Low.
 
 | ID | Severity | Status | Area | Finding |
 |---|---|---|---|---|
-| A-001 | Medium | Confirmed | Quality | 10 Swift concurrency warnings |
+| A-001 | Medium | Resolved (2026-12-17) | Quality | 10 Swift concurrency warnings; none in the CI build of `0a9cee9` |
 | A-002 | Medium | Resolved | Robustness | No nesting-depth limit in the recursive parser (guarded by SUM-005, merged) |
 | A-003 | Medium | Confirmed | CI/Release | CI covers unit tests only (Xcode 27 runner fixed on 2026-12-04); UI test job added by SUM-011, not yet run on GitHub |
 | A-004 | Medium | Open (automated part done 2026-12-02) | Accessibility | Manual accessibility checks never done; VoiceOver and keyboard-only still open |
@@ -14,16 +14,18 @@ Severity: Critical · High · Medium · Low.
 | A-006 | Low | Confirmed | Quality | Test file name still uses the old internal name |
 | A-007 | Low | Confirmed | Accessibility | Error bar text has a fixed size |
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
-| A-010 | Low | Confirmed | Accessibility | Two template gallery text fields have no accessibility description |
-| A-011 | Low | Confirmed | Accessibility | Accent text in light mode is 4.01:1, below WCAG AA; accent/result/error have no Increase Contrast variant |
+| A-010 | Low | Resolved (2026-12-17) | Accessibility | Two template gallery text fields have no accessibility description |
+| A-011 | Low | Resolved (2026-12-17) | Accessibility | Accent text in light mode was 4.01:1 on the old palette; the redesign palette passes and has Increase Contrast variants |
 | A-012 | Low | Suspected | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
 | A-013 | Low | Suspected | UI | Template gallery list looks clipped at the left edge in a window screenshot |
+| A-017 | Low | Confirmed | Accessibility | Sidebar icon picker: VoiceOver labels and tooltips are raw SF Symbol names |
 | A-009 | Medium | Confirmed (fixed in SUM-015, in review) | Release | Release zip carried AppleDouble `._` files that break the signature when extracted with `unzip` |
 
 ## A-001 · Swift concurrency warnings
 - **Evidence:** unit-test build on 2026-11-24: `SumlineSettings.swift:46,47,49,53,56,59` (main actor–isolated static keys used from a nonisolated context) and `WaveSampleView.swift:34` (main actor–isolated `init(textView:)` called from a nonisolated context).
 - **Impact:** Errors under Swift 6 language mode; PRD Done criteria require no new Swift 6 warnings.
 - **Remediation:** Mark the keys `nonisolated static let` (they are constants) and make the `WaveSampleView` call site main-actor isolated. Codex, small task.
+- **Re-check 2026-12-17 (`0a9cee9`): Resolved.** `SumlineSettings` is a `nonisolated enum` (`UI/SumlineSettings.swift:5`). The CI build of run 50142927890 (Xcode 27.1) has no concurrency warning: its only compiler warning is the `Text + Text` deprecation in `UI/CalculatorDocumentView.swift:335`.
 
 ## A-002 · Parser recursion depth
 - **Evidence:** `Core/ExpressionParser.swift` parses parentheses and function arguments recursively (`parseExpression()` at lines 25, 180–213) with no depth guard; user-function recursion is guarded (line 229), nesting is not.
@@ -84,16 +86,25 @@ Severity: Critical · High · Medium · Low.
 ## A-010 · Gallery text fields without accessibility description
 - **Evidence (2026-12-02):** XCUI audit, type `sufficientElementDescription`: `templateSearch` TextField and "Describe a template to generate" TextField (`Templates/TemplateGalleryView.swift:64,169`) are "missing useful accessibility information".
 - **Remediation:** `.accessibilityLabel` on both fields (SUM-032).
+- **Re-check 2026-12-17 (`0a9cee9`): Resolved.** Both fields have a label: `Templates/TemplateGalleryView.swift:70` ("Search templates") and `:226` ("Describe a template to generate"). The template field rows (`:323`) take the field name as their label. In CI run 50142927890 `testAccessibilityTemplateGallery` failed only on contrast, not on element descriptions.
 
 ## A-011 · Accent color on text below WCAG AA in light mode
 - **Evidence (2026-12-02, computed with the WCAG formula):** `accentColor` light `#C15F3C` is 4.01:1 on `canvas` and 3.64:1 on `sidebar`. It colors text in `Templates/TemplateFieldsView.swift:24` (Templates back button) and `Templates/TemplatePreviewView.swift:65` (category label). The other text colors pass: result 5.14, error 5.49, secondary ink 5.15, preview 5.13 on light canvas. The XCUI contrast audit did not flag these views (it did not run on the fields view; the preview sits on the sheet background, not measured).
 - **Also:** accent, result, error, secondary ink and preview have no Increase Contrast variant, unlike syntax colors.
 - **Remediation:** SUM-032; color change needs maintainer approval.
+- **Re-check 2026-12-17 (`0a9cee9`): Resolved by the redesign palette** (`UI/SumlineAppearance.swift`), WCAG formula: `accent` light `#556004` is 6.86:1 on canvas, 6.61:1 on sidebar, 6.17:1 on paper; Increase Contrast `#3F4700` is 9.94:1. `error` 6.54:1, `inkSecondary` 7.39:1, `inkTertiary` 5.28:1 on canvas. Accent, error, ink and the ink roles now have `contrastLight`/`contrastDark` variants, and `AppearanceTests` checks the text roles in every mode.
 
 ## A-012 · Unlabeled groups and menu action (Suspected)
 - **Evidence:** audit reports Groups without description (workspace container 721×512; three 232×19 groups and the 760×520 container in the gallery), a Parent/Child mismatch with no element, and `moreActions` (SwiftUI `Menu` in the toolbar) "missing action equivalent to click".
 - **How to confirm:** VoiceOver: does `moreActions` open with VO-Space and announce "More"? Do the gallery groups announce anything useless? SwiftUI menus usually expose `AXShowMenu`, not `AXPress`, so this may be a false positive.
+- **Re-check 2026-12-17 (`0a9cee9`): still Suspected.** The UI audit now skips these on purpose, with a reason for each (`audit(_:sheet:measured:)` in `SumlineUITests/SumlineScreenshotTests.swift`): unlabeled hosting groups, the element-less parent/child issue, and `moreActions`/`organizeNotes`, which `testAccessibilityMainWindow` opens by clicking instead. What the skip cannot show is what VoiceOver says; that stays in the A-004 manual checklist.
 
 ## A-013 · Gallery list clipped at the left (Suspected)
 - **Evidence:** `gallery-light` screenshot shows section headers cut ("ersonal finance", "Vork and freelance") and icons touching the left edge.
 - **How to confirm:** open ⌘N and look; it may be how `windows.firstMatch` crops the sheet, not the real layout.
+- **Re-check 2026-12-17:** not re-checked: it needs a look at the gallery on screen or at the `gallery-*` screenshot attachments, and this pass ran without a Mac.
+
+## A-017 · Sidebar icon picker reads raw SF Symbol names
+- **Evidence (2026-12-17, read in code at `0a9cee9`):** `symbolButton` passes the symbol identifier as the title, `LocalizedStringKey(symbol)` (`UI/SidebarAppearanceEditor.swift:249`), and `cell` uses that title for `.help` and `.accessibilityLabel` (`:285-286`). VoiceOver and the tooltip therefore say `wrench.and.screwdriver`, `building.2`, `fork.knife` and so on for the 60 symbols in `SidebarSymbols.categories` (`:30-37`). Before `13c3d22` the picker had readable names ("Briefcase", "Credit Card", "Education"…), which are still in `Localizable.xcstrings` with no code using them.
+- **Impact:** VoiceOver users cannot tell the icons apart by name.
+- **Remediation:** give each symbol a short English name next to its identifier in `SidebarSymbols.categories` and use it as the title. Copy for 60 names, so the maintainer picks or approves them.
