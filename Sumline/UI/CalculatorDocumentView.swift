@@ -332,7 +332,7 @@ struct CalculatorDocumentView: View {
             HStack(spacing: 10) {
                 Image("IconTags").resizable().frame(width: 16, height: 16).foregroundStyle(SumlineAppearance.accent)
                     .accessibilityHidden(true)
-                (Text(note.title).strikethrough().foregroundStyle(SumlineAppearance.inkTertiary) + Text(" → ") + Text(titleProposal.title).bold())
+                Text("\(Text(note.title).strikethrough().foregroundStyle(SumlineAppearance.inkTertiary)) → \(Text(titleProposal.title).bold())")
                     .font(.system(size: 13))
                     .lineLimit(1)
                 if titleProposal.tags.isEmpty == false {
@@ -439,7 +439,7 @@ struct CalculatorDocumentView: View {
                 .foregroundStyle(SumlineAppearance.inkSecondary)
                 .disabled(waiting.count < 2)
                 Rectangle().fill(SumlineAppearance.hairline).frame(width: 1, height: 20)
-                (Text("total \(format(SumToolsReview.total(of: lines))) → ") + Text(format(SumToolsReview.total(of: engine.evaluate(document: preview.text)))).foregroundStyle(SumlineAppearance.accent))
+                Text("total \(format(SumToolsReview.total(of: lines))) → \(Text(format(SumToolsReview.total(of: engine.evaluate(document: preview.text)))).foregroundStyle(SumlineAppearance.accent))")
                     .font(Font(SumlineAppearance.editorFont(size: 12) as CTFont))
                     .foregroundStyle(SumlineAppearance.inkSecondary)
                 Button { self.preview = nil } label: {
