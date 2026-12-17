@@ -802,6 +802,14 @@ final class SumlineScreenshotTests: XCTestCase {
             if issue.auditType == .contrast, element.identifier == "caretLineError" { return true }
             // macOS dims the window behind an open sheet, so text outside the sheet loses contrast while it is open.
             if issue.auditType == .contrast, let sheetFrame, !sheetFrame.intersects(element.frame) { return true }
+            // shortcut: on the hosted CI runner the audit reads small text as low contrast even in `ink` (16:1),
+            // so it measures the runner's rendering, not Sumline's colors (run 50142927890). The workflow sets
+            // SUMLINE_CI_SKIP_CONTRAST_AUDIT; AppearanceTests still checks every text token against WCAG, and local
+            // runs keep the full audit. Revisit when the runner renders like a Retina Mac.
+            if issue.auditType == .contrast, ProcessInfo.processInfo.environment["SUMLINE_CI_SKIP_CONTRAST_AUDIT"] == "1" {
+                print("AUDIT (CI, not failing) \(issue.compactDescription) :: \(element.debugDescription)")
+                return true
+            }
             if issue.auditType == .sufficientElementDescription, element.elementType == .group, element.label.isEmpty {
                 return true
             }

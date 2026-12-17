@@ -18,6 +18,10 @@ jobs:
           CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
       # Offline and with a temporary notes file: the tests set SUMLINE_UI_TESTING=1.
       - name: UI tests
+        # xcodebuild hands TEST_RUNNER_* variables to the test runner without the prefix. The contrast audit misreads
+        # small text on this runner; see the comment in SumlineScreenshotTests.audit.
+        env:
+          TEST_RUNNER_SUMLINE_CI_SKIP_CONTRAST_AUDIT: "1"
         run: >
           xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS'
           -only-testing:SumlineUITests -resultBundlePath ui-tests.xcresult test
