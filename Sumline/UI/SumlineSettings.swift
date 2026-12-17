@@ -178,6 +178,8 @@ private struct GeneralSettings: View {
     @AppStorage(SumlineSettings.ppiKey) private var ppi = SumlineSettings.defaultPPI
     @AppStorage(SumlineSettings.functionLibraryKey) private var functionLibrary = ""
     @Environment(CurrencyRateStore.self) private var rates
+    @Environment(NoteStore.self) private var notes
+    @State private var copiedDiagnostics = false
 
     /// The library read as a note: reserved names and lines that aren't definitions are flagged.
     private var libraryProblems: [String] {
@@ -264,8 +266,29 @@ private struct GeneralSettings: View {
                         .foregroundStyle(SumlineAppearance.error)
                 }
             }
+            SettingsSection(number: "1.4", title: "Diagnostics") {
+                HStack(spacing: 12) {
+                    SettingsIcon(symbol: SettingsSymbols.diagnostics)
+                    Spacer()
+                    Button(copiedDiagnostics ? "Copied" : "Copy Diagnostic Info") { copyDiagnostics() }
+                        .buttonStyle(SumlineSecondaryButtonStyle())
+                        .accessibilityLabel("Copy Diagnostic Info")
+                }
+            }
         }
         .onChange(of: appearance) { SumlineSettings.apply(appearance: appearance) }
+    }
+
+    /// App and macOS versions, AI status, rates age and the number of notes. Never any note text.
+    private func copyDiagnostics() {
+        let info = DiagnosticInfo.current(rates: rates.current, noteCount: notes.notes.count, ai: SumlineAIService().availability())
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(info.report(), forType: .string)
+        copiedDiagnostics = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            copiedDiagnostics = false
+        }
     }
 
     private var displayPreview: some View {
