@@ -2,6 +2,14 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-17/18 · SUM-033…038 · Remaining work after the redesign
+- **Branches and commits:** one branch per task from `main` `0a9cee9`: SUM-033 `7793d85`, SUM-034 `5c4774b`, SUM-035 `941c3da`, SUM-036 `012ef13` + `3332946`, SUM-037 `2563cac`, SUM-038 `bbae3e4`. Merged by the maintainer into `main` (`490672e`, then fast-forward to `3332946`) and pushed on 2026-12-18 with approval.
+- **SUM-033 (CI contrast):** all 30 `SumlineScreenshotTests` pass locally in light mode; the CI artifact shows a 1x runner (1024×768 px). Maintainer approved skipping `.contrast` on 1x screens. CI run 50255645085 on `3332946` confirmed it: all 30 screenshot tests passed on the runner (2125 s). The same run failed `testEditorMenuHasWritingToolsAndServices` (SUM-036): the test skips when `CI` is set, but GitHub's `CI` is not forwarded to the XCUITest runner. Fix: `TEST_RUNNER_CI: "true"` on the UI test step, since xcodebuild forwards `TEST_RUNNER_`-prefixed variables without the prefix.
+- **Tests:** unit 187/187 (13 suites, 2 known issues); full UI suite 63 run, 62 passed, 1 skipped, 0 failed (local, `3332946`). The first UI run after the rebase stopped with the screen locked; a later run failed to start because Automation Mode needs user authentication, then passed with the maintainer present.
+- **Process notes:** two agents running screenshot tests on one Mac interfere (second Sumline window, timeouts): run UI suites one at a time. `xcodebuild` needs the sandbox disabled here (CoreSimulator, derived data).
+- **SUM-042 (2026-12-18):** catalog icon-key cleanup, commit `4756e84`, unit 187/187.
+- **Open:** SUM-039…041 (design decisions), A-012 VoiceOver check.
+
 ## 2026-12-04 · SUM-001 · First UI test run
 - **Where:** temporary workflow `.github/workflows/ui-tests.yml` on branch `claude/project-thread-m0kpjq` (commit `06d3986`, based on PR #1), runner `xcode-27`. The branch was then reset to `main` for this docs commit; the workflow is not on `main`.
 - **Result:** run 47397686675, attempt 2: 13/13 UI tests passed in 161 s (macOS 27.0.1, Xcode 27.1, ad-hoc signing). Slowest: `testCalculationUpdatesResultAndNewNoteClearsEditor` 22.1 s, `testGalleryCreatesNoteFromTemplate` 21.1 s; others 6.8–14.8 s. Attempt 1 was cancelled after 15 min: "The job was not acquired by Runner of type hosted".

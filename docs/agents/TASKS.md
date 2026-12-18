@@ -9,7 +9,7 @@ The maintainer approved the development phase on 2026-11-24. READY tasks can sta
 
 ## Summary
 
-SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth and golden tests with the Colonna redesign merge `a782dd7`).
+SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth and golden tests with the Colonna redesign merge `a782dd7`). SUM-007…012, 015, 016 and SUM-032…038 are merged into `main` and pushed on 2026-12-18 (`3332946`).
 
 | ID | Title | Owner | Prio | Status | Milestone |
 |---|---|---|---|---|---|
@@ -20,16 +20,16 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 | SUM-004 | Fix Swift concurrency warnings | Codex | P1 | DONE | M2 |
 | SUM-005 | Confirm and guard parser nesting depth | Codex | P1 | DONE | M2 |
 | SUM-006 | Golden tests for Syntax.md and PRD examples | Codex | P1 | DONE | M2 |
-| SUM-007 | Remove Italian UI string | Claude | P2 | IN_REVIEW | M2 |
-| SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | IN_REVIEW | M2 |
-| SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | IN_REVIEW | M1 |
+| SUM-007 | Remove Italian UI string | Claude | P2 | DONE | M2 |
+| SUM-008 | Replace dead "Input rapido" UI assertion; rename `numa-` temp file | Claude | P3 | DONE | M2 |
+| SUM-009 | Review open questions of the "high value" plan against code | Claude | P2 | DONE | M1 |
 | SUM-010 | Manual UX and accessibility walkthrough | Claude | P1 | IN_REVIEW | M1/M3 |
 | SUM-011 | UI tests in CI | Claude | P2 | IN_REVIEW | M4 |
-| SUM-012 | Issue and pull request templates | Claude | P2 | IN_REVIEW | M4 |
+| SUM-012 | Issue and pull request templates | Claude | P2 | DONE | M4 |
 | SUM-013 | Secret scanning and push protection | Maintainer | P2 | BACKLOG | M4 |
 | SUM-014 | README screenshots (light and dark) | Maintainer | P1 | BACKLOG | M4 |
-| SUM-015 | Reproducible release build from a clean clone | Claude | P1 | IN_REVIEW | M5 |
-| SUM-016 | Versioning, tag and release notes plan | Claude | P1 | IN_REVIEW | M5 |
+| SUM-015 | Reproducible release build from a clean clone | Claude | P1 | DONE | M5 |
+| SUM-016 | Versioning, tag and release notes plan | Claude | P1 | DONE | M5 |
 | SUM-017 | Announcement drafts and issue-triage process | Claude | P2 | BACKLOG | M6 |
 | SUM-018 | Final security and UX review before release | Claude | P1 | BACKLOG | M5 |
 | SUM-019 | Real-world testing on a clean Mac account | Maintainer | P1 | BACKLOG | M5 |
@@ -39,7 +39,17 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 | SUM-023 | Long-term roadmap proposal | Claude | P3 | BACKLOG | M6 |
 | SUM-030 | Decide and implement error-bar text scaling | Claude/Codex | P3 | BACKLOG | M3 |
 | SUM-031 | Differentiation review versus Numi | Claude | P2 | BACKLOG | M3 |
-| SUM-032 | Fix confirmed accessibility findings A-010, A-011 | Claude/Codex | P2 | READY | M3 |
+| SUM-032 | Fix confirmed accessibility findings A-010, A-011 | Claude/Codex | P2 | DONE | M3 |
+| SUM-033 | Light-theme contrast audit failures in CI | Claude | P0 | DONE | M4 |
+| SUM-034 | Re-check pre-redesign audit entries | Claude | P2 | DONE | M3 |
+| SUM-035 | Replace deprecated `Text + Text` | Claude | P3 | DONE | M2 |
+| SUM-036 | Redesign leftovers (Fix chip, editor lock, Show which, editor menu, DESIGN_SYSTEM.md) | Claude | P1 | DONE | M2 |
+| SUM-037 | Sync the String Catalog with the redesign | Claude | P2 | DONE | M2 |
+| SUM-038 | Copy Diagnostic Info in Settings | Claude | P2 | DONE | M3 |
+| SUM-042 | Remove unused icon-name keys and add readable symbol names to the String Catalog | Claude | P3 | DONE | M2 |
+| SUM-039 | "Fix This Line" and "SumTools…" editor menu items (board S2 · A) | Claude | P3 | BACKLOG | M2 |
+| SUM-040 | Unify the two fix entry points (Fix chip vs error bar sheet) | Claude | P3 | BACKLOG | M2 |
+| SUM-041 | Fix chip anchoring versus board S2 · A | Claude | P3 | BACKLOG | M2 |
 
 ## Details
 
@@ -193,3 +203,47 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 - **Owner:** Claude or Codex · **Reviewer:** Maintainer · **Findings:** A-010, A-011
 - **Description:** Accessibility labels for the two gallery text fields; accent-colored text to at least 4.5:1 (color choice approved by the maintainer first).
 - **Acceptance:** Audit reports no description issue for the fields; every accent text ≥ 4.5:1; tests pass.
+- **2026-12-18 (Claude) · DONE:** Re-check (SUM-034) found both already resolved by the redesign: gallery fields labelled (`Templates/TemplateGalleryView.swift:70`, `:226`); light accent `#556004` measures 6.86:1 on the canvas. See AUDIT.md "Re-check 2026-12-17".
+
+### SUM-033 · Light-theme contrast audit failures in CI
+- **Owner:** Claude · **Reviewer:** Maintainer · **Status:** DONE
+- **Description:** Run 50142927890 failed 14 `SumlineScreenshotTests` with "Contrast failed" on small grey captions in light mode. Locally (2x) all 30 pass with `-appearance light`.
+- **Cause (Confirmed):** the hosted runner screen is 1x (1024×768 px artifact screenshots); anti-aliasing lightens small text below the audit threshold. Backgrounds are opaque and the text uses `inkSecondary`/`inkTertiary` tokens directly.
+- **Fix (approved by the maintainer):** `audit()` excludes `.contrast` when `backingScaleFactor < 2`; `AppearanceTests` still measures every token pair. Commit `7793d85`. Trade-off: contrast is not audited on non-Retina screens.
+
+### SUM-034 · Re-check pre-redesign audit entries
+- **Owner:** Claude · **Status:** DONE · commit `5c4774b`
+- **Result:** A-001, A-010, A-011, A-013 resolved with evidence; A-012 stays Suspected until a VoiceOver check (part of SUM-010).
+
+### SUM-035 · Replace deprecated `Text + Text`
+- **Owner:** Claude · **Status:** DONE · commit `941c3da`
+- **Result:** two lines in `CalculatorDocumentView.swift` use `Text` interpolation; build has 0 warnings. Visual check by isolated `ImageRenderer` renders (byte-identical), not by an app screenshot.
+
+### SUM-036 · Redesign leftovers
+- **Owner:** Claude · **Status:** DONE · commits `012ef13`, `3332946`
+- **Result:** Fix chip on the active error line; editor locked while SumTools works (Esc stops it); "Show which" marks the lines whose result would change and the message gives the count; editor context menu adds Writing Tools and Services (submenus capped at 340 pt after a crash with a long Services menu); DESIGN_SYSTEM.md rewritten from `SumlineAppearance.swift`.
+- **Open:** SUM-039, SUM-040, SUM-041.
+
+### SUM-037 · Sync the String Catalog with the redesign
+- **Owner:** Claude · **Status:** DONE · commit `2563cac`
+- **Result:** 105 keys added, 15 removed after a repository-wide grep for each.
+
+### SUM-038 · Copy Diagnostic Info in Settings
+- **Owner:** Claude · **Status:** DONE · commit `bbae3e4`
+- **Result:** General › Diagnostics copies app and macOS version, AI status, ECB reference date of the rates and note count; never note text. Placement and rates date confirmed by the maintainer.
+
+### SUM-039 · "Fix This Line" and "SumTools…" editor menu items
+- **Owner:** Claude · **Status:** BACKLOG
+- **Description:** Board S2 · A shows both items in the editor context menu; not built. Needs a decision on what "SumTools…" opens.
+
+### SUM-040 · Unify the two fix entry points
+- **Owner:** Claude · **Status:** BACKLOG
+- **Description:** The Fix chip goes straight to review; the error bar still opens the older "Suggested Fix" sheet. Decide which behavior wins.
+
+### SUM-041 · Fix chip anchoring
+- **Owner:** Claude · **Status:** BACKLOG
+- **Description:** The chip is anchored to the result column's leading edge, not at the board's fixed offset, so its distance from the error message varies. Decide the anchor before making it pixel-identical.
+
+### SUM-042 · String Catalog icon-name cleanup
+- **Owner:** Claude · **Status:** DONE · commit `4756e84`
+- **Result:** 13 capitalized icon-name keys removed (no literal use anywhere; last use dropped in `13c3d22`); 60 lowercase SF Symbol keys used by `LocalizedStringKey(symbol)` in `SidebarAppearanceEditor.swift:249` added with readable English values, so tooltips and VoiceOver no longer read raw symbol names. Unit 187/187. Names such as "Tools", "Dining", "Coffee", "Pet", "Music", "Sports", "Running" are interpretations of the symbol names.

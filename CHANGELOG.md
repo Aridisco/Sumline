@@ -47,6 +47,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Obvious fixes work without AI and replace the broken line (2026-11-03).
 
 ### Fixed
+- Sidebar icon choices show and announce readable names such as "Credit Card" instead of symbol names such as "creditcard".
 - Sidebar and document toolbar controls keep their position when the panels open and close.
 - The active editor line rounds only at the left, and the text selection is centered on the glyphs.
 - In light mode, a SumTools tile you press now shows a dark accent border instead of a faint lime one.
