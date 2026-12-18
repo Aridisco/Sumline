@@ -16,7 +16,7 @@ Severity: Critical · High · Medium · Low.
 | A-008 | Low | Confirmed | Docs | README does not describe features added since 2026-11-05 and has no screenshots |
 | A-010 | Low | Resolved | Accessibility | Two template gallery text fields have no accessibility description |
 | A-011 | Low | Resolved | Accessibility | Accent text in light mode was 4.01:1 on the old palette; the current palette passes (6.86:1) and has Increase Contrast variants |
-| A-012 | Low | Suspected (re-checked 2026-12-17, still needs VoiceOver) | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
+| A-012 | Low | Resolved (2026-12-18; spoken VoiceOver not listened to) | Accessibility | Unlabeled groups and a `moreActions` menu without a press action in the audit |
 | A-013 | Low | Resolved (obsolete) | UI | Template gallery list clipped at the left edge; the list no longer exists after the redesign |
 | A-009 | Medium | Confirmed (fixed in SUM-015, in review) | Release | Release zip carried AppleDouble `._` files that break the signature when extracted with `unzip` |
 
@@ -90,7 +90,7 @@ Severity: Critical · High · Medium · Low.
 - **Also:** accent, result, error, secondary ink and preview have no Increase Contrast variant, unlike syntax colors.
 - **Remediation:** SUM-032; color change needs maintainer approval.
 
-## A-012 · Unlabeled groups and menu action (Suspected)
+## A-012 · Unlabeled groups and menu action (Resolved 2026-12-18)
 - **Evidence:** audit reports Groups without description (workspace container 721×512; three 232×19 groups and the 760×520 container in the gallery), a Parent/Child mismatch with no element, and `moreActions` (SwiftUI `Menu` in the toolbar) "missing action equivalent to click".
 - **How to confirm:** VoiceOver: does `moreActions` open with VO-Space and announce "More"? Do the gallery groups announce anything useless? SwiftUI menus usually expose `AXShowMenu`, not `AXPress`, so this may be a false positive.
 
@@ -104,3 +104,9 @@ Severity: Critical · High · Medium · Low.
 - **A-011 · Resolved.** Recomputed with the WCAG formula from `SumlineAppearance.swift:35,54` (`accentTone` light `#556004`, Increase Contrast `#3F4700`): light 6.86:1 on canvas, 6.61:1 on sidebar, 6.17:1 on `#F3F3F1` (paper, sidebar with Increase Contrast); Increase Contrast 9.94 / 9.57 / 8.95. Dark `#C3EC2F`: 13.95 on canvas, 12.51 on sidebar. Error light 6.54 / 6.29, secondary ink light 7.39 / 7.11. Accent, error and ink tones now have `contrastLight`/`contrastDark` variants (`SumlineAppearance.swift:35-57`), and `AppearanceTests` measures the four modes. The two views named in the original finding (`TemplateFieldsView`, `TemplatePreviewView`) no longer exist.
 - **A-012 · Still Suspected.** `moreActions` is still a SwiftUI `Menu` with `.menuStyle(.button)` (`CalculatorWorkspaceView.swift:322-328`), labeled "More". Not confirmable without VoiceOver; the gallery container now has `.accessibilityElement(children: .contain)` with the label "Templates" (`TemplateGalleryView.swift:137-138`) and the preview has "Preview" (`:312-313`), so the original unlabeled groups changed. Needs a manual VoiceOver pass (A-004).
 - **A-013 · Resolved (obsolete).** The gallery is now a `LazyVGrid` of mini receipts (`TemplateGalleryView.swift:132`) with horizontal padding 12-20 pt; the section-header list in the screenshot is gone. Not re-screenshotted.
+
+## Re-check 2026-12-18 · A-012 on the live accessibility tree
+- **Method:** temporary unit tests inside the app host (deleted afterwards) walked the accessibility nodes of the real window and of `TemplateGalleryView` hosted offscreen. The screen was locked and Automation Mode needs the maintainer's authentication, so XCUI and an external `AXUIElement` client could not be used (the external client saw the app but no window).
+- **`moreActions`:** role `AXMenuButton` ("menu button"), identifier `moreActions`, `AXTitle` "More", `AXHelp` "More". `AXDescription` is empty, unlike `newCalculation` ("New Calculation") and `sumTools` ("SumTools"); an explicit `.accessibilityLabel("More")` on the `Menu` did not change that, because SwiftUI exposes a menu button's name as its title. The node responds to `accessibilityPerformPress` and `accessibilityPerformShowMenu`, as the two buttons beside it do. The action names were not listed one by one (the call returned an empty list for every SwiftUI node, buttons included). Menu opening and its labelled items rest on `SumlineScreenshotTests`/`SumlineUITests.testContextualActionsReplaceTheRemovedCommandBar`, which clicks `moreActions` and finds "Import Receipt or Document…" (last run before 2026-12-18; not re-run today).
+- **Template gallery:** no unlabeled group. The tree is the window container (1000×700, the hosting view), the search field "Search templates", four category buttons labelled with name and count ("All, 14", …), the heading "New from template", the group "Templates" holding 14 buttons labelled with each template's name, the field "Describe a template to generate", the group "Preview", and Cancel / "Create Blank Note".
+- **Verdict:** the original findings do not reproduce. Not done: listening to VoiceOver speak "More, menu button" and walking the gallery by ear (A-004 stays open for that).

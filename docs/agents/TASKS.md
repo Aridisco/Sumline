@@ -47,9 +47,9 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 | SUM-037 | Sync the String Catalog with the redesign | Claude | P2 | DONE | M2 |
 | SUM-038 | Copy Diagnostic Info in Settings | Claude | P2 | DONE | M3 |
 | SUM-042 | Remove unused icon-name keys and add readable symbol names to the String Catalog | Claude | P3 | DONE | M2 |
-| SUM-039 | "Fix This Line" and "SumTools…" editor menu items (board S2 · A) | Claude | P3 | BACKLOG | M2 |
-| SUM-040 | Unify the two fix entry points (Fix chip vs error bar sheet) | Claude | P3 | BACKLOG | M2 |
-| SUM-041 | Fix chip anchoring versus board S2 · A | Claude | P3 | BACKLOG | M2 |
+| SUM-039 | "Fix This Line" and "SumTools…" editor menu items (board S2 · A) | Claude | P3 | DONE | M2 |
+| SUM-040 | Unify the two fix entry points (Fix chip vs error bar sheet) | Claude | P3 | DONE | M2 |
+| SUM-041 | Fix chip anchoring versus board S2 · A | Claude | P3 | DONE | M2 |
 
 ## Details
 
@@ -213,7 +213,7 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 
 ### SUM-034 · Re-check pre-redesign audit entries
 - **Owner:** Claude · **Status:** DONE · commit `5c4774b`
-- **Result:** A-001, A-010, A-011, A-013 resolved with evidence; A-012 stays Suspected until a VoiceOver check (part of SUM-010).
+- **Result:** A-001, A-010, A-011, A-013 resolved with evidence; A-012 stays Suspected until a VoiceOver check (part of SUM-010); resolved on 2026-12-18 from the live accessibility tree (see AUDIT.md).
 
 ### SUM-035 · Replace deprecated `Text + Text`
 - **Owner:** Claude · **Status:** DONE · commit `941c3da`
@@ -222,7 +222,7 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 ### SUM-036 · Redesign leftovers
 - **Owner:** Claude · **Status:** DONE · commits `012ef13`, `3332946`
 - **Result:** Fix chip on the active error line; editor locked while SumTools works (Esc stops it); "Show which" marks the lines whose result would change and the message gives the count; editor context menu adds Writing Tools and Services (submenus capped at 340 pt after a crash with a long Services menu); DESIGN_SYSTEM.md rewritten from `SumlineAppearance.swift`.
-- **Open:** SUM-039, SUM-040, SUM-041.
+- **Open:** none (SUM-039, SUM-040, SUM-041 done on 2026-12-18).
 
 ### SUM-037 · Sync the String Catalog with the redesign
 - **Owner:** Claude · **Status:** DONE · commit `2563cac`
@@ -234,15 +234,25 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 
 ### SUM-039 · "Fix This Line" and "SumTools…" editor menu items
 - **Owner:** Claude · **Status:** BACKLOG
-- **Description:** Board S2 · A shows both items in the editor context menu; not built. Needs a decision on what "SumTools…" opens.
+- **Owner:** Claude · **Status:** DONE · commit `cdfe4a1` (branch `claude/sum-039-041-fix-entry-points`)
+- **Decision (maintainer, 2026-12-18):** both items as on board S2 · A. "SumTools…" opens the panel, as ⌘J does (`openSumTools`). "Fix This Line" is the chip's action, shown only when the line under the pointer is an error of its own and SumTools is idle.
+- **Result:** the editor menu starts with Fix This Line (⌘↩) and SumTools… (⌘J), a separator, then the existing items (`GhostTextEditor.swift`, `PredictiveTextView.menu(for:)`). The line is the one under the pointer, not the caret. Strings: "Fix This Line" added; "SumTools…" already existed.
+- **Verified:** build, unit 187/187, 0 new warnings. `testEditorMenuOffersFixThisLineOnlyOnAnErrorLine` written but **not run**: UI tests cannot start while the maintainer is away (Automation Mode needs authentication; screen locked). CI will run it after the push.
 
 ### SUM-040 · Unify the two fix entry points
 - **Owner:** Claude · **Status:** BACKLOG
-- **Description:** The Fix chip goes straight to review; the error bar still opens the older "Suggested Fix" sheet. Decide which behavior wins.
+- **Owner:** Claude · **Status:** DONE · commit `cdfe4a1`
+- **Decision (maintainer, 2026-12-18):** the chip's behavior wins. The error bar's "Fix with SumTools" calls the chip's `onFixLine(caretLine)`: that line alone, straight into review, the "Suggested Fix" sheet only when neither rules nor the model find a fix, the panel's error card if the job fails. The button shows only where the chip would (a root error line, no proposal under review) and dims while SumTools works; one predicate (`isFixable`/`canFix`) serves chip, bar and menu.
+- **Result:** `testFixWithSumToolsOnlyFollowsTheActiveError` now expects the review (`applyProposal`) instead of the sheet. Nothing became dead code: `correct` is still the fallback.
+- **Left as is (flag):** the error message in the results column (`correct-<line>`, tooltip "Click to suggest a fix") still opens the "Suggested Fix" sheet directly: a third door with the older behavior. Not part of the brief; one line in `ResultLineView`/`CalculatorDocumentView` to unify if wanted.
 
 ### SUM-041 · Fix chip anchoring
 - **Owner:** Claude · **Status:** BACKLOG
-- **Description:** The chip is anchored to the result column's leading edge, not at the board's fixed offset, so its distance from the error message varies. Decide the anchor before making it pixel-identical.
+- **Owner:** Claude · **Status:** DONE · commit `7c67f48`
+- **Board spec (S2 · A):** the chip is `position:absolute; right:150px; top:3px` in the error row, which sits 6 px inside a 640 px window: its right edge is 156 pt from the window's right edge, whatever the message says.
+- **Decision:** keep that 156 pt anchor from the editor row's right edge; move the chip left, never right, only when the message and its icon plus 12 pt would reach it, or when it would enter the results column (`fixChipDistance`, documented in `DESIGN_SYSTEM.md`).
+- **Evidence:** snapshots of the document view rendered offscreen at 640 pt (screen locked, so no app-window screenshot): with a short message the chip's right edge is 156 pt from the right edge, to the pixel of the board's render (`confronto/SUM-041-anchor-app-over-board.png`: app row above, board row below). The anchor proof used a temporarily emptied message, because the app's own messages ("Unknown variable: x", 143 pt at 12.75 pt with the icon) are wider than the board's 11 px "unknown unit “euro”" (104 pt): with them the chip sits 173 pt from the edge, 12 pt clear of the message. Also checked at 420 and 900 pt and with a truncated message (chip stops 12 pt before the column). Chip size matches the board within 1 pt.
+- **Not verified:** the same position in the real window (toolbar, sidebar, inspector); light mode.
 
 ### SUM-042 · String Catalog icon-name cleanup
 - **Owner:** Claude · **Status:** DONE · commit `4756e84`

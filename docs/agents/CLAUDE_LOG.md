@@ -2,6 +2,13 @@
 
 Owned by Claude: audits, architectural decisions, review findings, documentation changes and recommendations. Newest entry first.
 
+## 2026-12-18 · SUM-039/040/041 · Fix entry points, editor menu, chip anchor · A-012
+- **Branch / commits:** `claude/sum-039-041-fix-entry-points`: `cdfe4a1` (SUM-040, SUM-039), `7c67f48` (SUM-041), then the docs commit.
+- **Changed:** the error bar's button calls the Fix chip's action; the editor menu gains Fix This Line and SumTools…; the chip is anchored at the board's 156 pt offset and yields to long messages and the results column. DESIGN_SYSTEM.md, Changelog, TASKS, AUDIT updated.
+- **Verified:** unit 187/187, 0 new warnings, UI test target builds. Chip position by offscreen renders of the document view against a render of board S2 · A (Chrome headless). A-012 by walking the accessibility nodes in-process (verdict in AUDIT.md).
+- **Not verified:** UI tests (Automation Mode needs the maintainer; the screen was locked), so the new and the changed UI test have never run; the menu on screen; the chip in the real window and in light mode; spoken VoiceOver.
+- **Open:** the results-column error message still opens the "Suggested Fix" sheet (see SUM-040).
+
 ## 2026-12-17/18 · SUM-033…038 · Remaining work after the redesign
 - **Branches and commits:** one branch per task from `main` `0a9cee9`: SUM-033 `7793d85`, SUM-034 `5c4774b`, SUM-035 `941c3da`, SUM-036 `012ef13` + `3332946`, SUM-037 `2563cac`, SUM-038 `bbae3e4`. Merged by the maintainer into `main` (`490672e`, then fast-forward to `3332946`) and pushed on 2026-12-18 with approval.
 - **SUM-033 (CI contrast):** all 30 `SumlineScreenshotTests` pass locally in light mode; the CI artifact shows a 1x runner (1024×768 px). Maintainer approved skipping `.contrast` on 1x screens. CI run 50255645085 on `3332946` confirmed it: all 30 screenshot tests passed on the runner (2125 s). The same run failed `testEditorMenuHasWritingToolsAndServices` (SUM-036): the test skips when `CI` is set, but GitHub's `CI` is not forwarded to the XCUITest runner. Fix: `TEST_RUNNER_CI: "true"` on the UI test step, since xcodebuild forwards `TEST_RUNNER_`-prefixed variables without the prefix.

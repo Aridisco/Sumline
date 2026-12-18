@@ -27,7 +27,7 @@ Maintained by Claude. Last updated: 2026-12-18.
 
 ## Known problems
 
-See [AUDIT.md](AUDIT.md) (pre-redesign entries re-checked on 2026-12-17): manual accessibility (VoiceOver, keyboard only) still unverified, A-012 Suspected. The contrast audit is skipped on 1x screens such as the CI runner (SUM-033). Open design items: SUM-039…041. [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) matches `SumlineAppearance.swift`.
+See [AUDIT.md](AUDIT.md) (pre-redesign entries re-checked on 2026-12-17): manual accessibility (VoiceOver, keyboard only) still unverified, A-012 Resolved on 2026-12-18 from the live accessibility tree (spoken VoiceOver not listened to). The contrast audit is skipped on 1x screens such as the CI runner (SUM-033). SUM-039…041 (editor menu items, one Fix behavior, chip anchor) are done. [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) matches `SumlineAppearance.swift`.
 
 ## Release readiness
 
