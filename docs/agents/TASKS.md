@@ -233,21 +233,18 @@ SUM-003…006 are merged into `main` (CI fix in PR #1; warnings, parser depth an
 - **Result:** General › Diagnostics copies app and macOS version, AI status, ECB reference date of the rates and note count; never note text. Placement and rates date confirmed by the maintainer.
 
 ### SUM-039 · "Fix This Line" and "SumTools…" editor menu items
-- **Owner:** Claude · **Status:** BACKLOG
 - **Owner:** Claude · **Status:** DONE · commit `cdfe4a1` (branch `claude/sum-039-041-fix-entry-points`)
-- **Decision (maintainer, 2026-12-18):** both items as on board S2 · A. "SumTools…" opens the panel, as ⌘J does (`openSumTools`). "Fix This Line" is the chip's action, shown only when the line under the pointer is an error of its own and SumTools is idle.
+- **Decision (Claude, delegated by the maintainer, 2026-12-18):** both items as on board S2 · A. "SumTools…" opens the panel, as ⌘J does (`openSumTools`). "Fix This Line" is the chip's action, shown only when the line under the pointer is an error of its own and SumTools is idle.
 - **Result:** the editor menu starts with Fix This Line (⌘↩) and SumTools… (⌘J), a separator, then the existing items (`GhostTextEditor.swift`, `PredictiveTextView.menu(for:)`). The line is the one under the pointer, not the caret. Strings: "Fix This Line" added; "SumTools…" already existed.
 - **Verified:** build, unit 187/187, 0 new warnings. `testEditorMenuOffersFixThisLineOnlyOnAnErrorLine` written but **not run**: UI tests cannot start while the maintainer is away (Automation Mode needs authentication; screen locked). CI will run it after the push.
 
 ### SUM-040 · Unify the two fix entry points
-- **Owner:** Claude · **Status:** BACKLOG
 - **Owner:** Claude · **Status:** DONE · commit `cdfe4a1`
-- **Decision (maintainer, 2026-12-18):** the chip's behavior wins. The error bar's "Fix with SumTools" calls the chip's `onFixLine(caretLine)`: that line alone, straight into review, the "Suggested Fix" sheet only when neither rules nor the model find a fix, the panel's error card if the job fails. The button shows only where the chip would (a root error line, no proposal under review) and dims while SumTools works; one predicate (`isFixable`/`canFix`) serves chip, bar and menu.
+- **Decision (Claude, delegated by the maintainer, 2026-12-18):** the chip's behavior wins. The error bar's "Fix with SumTools" calls the chip's `onFixLine(caretLine)`: that line alone, straight into review, the "Suggested Fix" sheet only when neither rules nor the model find a fix, the panel's error card if the job fails. The button shows only where the chip would (a root error line, no proposal under review) and dims while SumTools works; one predicate (`isFixable`/`canFix`) serves chip, bar and menu.
 - **Result:** `testFixWithSumToolsOnlyFollowsTheActiveError` now expects the review (`applyProposal`) instead of the sheet. Nothing became dead code: `correct` is still the fallback.
-- **Left as is (flag):** the error message in the results column (`correct-<line>`, tooltip "Click to suggest a fix") still opens the "Suggested Fix" sheet directly: a third door with the older behavior. Not part of the brief; one line in `ResultLineView`/`CalculatorDocumentView` to unify if wanted.
+- **Third entry point (2026-12-18):** the error message in the results column (`correct-<line>`) now takes the same path when the chip could fix that line; it keeps the "Suggested Fix" sheet only for lines the chip cannot fix (dependent errors, SumTools busy).
 
 ### SUM-041 · Fix chip anchoring
-- **Owner:** Claude · **Status:** BACKLOG
 - **Owner:** Claude · **Status:** DONE · commit `7c67f48`
 - **Board spec (S2 · A):** the chip is `position:absolute; right:150px; top:3px` in the error row, which sits 6 px inside a 640 px window: its right edge is 156 pt from the window's right edge, whatever the message says.
 - **Decision:** keep that 156 pt anchor from the editor row's right edge; move the chip left, never right, only when the message and its icon plus 12 pt would reach it, or when it would enter the results column (`fixChipDistance`, documented in `DESIGN_SYSTEM.md`).

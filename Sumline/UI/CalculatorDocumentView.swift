@@ -191,7 +191,8 @@ struct CalculatorDocumentView: View {
                 lines: displayedLines,
                 lineFrames: lineFrames,
                 onExplain: { line in onExplain(line, text, lines) },
-                onCorrect: { line in onCorrect(line, text, lines) },
+                // Same path as the Fix chip and the error bar (SUM-040); the sheet stays for lines the chip cannot fix.
+                onCorrect: { line in canFix(line: line.id) ? onFixLine(line.id) : onCorrect(line, text, lines) },
                 copiedLine: copiedLine,
                 onCopy: copyResult
             )
