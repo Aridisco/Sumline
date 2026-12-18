@@ -204,7 +204,7 @@ struct CalculatorDocumentView: View {
             markedBands(editorInset: editorInset)
         }
         .onChange(of: markedLines) { announceMarkedLines() }
-        .overlay(alignment: .topLeading) { fixChip(trailingEdge: geometry.size.width - resultsWidth) }
+        .overlay(alignment: .topLeading) { fixChip(rowWidth: geometry.size.width, resultsWidth: resultsWidth) }
         .overlay(alignment: .bottom) { reviewBar }
         .overlay(alignment: .bottom) { appliedToast }
         .overlay(alignment: .topLeading) { titlePreview(editorInset: editorInset) }
@@ -455,11 +455,32 @@ struct CalculatorDocumentView: View {
     /// Fixable, and no SumTools tool is working (the chip and the menu item are hidden meanwhile, the bar's button dims).
     private func canFix(line index: Int) -> Bool { isLocked == false && isFixable(line: index) }
 
-    /// The caret's line is an error of its own: Fix, with its key, just left of the results column (sheet S2 · A).
+    /// Where the Fix chip ends, counted from the editor row's right edge (sheet S2 · A).
+    /// The board sets the chip at `right: 150px` of an error row that sits 6 px inside a 640 px window, so its right edge
+    /// is 156 pt from the window's right edge whatever the message says: that is the anchor. Two things can move it left,
+    /// never right: the message, whose own start (the column's inner padding, the message and its warning icon) plus
+    /// `Self.fixChipGap` must stay clear of the chip; and the results column, which the chip never enters.
+    /// The anchor wins for a message of about 125 pt or less (the board's own is 11 px and short; the app sets messages at
+    /// 0.85 × the editor size, with an icon), so at the board's 640 pt window the chip lands where the board puts it.
+    private func fixChipDistance(message: String, resultsWidth: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: fontSize * 0.85)
+        let icon = fontSize * 0.85 + 10
+        let messageWidth = ceil((message as NSString).size(withAttributes: [.font: font]).width) + icon
+        let clearOfMessage = 18 + messageWidth + Self.fixChipGap
+        return min(max(Self.fixChipAnchor, clearOfMessage), resultsWidth + 12)
+    }
+
+    /// 150 px of `right` plus the row's 6 px of container padding on the board.
+    private static let fixChipAnchor: CGFloat = 156
+    /// The least air between the chip and the message; the board has 31 pt at its own message, so it never decides there.
+    private static let fixChipGap: CGFloat = 12
+
+    /// The caret's line is an error of its own: Fix, with its key, left of the results column (sheet S2 · A).
     @ViewBuilder
-    private func fixChip(trailingEdge: CGFloat) -> some View {
+    private func fixChip(rowWidth: CGFloat, resultsWidth: CGFloat) -> some View {
         if canFix(line: caretLine), lineFrames.indices.contains(caretLine) {
             let (y, height) = band(at: caretLine)
+            let distance = fixChipDistance(message: lines[caretLine].message ?? "", resultsWidth: resultsWidth)
             Button { onFixLine(caretLine) } label: {
                 HStack(spacing: 5) {
                     Image("IconFix").resizable().frame(width: 12, height: 12)
@@ -479,7 +500,7 @@ struct CalculatorDocumentView: View {
             .accessibilityIdentifier("fixLine")
             .help("Fix this line (⌘↩)")
             .fixedSize()
-            .frame(width: max(0, trailingEdge - 12), height: 22, alignment: .trailing)
+            .frame(width: max(0, rowWidth - distance), height: 22, alignment: .trailing)
             .offset(y: y + (height - 22) / 2)
             .transition(.opacity)
         }
