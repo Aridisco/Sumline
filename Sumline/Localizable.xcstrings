@@ -1413,6 +1413,9 @@
     "Fix line %lld with SumTools" : {
       "comment" : "VoiceOver label of the Fix chip on an error line."
     },
+    "Fix This Line" : {
+      "comment" : "Editor context menu item that repairs the error line under the pointer with SumTools."
+    },
     "Fix this line (⌘↩)" : {
       "comment" : "Tooltip of the Fix chip on an error line."
     },

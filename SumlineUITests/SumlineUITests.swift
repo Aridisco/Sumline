@@ -321,6 +321,7 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(text.contains("Result: 60"), text)
     }
 
+    /// The error bar's button is the chip's twin: it repairs the active error line alone, straight into review.
     @MainActor
     func testFixWithSumToolsOnlyFollowsTheActiveError() {
         let app = launchApp(arguments: ["-aiEnabled", "NO", "-errorBar", "YES"])
@@ -328,18 +329,53 @@ final class SumlineUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
         editor.click()
         editor.typeKey("a", modifierFlags: .command)
-        editor.typeText("tickets = 10 EUR\nfuel = tic * 2\n// End")
+        editor.typeText("tickets = 10 EUR\nfuel = tic * 2\nbroken = 5 +\n// End")
         let fix = app.buttons["Fix with SumTools"]
         XCTAssertFalse(fix.exists)
         editor.typeKey(.upArrow, modifierFlags: [])
+        editor.typeKey(.upArrow, modifierFlags: [])
         XCTAssertTrue(fix.waitForExistence(timeout: 3))
         fix.click()
-        let replace = app.buttons["Replace Line"]
-        XCTAssertTrue(replace.waitForExistence(timeout: 5))
-        XCTAssertTrue((editor.value as? String ?? "").contains("fuel = tic * 2"))
-        replace.click()
-        let corrected = NSPredicate { _, _ in (editor.value as? String ?? "").contains("fuel = tickets * 2") }
+        let apply = app.buttons["applyProposal"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        apply.click()
+        let corrected = NSPredicate { _, _ in (editor.value as? String ?? "") == "tickets = 10 EUR\nfuel = tickets * 2\nbroken = 5 +\n// End" }
         wait(for: [expectation(for: corrected, evaluatedWith: nil)], timeout: 3)
+    }
+
+    /// Sheet S2 · A: right-click on an error line offers Fix This Line (that line alone, into review) and SumTools…;
+    /// on a line that is not an error only SumTools… is there.
+    @MainActor
+    func testEditorMenuOffersFixThisLineOnlyOnAnErrorLine() {
+        let app = launchApp(arguments: ["-aiEnabled", "NO"])
+        let editor = app.textViews["Calculation editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeText("tickets = 10 EUR\nfuel = tic * 2\nbroken = 5 +")
+        let menu = app.descendants(matching: .any)["sumlineMenu"].firstMatch
+        // Rows are 32 pt apart under a 26 pt top inset.
+        func line(_ number: Int) -> XCUICoordinate {
+            editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 160, dy: 26 + 32 * CGFloat(number - 1) + 16))
+        }
+        // The first line is fine: no Fix, but the panel is one row away.
+        line(1).rightClick()
+        XCTAssertTrue(menu.buttons["SumTools…"].waitForExistence(timeout: 3))
+        XCTAssertFalse(menu.buttons["Fix This Line"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        // The second line is an error: Fix This Line repairs it alone.
+        line(2).rightClick()
+        let fix = menu.buttons["Fix This Line"]
+        XCTAssertTrue(fix.waitForExistence(timeout: 3))
+        fix.click()
+        XCTAssertTrue(app.buttons["applyProposal"].waitForExistence(timeout: 5))
+        app.buttons["applyProposal"].click()
+        let corrected = NSPredicate { _, _ in (editor.value as? String ?? "") == "tickets = 10 EUR\nfuel = tickets * 2\nbroken = 5 +" }
+        wait(for: [expectation(for: corrected, evaluatedWith: nil)], timeout: 3)
+        // SumTools… opens the panel, as ⌘J does.
+        line(1).rightClick()
+        menu.buttons["SumTools…"].click()
+        XCTAssertTrue(app.descendants(matching: .any)["sumToolsPanel"].firstMatch.waitForExistence(timeout: 3))
     }
 
     /// Sheet S2 · A: the chip sits on the caret's error line only and repairs that line alone, ⌘↩ included.

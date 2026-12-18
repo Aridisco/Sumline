@@ -20,6 +20,10 @@ struct GhostTextEditor: NSViewRepresentable {
     /// A SumTools tool is working: the note stays readable and selectable but cannot be edited (sheet S3 · E). Esc stops it.
     var isLocked = false
     var onStopWork: () -> Void = {}
+    /// The editor menu's SumTools rows (sheet S2 · A): whether Fix applies to a line (from 0), Fix on it, and the panel.
+    var canFixLine: (Int) -> Bool = { _ in false }
+    var onFixLine: (Int) -> Void = { _ in }
+    var onOpenSumTools: () -> Void = {}
     let onTextChanged: (String) -> Void
     let onEligiblePause: (String) -> Void
     let onGhostDismissed: () -> Void
@@ -74,6 +78,9 @@ struct GhostTextEditor: NSViewRepresentable {
         textView.onApplyPreview = { [weak coordinator = context.coordinator] in coordinator?.applyPreview() }
         textView.onDiscardPreview = { [weak coordinator = context.coordinator] in coordinator?.parent.onPreviewDiscarded() }
         textView.onStopWork = { [weak coordinator = context.coordinator] in coordinator?.parent.onStopWork() }
+        textView.canFixLine = { [weak coordinator = context.coordinator] in coordinator?.parent.canFixLine($0) ?? false }
+        textView.onFixLine = { [weak coordinator = context.coordinator] in coordinator?.parent.onFixLine($0) }
+        textView.onOpenSumTools = { [weak coordinator = context.coordinator] in coordinator?.parent.onOpenSumTools() }
         textView.onHighlightsChange = { [weak coordinator = context.coordinator] in coordinator?.parent.onHighlightsChange($0) }
         scrollView.documentView = textView
         scrollView.contentView.postsBoundsChangedNotifications = true
@@ -488,6 +495,21 @@ final class PredictiveTextView: NSTextView {
         guard let menu, let window else { return menu }
         menu.update()
         var items = Self.sumlineItems(from: menu, target: self)
+        // Sheet S2 · A: SumTools first. Fix This Line only on the line under the pointer, and only when it is an error of
+        // its own and nothing is working or under review (the Fix chip's rule, asked of the document view).
+        var sumTools: [SumlineMenuItem] = []
+        let clicked = lineIndex(at: event)
+        if isEditable, isLocked == false, canFixLine?(clicked) == true {
+            sumTools.append(.button(String(localized: "Fix This Line"), icon: "IconFix", key: "⌘↩") { [weak self] in
+                self?.window?.makeKey()
+                self?.onFixLine?(clicked)
+            })
+        }
+        sumTools.append(.button(String(localized: "SumTools…"), icon: "SumTools", key: "⌘J") { [weak self] in
+            self?.window?.makeKey()
+            self?.onOpenSumTools?()
+        })
+        items.insert(contentsOf: sumTools + [.separator], at: 0)
         // AppKit adds Writing Tools and Services only when it pops the menu up itself; `menu(for:)` hands back the menu
         // without them, and this one is drawn by Sumline, so they are added here.
         if let services = Self.servicesRow(target: self) {
@@ -502,6 +524,13 @@ final class PredictiveTextView: NSTextView {
         }
         SumlineMenuPanel.show(items, at: window.convertPoint(toScreen: event.locationInWindow), over: window)
         return nil
+    }
+
+    /// The line (from 0) under the pointer, counted as the caret's line is: by line breaks before the character.
+    private func lineIndex(at event: NSEvent) -> Int {
+        let nsString = string as NSString
+        let index = min(characterIndexForInsertion(at: convert(event.locationInWindow, from: nil)), nsString.length)
+        return nsString.substring(to: index).components(separatedBy: .newlines).count - 1
     }
 
     private static func sumlineItems(from menu: NSMenu, target: NSTextView) -> [SumlineMenuItem] {
@@ -598,6 +627,9 @@ final class PredictiveTextView: NSTextView {
     /// While a SumTools tool works: no typing, pasting or deleting, and Esc stops the tool. Reading and selecting still work.
     var isLocked = false
     var onStopWork: (() -> Void)?
+    var canFixLine: ((Int) -> Bool)?
+    var onFixLine: ((Int) -> Void)?
+    var onOpenSumTools: (() -> Void)?
     /// The lines a SumTools preview removes, struck through above their replacements; nil when no preview is shown
     /// (the view then shows `SumToolsReview.text` and is read-only).
     var removedPreviewRanges: [NSRange]?

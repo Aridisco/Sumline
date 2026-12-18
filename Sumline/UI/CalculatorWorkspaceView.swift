@@ -81,6 +81,7 @@ struct CalculatorWorkspaceView: View {
                 isLocked: sumToolsRunning != nil,
                 onStopWork: stopSumTools,
                 onFixLine: fixLine,
+                onOpenSumTools: openSumTools,
                 titleProposal: sumToolsMetadata,
                 onApplyTitle: applyTitleProposal,
                 onDismissTitle: { withAnimation(.easeOut(duration: 0.15)) { sumToolsMetadata = nil } },

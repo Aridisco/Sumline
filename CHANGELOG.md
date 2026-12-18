@@ -16,7 +16,7 @@ User-facing changes. The format follows [Keep a Changelog](https://keepachangelo
 - Empty notes rotate through four example calculations. Screen readers can read the example as editor help.
 - General settings show a live calculation preview that follows the editor font size, precision, and number notation.
 - Search notes by their sidebar totals with comparisons such as `> 1,000 EUR`, `< 50 kg`, or `= 16:30`.
-- Calculation errors underline the affected expression. A Fix chip (⌘↩) appears on the active error line and repairs that line alone, straight into review; Fix with SumTools under the editor still opens a correction to review.
+- Calculation errors underline the affected expression. A Fix chip (⌘↩) appears on the active error line and repairs that line alone, straight into review. Fix with SumTools under the editor does the same, and right-clicking an error line offers Fix This Line; right-click also offers SumTools… to open the panel.
 - Update ECB rates on demand, start with the inspector hidden, or apply SumTools changes with its effect turned off.
 - Copy an explanation’s summary and steps. Open the last note from the menu bar, with its total shown beside the title.
 - Template gallery on ⌘N with built-in and user templates, `{{Field}}` placeholders and live previews (2026-11-05 to 2026-11-09).

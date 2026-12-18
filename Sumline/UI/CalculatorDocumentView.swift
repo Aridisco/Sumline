@@ -18,6 +18,8 @@ struct CalculatorDocumentView: View {
     var onStopWork: () -> Void = {}
     /// Fix on the caret's error line: repairs that line alone, straight into review (sheet S2 · A).
     var onFixLine: (Int) -> Void = { _ in }
+    /// The SumTools panel, as ⌘J opens it: the editor menu's "SumTools…" (sheet S2 · A).
+    var onOpenSumTools: () -> Void = {}
     /// A Title & Tags suggestion, previewed where the title lives (sheet S4 · K).
     var titleProposal: SumlineNoteMetadata? = nil
     var onApplyTitle: () -> Void = {}
@@ -72,8 +74,9 @@ struct CalculatorDocumentView: View {
                         .foregroundStyle(SumlineAppearance.error)
                         .accessibilityLabel("Error on line \(caretLine + 1): \(message)")
                         .accessibilityIdentifier("caretLineError")
-                    if preview == nil, lines.indices.contains(caretLine) {
-                        Button("Fix with SumTools") { onCorrect(lines[caretLine], text, lines) }
+                    // The same offer, and the same action, as the Fix chip: that line alone, straight into review.
+                    if isFixable(line: caretLine) {
+                        Button("Fix with SumTools") { onFixLine(caretLine) }
                             .buttonStyle(SumlineSecondaryButtonStyle())
                             .disabled(isLocked)
                     }
@@ -156,6 +159,9 @@ struct CalculatorDocumentView: View {
                 onPreviewDiscarded: { preview = nil },
                 isLocked: isLocked,
                 onStopWork: onStopWork,
+                canFixLine: { canFix(line: $0) },
+                onFixLine: onFixLine,
+                onOpenSumTools: onOpenSumTools,
                 onTextChanged: { updatedText in
                     text = updatedText
                     if markedLines.isEmpty == false { markedLines = [] }
@@ -440,11 +446,19 @@ struct CalculatorDocumentView: View {
         preview = current.dropped.count == total ? nil : current
     }
 
+    /// Fix is offered on a line that is an error of its own while no proposal is under review.
+    /// The Fix chip, the error bar's button and the editor menu's "Fix This Line" all ask this one question.
+    private func isFixable(line index: Int) -> Bool {
+        preview == nil && lines.indices.contains(index) && lines[index].isRootError
+    }
+
+    /// Fixable, and no SumTools tool is working (the chip and the menu item are hidden meanwhile, the bar's button dims).
+    private func canFix(line index: Int) -> Bool { isLocked == false && isFixable(line: index) }
+
     /// The caret's line is an error of its own: Fix, with its key, just left of the results column (sheet S2 · A).
     @ViewBuilder
     private func fixChip(trailingEdge: CGFloat) -> some View {
-        if preview == nil, isLocked == false, lines.indices.contains(caretLine), lines[caretLine].isRootError,
-           lineFrames.indices.contains(caretLine) {
+        if canFix(line: caretLine), lineFrames.indices.contains(caretLine) {
             let (y, height) = band(at: caretLine)
             Button { onFixLine(caretLine) } label: {
                 HStack(spacing: 5) {
