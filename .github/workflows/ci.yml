@@ -18,6 +18,10 @@ jobs:
           CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
       # Offline and with a temporary notes file: the tests set SUMLINE_UI_TESTING=1.
       - name: UI tests
+        # xcodebuild passes TEST_RUNNER_-prefixed variables to the test runner without the prefix,
+        # so the UI tests see CI and skip checks that depend on the machine (Writing Tools, Services).
+        env:
+          TEST_RUNNER_CI: "true"
         run: >
           xcodebuild -project Sumline.xcodeproj -scheme Sumline -destination 'platform=macOS'
           -only-testing:SumlineUITests -resultBundlePath ui-tests.xcresult test
